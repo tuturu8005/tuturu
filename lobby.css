@@ -24,6 +24,7 @@ body {
   background-color: #111827;
   border-left: 1px solid #1f2937;
   border-right: 1px solid #1f2937;
+  overflow-x: hidden;
 }
 
 #arcade-header {
@@ -49,11 +50,12 @@ body {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 20px;
   padding: 24px 0;
 }
 
 .game-card {
+  position: relative;
   background-color: #1f2937;
   border: 1px solid #374151;
   border-radius: 16px;
@@ -70,6 +72,12 @@ body {
   border-color: #60a5fa;
 }
 
+.game-info {
+  flex: 1;
+  padding-right: 10px;
+  z-index: 2;
+}
+
 .game-info h2 {
   font-size: 18px;
   margin-bottom: 6px;
@@ -81,18 +89,67 @@ body {
   color: #9ca3af;
 }
 
+/* 🎣 GAME 01 전용: 푸른 강가 배경 + 폰트 넘침 라노벨 연출 */
+.game-card.river-theme {
+  background: linear-gradient(135deg, #0c4a6e 0%, #0284c7 45%, #0d9488 85%, #115e59 100%);
+  border: 2px solid #38bdf8;
+  box-shadow: 0 8px 20px rgba(2, 132, 199, 0.35);
+  min-height: 120px;
+  overflow: visible; /* 글자가 버튼 바깥으로 살짝 넘치도록 허용 */
+}
+
+/* 강물 물결 & 햇빛 반사 일러스트 느낌 SVG 배경 */
+.game-card.river-theme::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 120'%3E%3Ccircle cx='340' cy='25' r='18' fill='%23fef08a' opacity='0.25'/%3E%3Cpath d='M0 85 Q 50 70, 100 85 T 200 85 T 300 85 T 400 85 L 400 120 L 0 120 Z' fill='%230369a1' opacity='0.5'/%3E%3Cpath d='M0 98 Q 60 85, 120 98 T 240 98 T 360 98 T 420 98 L 420 120 L 0 120 Z' fill='%23e0f2fe' opacity='0.2'/%3E%3C/svg%3E");
+  background-size: cover;
+  background-position: bottom;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* 큼지막하게 넘치는 라노벨 제목 스타일 */
+.game-card.river-theme .game-info h2 {
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1.25;
+  letter-spacing: -0.5px;
+  color: #ffffff;
+  text-shadow: 2px 2px 0px #0c4a6e, -1px -1px 0px #0284c7, 0 4px 12px rgba(0, 0, 0, 0.6);
+  margin: -6px -14px 8px -6px; /* 카드 테두리를 살짝 뚫고 나오는 느낌 */
+  word-break: keep-all;
+}
+
+.game-card.river-theme .game-info p {
+  color: #e0f2fe;
+  font-weight: 500;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
 .game-badge {
+  position: relative;
+  z-index: 2;
   font-size: 12px;
-  font-weight: bold;
+  font-weight: 800;
   padding: 6px 12px;
   border-radius: 20px;
-  background-color: #2563eb;
+  background-color: #f59e0b;
   color: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 
 .game-badge.soon {
   background-color: #374151;
   color: #9ca3af;
+  box-shadow: none;
+}
+
+.game-card.river-theme .game-badge.soon {
+  background-color: #f97316;
+  color: #fff;
 }
 
 #arcade-footer {
