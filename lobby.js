@@ -3,7 +3,7 @@ const GAMES = [
   {
     id: 'game1',
     title: '평범한 낚시꾼이 지구를 지키는 용사가 된 건에 대하여',
-    desc: '낚싯대 하나로 심해 괴수부터 우주 침략자까지 낚아 올리는 방치/액션 RPG (가제)',
+    desc: '',
     badge: 'DEMO',
     theme: 'river-theme',
     path: './game1/',
@@ -29,7 +29,7 @@ GAMES.forEach(game => {
   card.innerHTML = `
     <div class="game-info">
       <h2>${game.title}</h2>
-      <p>${game.desc}</p>
+      ${game.desc ? `<p>${game.desc}</p>` : ''}
     </div>
     <span class="game-badge ${game.active ? '' : 'soon'}">${game.badge}</span>
   `;
