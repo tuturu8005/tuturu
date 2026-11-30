@@ -1,10 +1,15 @@
 <!--
 ====================================================================
 [AI 개발 절대 헌법 - 이 주석은 절대 삭제하지 마시오]
-1. 프로젝트: GitHub Pages(tuturu8005.github.io/tuturu/) 모듈형 웹 게임
-2. 단일 파일 금지: 절대 index.html 하나에 코드를 합치지 말 것. 모든 기능은 역할별 .js 파일로 분리할 것.
-3. 300줄 제한 엄수: 어떤 파일이든 300줄을 넘기려 하면 즉시 새 .js 파일로 분리하고, 사용자가 GitHub에서 '+ Create new file'로 추가할 수 있게 [새로 만들 파일]과 [수정할 index.html]만 명확히 안내할 것.
-4. 기존 파일 보존: 이미 잘 작동하는 .js/.css 파일은 건드리지 말고 새 부품(파일)만 추가해 조립할 것.
+1. 프로젝트: GitHub Pages(tuturu8005.github.io/tuturu/) 아케이드 플랫폼
+2. 폴더 격리 원칙:
+   - 최상단(/): 오락실 로비 전용 (index.html, lobby.css, lobby.js)
+   - 각 게임(/game1/, /game2/ 등): 반드시 독립된 하위 폴더 안에 구축하여 게임 간 간섭을 100% 차단할 것.
+3. 단일 파일 금지 및 300줄 제한 엄수:
+   - 로비든 개별 게임이든 절대 index.html 하나에 코드를 합치지 말 것.
+   - 모든 기능은 역할별 .js / .css 파일로 분리할 것.
+   - 어떤 파일이든 300줄을 넘기려 하면 즉시 새 .js 파일로 분리하고, 사용자가 GitHub에서 '+ Create new file'로 추가할 수 있게 [새로 만들 파일]과 [수정할 index.html]만 명확히 안내할 것.
+4. 기존 파일 보존: 이미 잘 작동하는 파일은 건드리지 말고 새 부품(파일)만 추가해 조립할 것.
 5. 모바일 최적화: 스마트폰 터치 조작 및 세로 화면 비율을 최우선으로 설계할 것.
 ====================================================================
 -->
@@ -13,22 +18,25 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>TUTURU GAME v0.1</title>
-  <link rel="stylesheet" href="style.css">
+  <title>TUTURU ARCADE</title>
+  <link rel="stylesheet" href="lobby.css">
 </head>
 <body>
-  <div id="game-container">
-    <div id="hud">
-      <span>SCORE: <b id="score">0</b></span>
-      <span id="status">모듈 연결 완료!</span>
-    </div>
-    <canvas id="gameCanvas"></canvas>
-    <div id="controls">
-      <button id="actionBtn">터치해서 테스트! (+10점)</button>
-    </div>
+  <div id="arcade-container">
+    <header id="arcade-header">
+      <h1>TUTURU ARCADE</h1>
+      <p>플레이할 게임을 선택하세요</p>
+    </header>
+
+    <main id="game-list">
+      <!-- 게임 목록은 lobby.js에서 자동으로 생성됩니다 -->
+    </main>
+
+    <footer id="arcade-footer">
+      <span>v1.0 • Modular Web Arcade</span>
+    </footer>
   </div>
 
-  <!-- 기능별 JS 모듈 연결 목록 (기능이 늘어날 때마다 여기에 한 줄씩 추가됨) -->
-  <script src="main.js"></script>
+  <script src="lobby.js"></script>
 </body>
 </html>
