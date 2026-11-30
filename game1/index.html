@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>평범한 낚시꾼이 지구를 지키는 용사가 된 건에 대하여</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="game-wrapper">
+    <header class="top-nav">
+      <a href="../index.html" class="btn-back">← 오락실 로비</a>
+      <span class="game-title">평범한 낚시꾼 용사</span>
+    </header>
+
+    <!-- 1. 로그인 / 자동 회원가입 영역 -->
+    <section id="auth-section" class="card">
+      <h2>🎣 용사 등록 및 로그인</h2>
+      <p class="desc">닉네임과 비밀번호(4자리 이상)를 입력하면 자동으로 계정이 생성되거나 기존 기록을 불러옵니다.</p>
+      <div class="input-group">
+        <input type="text" id="input-nickname" placeholder="닉네임 (2~10자)" maxlength="10">
+        <input type="password" id="input-password" placeholder="비밀번호 (4자리 이상)">
+        <button id="btn-login">접속하기</button>
+      </div>
+    </section>
+
+    <!-- 2. 로그인 성공 후 표시될 게임 & 내 정보 영역 -->
+    <section id="play-section" class="card hidden">
+      <h2 id="welcome-msg">환영합니다!</h2>
+      <p id="status-msg" class="desc">현재 검: +0강 | 보유 골드: 1,000 G</p>
+      <p class="desc" style="color:#38bdf8;">✅ 서버 연결 완료! 이제 이 위에 낚시와 검 강화 시스템을 얹으면 됩니다.</p>
+    </section>
+
+    <!-- 3. 실시간 전체 랭킹 영역 -->
+    <section class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h2>🏆 실시간 최강 용사 랭킹</h2>
+        <button id="btn-refresh-rank" style="width:auto; padding:6px 10px; font-size:12px;">새로고침</button>
+      </div>
+      <ul id="rank-list" class="rank-list">
+        <li class="rank-item">랭킹 불러오는 중...</li>
+      </ul>
+    </section>
+  </div>
+
+  <script type="module">
+    import { loginOrRegister, fetchTopRankings } from "./auth-rank.js";
+
+    const btnLogin = document.getElementById("btn-login");
+    const btnRefresh = document.getElementById("btn-refresh-rank");
+    const rankListEl = document.getElementById("rank-list");
+
+    async function renderRankings() {
+      try {
+        const ranks = await fetchTopRankings();
+        if (ranks.length === 0) {
+          rankListEl.innerHTML = `<li class="rank-item">아직 등록된 용사가 없습니다. 첫 1위가 되어보세요!</li>`;
+          return;
+        }
+        rankListEl.innerHTML = ranks.map((r, idx) => `
+          <li class="rank-item">
+            <span><span class="rank-num">${idx + 1}위</span>${r.nickname}</span>
+            <span class="rank-score">최고 +${r.maxSwordLevel}강 (${r.gold.toLocaleString()}G)</span>
+          </li>
+        `).join("");
+      } catch (err) {
+        rankListEl.innerHTML = `<li class="rank-item">랭킹 로드 실패: ${err.message}</li>`;
+      }
+    }
+
+    btnLogin.addEventListener("click", async () => {
+      const nick = document.getElementById("input-nickname").value;
+      const pw = document.getElementById("input-password").value;
+      btnLogin.disabled = true;
+      btnLogin.textContent = "서버 확인 중...";
+
+      try {
+        const res = await loginOrRegister(nick, pw);
+        document.getElementById("auth-section").classList.add("hidden");
+        document.getElementById("play-section").classList.remove("hidden");
+        document.getElementById("welcome-msg").textContent =
+          res.isNew ? `🎉 신규 용사 [${res.user.nickname}] 등록 완료!` : `⚔️ 돌아온 용사 [${res.user.nickname}]님!`;
+        document.getElementById("status-msg").textContent =
+          `현재 검: +${res.user.swordLevel}강 | 보유 골드: ${res.user.gold.toLocaleString()} G`;
+        await renderRankings();
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        btnLogin.disabled = false;
+        btnLogin.textContent = "접속하기";
+      }
+    });
+
+    btnRefresh.addEventListener("click", renderRankings);
+    renderRankings();
+  </script>
+</body>
+</html>
