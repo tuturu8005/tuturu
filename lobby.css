@@ -50,20 +50,23 @@ body {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
   padding: 24px 0;
 }
 
+/* 모든 게임 카드 높이 규격 통일 */
 .game-card {
   position: relative;
+  height: 92px;
   background-color: #1f2937;
   border: 1px solid #374151;
   border-radius: 16px;
-  padding: 20px;
+  padding: 0 20px;
   display: flex;
   justify-content: space-between;
   align-items: center;
   cursor: pointer;
+  overflow: hidden;
   transition: transform 0.1s, border-color 0.2s;
 }
 
@@ -80,7 +83,7 @@ body {
 
 .game-info h2 {
   font-size: 18px;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
   color: #f9fafb;
 }
 
@@ -89,49 +92,40 @@ body {
   color: #9ca3af;
 }
 
-/* 🎣 GAME 01 전용: 푸른 강가 배경 + 폰트 넘침 라노벨 연출 */
+/* 🎣 GAME 01 전용: 일정한 버튼 크기 안에 폰트가 꽉 차서 먹히는 연출 */
 .game-card.river-theme {
   background: linear-gradient(135deg, #0c4a6e 0%, #0284c7 45%, #0d9488 85%, #115e59 100%);
   border: 2px solid #38bdf8;
   box-shadow: 0 8px 20px rgba(2, 132, 199, 0.35);
-  min-height: 120px;
-  overflow: visible; /* 글자가 버튼 바깥으로 살짝 넘치도록 허용 */
 }
 
-/* 강물 물결 & 햇빛 반사 일러스트 느낌 SVG 배경 */
 .game-card.river-theme::before {
   content: "";
   position: absolute;
   inset: 0;
-  border-radius: 14px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 120'%3E%3Ccircle cx='340' cy='25' r='18' fill='%23fef08a' opacity='0.25'/%3E%3Cpath d='M0 85 Q 50 70, 100 85 T 200 85 T 300 85 T 400 85 L 400 120 L 0 120 Z' fill='%230369a1' opacity='0.5'/%3E%3Cpath d='M0 98 Q 60 85, 120 98 T 240 98 T 360 98 T 420 98 L 420 120 L 0 120 Z' fill='%23e0f2fe' opacity='0.2'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 100'%3E%3Ccircle cx='340' cy='22' r='16' fill='%23fef08a' opacity='0.25'/%3E%3Cpath d='M0 70 Q 50 58, 100 70 T 200 70 T 300 70 T 400 70 L 400 100 L 0 100 Z' fill='%230369a1' opacity='0.5'/%3E%3Cpath d='M0 82 Q 60 72, 120 82 T 240 82 T 360 82 T 420 82 L 420 100 L 0 100 Z' fill='%23e0f2fe' opacity='0.2'/%3E%3C/svg%3E");
   background-size: cover;
   background-position: bottom;
   pointer-events: none;
   z-index: 1;
 }
 
-/* 큼지막하게 넘치는 라노벨 제목 스타일 */
+/* 버튼 높이를 넘치도록 거대하게 박힌 라노벨 제목 */
 .game-card.river-theme .game-info h2 {
-  font-size: 24px;
+  font-size: 27px;
   font-weight: 900;
-  line-height: 1.25;
-  letter-spacing: -0.5px;
+  line-height: 1.08;
+  letter-spacing: -1px;
   color: #ffffff;
-  text-shadow: 2px 2px 0px #0c4a6e, -1px -1px 0px #0284c7, 0 4px 12px rgba(0, 0, 0, 0.6);
-  margin: -6px -14px 8px -6px; /* 카드 테두리를 살짝 뚫고 나오는 느낌 */
+  text-shadow: 2px 2px 0px #0c4a6e, -1px -1px 0px #0284c7, 0 4px 10px rgba(0, 0, 0, 0.65);
+  margin: -14px -16px -14px -12px;
   word-break: keep-all;
-}
-
-.game-card.river-theme .game-info p {
-  color: #e0f2fe;
-  font-weight: 500;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 
 .game-badge {
   position: relative;
   z-index: 2;
+  flex-shrink: 0;
   font-size: 12px;
   font-weight: 800;
   padding: 6px 12px;
