@@ -7,7 +7,7 @@ const GAMES = [
     badge: 'DEMO',
     theme: 'river-theme',
     path: './game1/',
-    active: false // game1 폴더 생성 후 true로 변경 예정
+    active: true // game1 폴더 생성 후 true로 변경 예정
   },
   {
     id: 'game2',
