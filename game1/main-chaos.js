@@ -4,6 +4,7 @@ import { DIMENSIONS, rollChaosCatch } from "./chaos-db.js";
 import { executeMetaGimmick, startCosmicBoss, hitBoss, triggerAiSpeak } from "./meta-hack.js";
 import { renderChaosScene, spawnExplosion } from "./chaos-world.js";
 import { initChaosNetwork } from "./chaos-net.js";
+import { triggerShapeQuiz, updateAndDrawQuizShapes } from "./chaos-quiz.js";
 
 const nick = prompt("차원 균열에 입장할 닉네임을 입력하세요:", "혼돈의낚시꾼") || "무명용사";
 const state = { gold: 1000, rodLv: 1, dim: 0, chaos: 0.15, sanity: 100, bag: [] };
@@ -52,7 +53,7 @@ jBase.addEventListener("pointermove", (e) => {
 const resetJoy = () => { jStick.style.transform = "translate(0,0)"; joyX = 0; };
 jBase.addEventListener("pointerup", resetJoy); jBase.addEventListener("pointercancel", resetJoy);
 
-// 투척 & 챔질
+// 투척 & 챔질 (포획 시 35% 확률로 돌발 도형 퀴즈쇼 개막!)
 document.getElementById("btn-cast").addEventListener("click", () => {
   if (!bobber.active) {
     playSplash();
@@ -65,9 +66,9 @@ document.getElementById("btn-cast").addEventListener("click", () => {
       playChaosAlarm(1.1);
       document.getElementById("tension-box").classList.remove("hidden");
       logFeed("⚡ 미친 입질!! 버튼 연타로 끌어올려라!");
-    }, 1200 + Math.random() * 1400);
+    }, 1100 + Math.random() * 1200);
   } else if (bobber.biting) {
-    bobber.tension += 26 + state.rodLv * 4;
+    bobber.tension += 28 + state.rodLv * 4;
     spawnExplosion(window.innerWidth * player.nx, window.innerHeight * 0.5, "#fde047", 14);
     if (bobber.tension >= 100) {
       bobber.active = false; bobber.biting = false;
@@ -80,6 +81,7 @@ document.getElementById("btn-cast").addEventListener("click", () => {
       executeMetaGimmick(loot, state, refreshUi, () => {
         startCosmicBoss(state.dim, () => { state.gold += 3000; refreshUi(); });
       });
+      if (Math.random() < 0.35) setTimeout(() => triggerShapeQuiz(state, refreshUi), 900);
     }
   } else {
     bobber.active = false;
@@ -90,9 +92,7 @@ document.getElementById("btn-cast").addEventListener("click", () => {
 
 // 보스 터치 공격
 wCanvas.addEventListener("pointerdown", (e) => {
-  if (hitBoss(12 + state.rodLv * 6)) {
-    spawnExplosion(e.clientX, e.clientY, "#f43f5e", 18);
-  }
+  if (hitBoss(12 + state.rodLv * 6)) spawnExplosion(e.clientX, e.clientY, "#f43f5e", 18);
 });
 
 // 연금술 (차원 도약)
@@ -113,6 +113,9 @@ document.getElementById("btn-upgrade").addEventListener("click", () => {
   logFeed(`⚡ 차원 낚싯대 Lv.${state.rodLv} 돌파!`);
   refreshUi();
 });
+
+// 이성(SAN) 배지 클릭 시 즉시 도형 퀴즈쇼 강제 테스트 가능
+document.getElementById("sanity-bar").addEventListener("click", () => triggerShapeQuiz(state, refreshUi));
 
 const sendChat = initChaosNetwork(player, others, (m) => logFeed(`💬 ${m.nick}: ${m.text}`));
 document.getElementById("btn-chat").addEventListener("click", () => {
@@ -135,5 +138,6 @@ function loop(now) {
   }
   state.chaos = Math.max(0.15, state.chaos - 0.015 * dt);
   renderChaosScene(ctx, fxCtx, wCanvas.width, wCanvas.height, now / 1000, state, player, bobber, others);
+  updateAndDrawQuizShapes(fxCtx, dt);
 }
 requestAnimationFrame(loop);
