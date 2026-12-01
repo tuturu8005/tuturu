@@ -7,19 +7,94 @@ import {
   canvas, ctx, WORLD, isWalkable, getZoneAt, renderTerrainBase, getWorldDrawables
 } from "./world-2d.js";
 
-const OUTFITS = [
-  { shirt: "#38bdf8", hat: "#fde047" },
-  { shirt: "#f472b6", hat: "#fef08a" },
-  { shirt: "#34d399", hat: "#fed7aa" },
-  { shirt: "#fb923c", hat: "#f8fafc" },
-  { shirt: "#a78bfa", hat: "#fde047" }
+// 16x22 정통 픽셀 아트 캐릭터 도트 매트릭스
+// .:투명, K:외곽선, H:모자밝음, R:모자띠, S:피부, E:눈, C:상의, P:바지, B:신발
+const SPRITE_IDLE = [
+  ".....KKKKKK.....",
+  "....KHHHHHHK....",
+  "...KHHHHHHHHK...",
+  "..KRRRRRRRRRRK..",
+  ".KHHHHHHHHHHHHK.",
+  "..KKKKKKKKKKKK..",
+  "...KSSSSSSSSK...",
+  "...KSESSSSESK...",
+  "...KSSSSSSSSK...",
+  "....KKKKKKKK....",
+  "...KCCCCCCCCK...",
+  "..KSCCCCCCCCSK..",
+  "..KSCCCCCCCCSK..",
+  "..KKCCCCCCCCKK..",
+  "...KPPPPPPPPK...",
+  "...KPPPPPPPPK...",
+  "...KPPK..KPPK...",
+  "...KBBK..KBBK...",
+  "....KK....KK...."
 ];
 
+const SPRITE_WALK = [
+  ".....KKKKKK.....",
+  "....KHHHHHHK....",
+  "...KHHHHHHHHK...",
+  "..KRRRRRRRRRRK..",
+  ".KHHHHHHHHHHHHK.",
+  "..KKKKKKKKKKKK..",
+  "...KSSSSSSSSK...",
+  "...KSESSSSESK...",
+  "...KSSSSSSSSK...",
+  "....KKKKKKKK....",
+  "...KCCCCCCCCK...",
+  "..KSCCCCCCCCSK..",
+  "..KKCCCCCCCCKK..",
+  "...KPPPPPPPPK...",
+  "..KPPPK..KPPPK..",
+  "..KBBK....KBBK..",
+  "...KK......KK..."
+];
+
+const OUTFITS = [
+  { C: "#0284c7", P: "#1e3a8a", H: "#facc15", R: "#dc2626" },
+  { C: "#db2777", P: "#4c1d95", H: "#fef08a", R: "#0284c7" },
+  { C: "#059669", P: "#064e3b", H: "#fed7aa", R: "#ea580c" },
+  { C: "#ea580c", P: "#7c2d12", H: "#f8fafc", R: "#2563eb" },
+  { C: "#7c3aed", P: "#312e81", H: "#fde047", R: "#16a34a" }
+];
+
+const spriteCache = new Map();
 let myUser = null;
-let myPos = { x: 230, y: 420, dir: 1, walkPhase: 0, isFishing: false };
+let myPos = { x: 230, y: 420, dir: 1, walkPhase: 0 };
 let joyVec = { x: 0, y: 0 };
 const others = new Map();
 let bobberState = { visible: false, x: 0, y: 0, golden: false };
+
+function getPixelSprite(outfitIdx, isWalk) {
+  const key = `${outfitIdx}_${isWalk ? 1 : 0}`;
+  if (spriteCache.has(key)) return spriteCache.get(key);
+
+  const pal = OUTFITS[outfitIdx % OUTFITS.length];
+  const colors = {
+    K: "#18181b", S: "#fed7aa", E: "#18181b", B: "#451a03",
+    H: pal.H, R: pal.R, C: pal.C, P: pal.P
+  };
+
+  const rows = isWalk ? SPRITE_WALK : SPRITE_IDLE;
+  const scale = 3; // 1도트 = 3x3px (선명한 도트 질감)
+  const off = document.createElement("canvas");
+  off.width = 16 * scale;
+  off.height = rows.length * scale;
+  const oc = off.getContext("2d");
+
+  for (let r = 0; r < rows.length; r++) {
+    for (let col = 0; col < 16; col++) {
+      const ch = rows[r][col];
+      if (ch !== "." && colors[ch]) {
+        oc.fillStyle = colors[ch];
+        oc.fillRect(col * scale, r * scale, scale, scale);
+      }
+    }
+  }
+  spriteCache.set(key, off);
+  return off;
+}
 
 export function setBobberState(visible, x = 0, y = 0, golden = false) {
   bobberState = { visible, x, y, golden };
@@ -111,7 +186,6 @@ function startLoop(onZoneChange) {
     lastT = now;
     const timeSec = now / 1000;
 
-    // 1. 내 아바타 조이스틱 이동
     if (Math.hypot(joyVec.x, joyVec.y) > 0.08) {
       const speed = 165 * dt;
       const nx = myPos.x + joyVec.x * speed;
@@ -121,154 +195,54 @@ function startLoop(onZoneChange) {
         myPos.y = ny;
       }
       if (Math.abs(joyVec.x) > 0.1) myPos.dir = joyVec.x >= 0 ? 1 : -1;
-      myPos.walkPhase += dt * 11;
+      myPos.walkPhase += dt * 9;
       onZoneChange(getZoneAt(myPos.x, myPos.y));
     } else {
       myPos.walkPhase = 0;
     }
 
-    // 2. 카메라가 내 아바타를 부드럽게 따라감
     const vw = canvas.clientWidth;
     const vh = canvas.clientHeight;
     const camX = Math.max(0, Math.min(WORLD.width - vw, myPos.x - vw / 2));
     const camY = Math.max(0, Math.min(WORLD.height - vh, myPos.y - vh * 0.58));
 
     ctx.save();
+    ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, vw, vh);
     ctx.translate(-camX, -camY);
 
-    // 배경(바다·모래·풀밭·부둣가) 렌더링
     const env = getSeaEnvironment();
-    const waterLineY = renderTerrainBase(ctx, timeSec, env);
+    renderTerrainBase(ctx, timeSec, env, camX, camY);
 
-    // 3. Y-Sorting 깊이 정렬 (등대, 갯바위, 나무, 내 아바타, 다른 유저 아바타)
-    const drawables = getWorldDrawables(waterLineY);
+    const drawables = getWorldDrawables();
     drawables.push({
       sortY: myPos.y,
-      draw: (c) => drawCharacter(c, myPos.x, myPos.y, myPos.dir, myPos.walkPhase, myUser.nickname, true)
+      draw: (c) => drawPixelCharacter(c, myPos.x, myPos.y, myPos.dir, myPos.walkPhase, myUser.nickname, true)
     });
 
     others.forEach((o, nick) => {
       const moved = Math.hypot(o.tx - o.x, o.ty - o.y);
       o.x += (o.tx - o.x) * 0.12;
       o.y += (o.ty - o.y) * 0.12;
-      o.walkPhase = moved > 1.5 ? o.walkPhase + dt * 10 : 0;
+      o.walkPhase = moved > 1.5 ? o.walkPhase + dt * 9 : 0;
       drawables.push({
         sortY: o.y,
-        draw: (c) => drawCharacter(c, o.x, o.y, o.dir, o.walkPhase, nick, false)
+        draw: (c) => drawPixelCharacter(c, o.x, o.y, o.dir, o.walkPhase, nick, false)
       });
     });
 
     drawables.sort((a, b) => a.sortY - b.sortY);
     drawables.forEach((d) => d.draw(ctx));
 
-    // 4. 물 위에 둥둥 떠 있는 찌 & 파문
-    if (bobberState.visible) drawBobber(ctx, bobberState, timeSec);
+    if (bobberState.visible) drawPixelBobber(ctx, bobberState, timeSec);
 
     ctx.restore();
   }
   requestAnimationFrame(frame);
 }
 
-function drawCharacter(c, x, y, dir, walkPhase, nickname, isMe) {
+function drawPixelCharacter(c, x, y, dir, walkPhase, nickname, isMe) {
   let hash = 0;
   for (let i = 0; i < nickname.length; i++) hash = nickname.charCodeAt(i) + ((hash << 5) - hash);
-  const outfit = OUTFITS[Math.abs(hash) % OUTFITS.length];
-  const bounce = walkPhase > 0 ? Math.abs(Math.sin(walkPhase)) * 4 : 0;
-  const legSwing = walkPhase > 0 ? Math.sin(walkPhase) * 4 : 0;
-
-  // 발밑 부드러운 그림자
-  c.fillStyle = "rgba(15, 23, 42, 0.28)";
-  c.beginPath();
-  c.ellipse(x, y, 15, 7, 0, 0, Math.PI * 2);
-  c.fill();
-
-  const by = y - bounce;
-  c.lineWidth = 2;
-  c.strokeStyle = "#1e293b";
-
-  // 아장아장 다리
-  c.fillStyle = "#1e3a8a";
-  c.beginPath();
-  c.arc(x - 5, by - 5 + legSwing, 4.5, 0, Math.PI * 2);
-  c.arc(x + 5, by - 5 - legSwing, 4.5, 0, Math.PI * 2);
-  c.fill();
-
-  // 동글동글 몸통
-  c.fillStyle = outfit.shirt;
-  c.beginPath();
-  c.roundRect(x - 11, by - 25, 22, 19, 8);
-  c.fill();
-  c.stroke();
-
-  // 머리 & 볼터치 & 눈
-  c.fillStyle = "#fed7aa";
-  c.beginPath();
-  c.arc(x, by - 36, 13, 0, Math.PI * 2);
-  c.fill();
-  c.stroke();
-
-  const eyeOffsetX = dir * 3;
-  c.fillStyle = "#1e293b";
-  c.beginPath();
-  c.arc(x - 4 + eyeOffsetX, by - 36, 1.8, 0, Math.PI * 2);
-  c.arc(x + 4 + eyeOffsetX, by - 36, 1.8, 0, Math.PI * 2);
-  c.fill();
-
-  c.fillStyle = "rgba(251, 113, 133, 0.65)";
-  c.beginPath();
-  c.arc(x - 7 + eyeOffsetX, by - 33, 2.4, 0, Math.PI * 2);
-  c.arc(x + 7 + eyeOffsetX, by - 33, 2.4, 0, Math.PI * 2);
-  c.fill();
-
-  // 챙 넓은 밀짚 어부 모자
-  c.fillStyle = outfit.hat;
-  c.beginPath();
-  c.ellipse(x, by - 46, 19, 6, 0, 0, Math.PI * 2);
-  c.fill();
-  c.stroke();
-
-  c.beginPath();
-  c.arc(x, by - 47, 11, Math.PI, 0);
-  c.fill();
-  c.stroke();
-
-  // 손에 쥔 낚싯대
-  c.strokeStyle = "#78350f";
-  c.lineWidth = 2.5;
-  c.beginPath();
-  c.moveTo(x + dir * 10, by - 18);
-  c.lineTo(x + dir * 34, by - 42);
-  c.stroke();
-
-  // 머리 위 닉네임 태그
-  c.font = "bold 11px sans-serif";
-  const tw = c.measureText(nickname).width + 14;
-  c.fillStyle = isMe ? "rgba(2, 132, 199, 0.88)" : "rgba(15, 23, 42, 0.72)";
-  c.beginPath();
-  c.roundRect(x - tw / 2, by - 74, tw, 18, 9);
-  c.fill();
-  c.fillStyle = "#ffffff";
-  c.textAlign = "center";
-  c.fillText(nickname, x, by - 61);
-}
-
-function drawBobber(c, b, timeSec) {
-  const bobY = b.y + Math.sin(timeSec * 4) * 2.5;
-  // 동심원 물결 파문
-  const ripple = (timeSec * 22) % 24;
-  c.strokeStyle = b.golden ? "rgba(253, 224, 71, 0.85)" : "rgba(255, 255, 255, 0.55)";
-  c.lineWidth = 1.8;
-  c.beginPath();
-  c.ellipse(b.x, b.y + 3, 6 + ripple, 3 + ripple * 0.45, 0, 0, Math.PI * 2);
-  c.stroke();
-
-  // 빨간/하얀 찌
-  c.fillStyle = b.golden ? "#fde047" : "#ef4444";
-  c.beginPath();
-  c.arc(b.x, bobY, b.golden ? 6.5 : 4.5, 0, Math.PI * 2);
-  c.fill();
-  c.strokeStyle = "#1e293b";
-  c.lineWidth = 1.5;
-  c.stroke();
-}
+  const outfitIdx = Math.abs(hash) % OUTFITS.length;
+  const isWalkFrame = walkPhase > 0 && Math.floor(walkPhase) % 2 === 
