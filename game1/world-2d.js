@@ -2,12 +2,10 @@ import { getSeaEnvironment } from "./environment.js";
 
 export let canvas, ctx;
 export const WORLD = { width: 1500, height: 820 };
-let paperTex = null;
 
 export function initWorld2D(canvasEl) {
   canvas = canvasEl;
   ctx = canvas.getContext("2d");
-  buildWatercolorPaper();
   const resize = () => {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = canvas.clientWidth * dpr;
@@ -18,133 +16,79 @@ export function initWorld2D(canvasEl) {
   window.addEventListener("resize", resize);
 }
 
-// 종이 수채화 결 & 회화 브러시 노이즈 오프스크린 생성
-function buildWatercolorPaper() {
-  const c = document.createElement("canvas");
-  c.width = 256; c.height = 256;
-  const g = c.getContext("2d");
-  for (let i = 0; i < 900; i++) {
-    g.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.035)" : "rgba(30,41,59,0.03)";
-    g.beginPath();
-    g.arc(Math.random() * 256, Math.random() * 256, 6 + Math.random() * 18, 0, Math.PI * 2);
-    g.fill();
-  }
-  paperTex = ctx.createPattern(c, "repeat");
-}
-
-export function getZoneAt(x, y) {
-  if (x <= 390 && y <= 460) return { name: "부둣가 선착장", canFish: y <= 390 };
-  if (x >= 960 && y <= 460) return { name: "바위치기 갯바위", canFish: y <= 425 };
-  return { name: "서해 모래해변", canFish: y <= 435 };
+// 1인칭 시선 X좌표(0~1500)에 따라 바라보는 해역 판정 (어디서든 캐스팅 가능)
+export function getZoneAt(x) {
+  if (x <= 480) return { name: "부둣가 선착장", canFish: true };
+  if (x >= 1020) return { name: "바위치기 갯바위", canFish: true };
+  return { name: "서해 모래해변", canFish: true };
 }
 
 export function isWalkable(x, y) {
-  if (x < 45 || x > WORLD.width - 45 || y > WORLD.height - 40) return false;
-  if (x >= 115 && x <= 345 && y >= 175 && y <= 470) return true;
-  if (x >= 980 && x <= 1380 && y >= 220 && y <= 455) return true;
-  return y >= 415;
+  return x >= 60 && x <= WORLD.width - 60 && y >= 100 && y <= WORLD.height - 60;
 }
 
-export function renderWatercolorWorld(c, t, camX, camY) {
+export function renderFirstPersonSea(c, vw, vh, t, lookX) {
   const env = getSeaEnvironment();
-  const waterY = 425 - env.tideLevel * 70;
+  const horizonY = vh * (0.40 - env.tideLevel * 0.04);
+  const pan = (lookX - 750) * 0.38; // 좌우 시선 이동 패럴랙스
 
-  // 1. 감성 수채화 하늘 & 원경 구름 (패럴랙스 0.25x)
-  const sky = c.createLinearGradient(0, 0, 0, waterY);
-  if (env.isNight) { sky.addColorStop(0, "#0f172a"); sky.addColorStop(1, "#1e3a8a"); }
-  else if (env.timeLabel === "서해 노을") { sky.addColorStop(0, "#4c1d95"); sky.addColorStop(0.5, "#f97316"); sky.addColorStop(1, "#fde047"); }
-  else { sky.addColorStop(0, "#38bdf8"); sky.addColorStop(0.6, "#bae6fd"); sky.addColorStop(1, "#fef9c3"); }
-  c.fillStyle = sky; c.fillRect(0, 0, WORLD.width, waterY);
+  // 1. 하늘 그라데이션 & 태양/달
+  const sky = c.createLinearGradient(0, 0, 0, horizonY);
+  if (env.isNight) { sky.addColorStop(0, "#020617"); sky.addColorStop(1, "#0f172a"); }
+  else if (env.timeLabel === "서해 노을") { sky.addColorStop(0, "#3b0764"); sky.addColorStop(0.55, "#ea580c"); sky.addColorStop(1, "#fde047"); }
+  else { sky.addColorStop(0, "#0284c7"); sky.addColorStop(0.65, "#7dd3fc"); sky.addColorStop(1, "#e0f2fe"); }
+  c.fillStyle = sky; c.fillRect(0, 0, vw, horizonY + 4);
 
-  // 몽글몽글 지브리풍 뭉게구름
-  for (let i = 0; i < 6; i++) {
-    const cx = ((i * 290 + t * 8 - camX * 0.7) % 1700) - 100;
-    const cy = 75 + (i % 3) * 32;
-    c.fillStyle = env.isNight ? "rgba(148,163,184,0.12)" : "rgba(255,255,255,0.68)";
-    [0, 26, -24, 14].forEach((dx, idx) => {
-      c.beginPath(); c.arc(cx + dx, cy + (idx % 2) * 6, 26 - idx * 3, 0, Math.PI * 2); c.fill();
-    });
-  }
+  const sunX = vw * 0.52 - pan * 0.25, sunY = horizonY * (env.timeLabel === "서해 노을" ? 0.88 : 0.35);
+  c.fillStyle = env.isNight ? "rgba(248,250,252,0.85)" : "rgba(254,240,138,0.9)";
+  c.beginPath(); c.arc(sunX, sunY, env.isNight ? 18 : 26, 0, Math.PI * 2); c.fill();
 
-  // 2. 수채화 에메랄드 바다 & 수평선 윤슬
-  const sea = c.createLinearGradient(0, waterY * 0.45, 0, waterY + 25);
-  sea.addColorStop(0, env.isNight ? "#082f49" : "#0284c7");
-  sea.addColorStop(0.7, env.isNight ? "#0c4a6e" : "#2dd4bf");
-  sea.addColorStop(1, "#99f6e4");
-  c.fillStyle = sea; c.fillRect(0, waterY * 0.48, WORLD.width, waterY * 0.55 + 25);
+  // 2. 원경 붉은 등대 방파제(좌측) & 갯바위 섬(우측)
+  const pierX = vw * 0.16 - pan;
+  c.fillStyle = "#1e293b"; c.fillRect(pierX - 55, horizonY - 6, 110, 10);
+  c.fillStyle = "#dc2626"; c.fillRect(pierX - 10, horizonY - 46, 20, 40);
+  c.fillStyle = "#f8fafc"; c.fillRect(pierX - 8, horizonY - 34, 16, 12);
+  c.fillStyle = "#fef08a"; c.beginPath(); c.arc(pierX, horizonY - 50, 5, 0, Math.PI * 2); c.fill();
 
-  // 부드러운 물결 브러시 스트로크
-  for (let i = 0; i < 24; i++) {
-    const wy = waterY * 0.52 + i * 9;
-    if (wy > waterY - 8) break;
-    const wx = ((i * 193 + Math.sin(t + i) * 28) % 1450);
-    c.fillStyle = "rgba(255,255,255,0.22)";
-    c.beginPath(); c.ellipse(wx, wy, 36 + (i % 3) * 14, 2.5, 0, 0, Math.PI * 2); c.fill();
-  }
-
-  // 3. 파스텔 모래사장 & 해안 꽃밭 언덕
-  const sand = c.createLinearGradient(0, waterY, 0, 610);
-  sand.addColorStop(0, "#e2c792"); sand.addColorStop(0.25, "#fef3c7"); sand.addColorStop(1, "#fde68a");
-  c.fillStyle = sand; c.fillRect(0, waterY, WORLD.width, 610 - waterY);
-
-  // 해안선 레이스 파도 거품
-  c.strokeStyle = "rgba(255,255,255,0.85)"; c.lineWidth = 5;
+  const rockX = vw * 0.88 - pan;
+  c.fillStyle = "#1e293b";
   c.beginPath();
-  for (let x = 0; x <= WORLD.width; x += 25) {
-    const y = waterY + Math.sin(t * 2.2) * 6 + Math.sin(x * 0.02 + t * 2) * 4;
-    x === 0 ? c.moveTo(x, y) : c.lineTo(x, y);
+  c.moveTo(rockX - 95, horizonY + 4); c.lineTo(rockX - 45, horizonY - 28);
+  c.lineTo(rockX + 15, horizonY - 36); c.lineTo(rockX + 85, horizonY + 4);
+  c.fill();
+
+  // 3. 원근감 있는 서해 바다 & 수면 윤슬 길
+  const sea = c.createLinearGradient(0, horizonY, 0, vh);
+  if (env.isNight) { sea.addColorStop(0, "#082f49"); sea.addColorStop(1, "#020617"); }
+  else if (env.timeLabel === "서해 노을") { sea.addColorStop(0, "#9a3412"); sea.addColorStop(0.4, "#0369a1"); sea.addColorStop(1, "#082f49"); }
+  else { sea.addColorStop(0, "#0284c7"); sea.addColorStop(0.5, "#0ea5e9"); sea.addColorStop(1, "#0369a1"); }
+  c.fillStyle = sea; c.fillRect(0, horizonY, vw, vh - horizonY);
+
+  // 원근 파도 라인 (수평선에서 가까워질수록 간격이 넓어짐)
+  for (let i = 1; i <= 18; i++) {
+    const prog = Math.pow(i / 18, 1.75);
+    const wy = horizonY + prog * (vh * 0.48);
+    const waveShift = Math.sin(t * 1.8 + i * 0.7) * (4 + prog * 14);
+    c.strokeStyle = `rgba(255, 255, 255, ${0.08 + prog * 0.16})`;
+    c.lineWidth = 1 + prog * 2;
+    c.beginPath();
+    for (let x = 0; x <= vw; x += 40) {
+      const y = wy + Math.sin(x * 0.015 + t * 2 + i) * (1.5 + prog * 3) + waveShift * 0.2;
+      x === 0 ? c.moveTo(x, y) : c.lineTo(x, y);
+    }
+    c.stroke();
+
+    // 태양 아래 수면 반사 윤슬
+    const glW = 14 + prog * 65;
+    c.fillStyle = env.isNight ? "rgba(186,230,253,0.18)" : "rgba(254,249,195,0.28)";
+    c.fillRect(sunX - glW / 2 + Math.sin(t * 3 + i) * 8, wy - 1, glW, 2 + prog * 2);
   }
-  c.stroke();
 
-  // 풀밭 & 야생화 점묘
-  c.fillStyle = "#86efac"; c.fillRect(0, 580, WORLD.width, 250);
-  for (let i = 0; i < 65; i++) {
-    c.fillStyle = i % 3 === 0 ? "#fef08a" : (i % 2 === 0 ? "#ffffff" : "#fbcfe8");
-    c.beginPath(); c.arc((i * 97) % 1480, 595 + (i * 43) % 200, 3, 0, Math.PI * 2); c.fill();
+  // 4. 화면 하단 1인칭 부둣가 나무 데크 난간
+  const deckY = vh * 0.86;
+  c.fillStyle = "#451a03"; c.fillRect(0, deckY, vw, vh - deckY);
+  c.fillStyle = "#78350f"; c.fillRect(0, deckY - 12, vw, 14);
+  for (let x = -((pan * 1.6) % 60); x < vw; x += 60) {
+    c.fillStyle = "#5c2d16"; c.fillRect(x, deckY, 10, vh - deckY);
   }
-
-  // 4. 부둣가 나무 데크 & 수채화 갯바위
-  c.fillStyle = "#a16207"; c.beginPath(); c.roundRect(110, 170, 240, 300, 8); c.fill();
-  for (let i = 0; i < 16; i++) {
-    c.fillStyle = i % 2 === 0 ? "rgba(254,243,199,0.18)" : "rgba(69,26,3,0.18)";
-    c.fillRect(114, 175 + i * 18.5, 232, 16);
-  }
-  [{ x: 1080, y: 310, r: 75 }, { x: 1220, y: 275, r: 92 }, { x: 1330, y: 345, r: 72 }].forEach((rk) => {
-    const rg = c.createRadialGradient(rk.x - 15, rk.y - 25, 10, rk.x, rk.y, rk.r);
-    rg.addColorStop(0, "#94a3b8"); rg.addColorStop(0.7, "#475569"); rg.addColorStop(1, "#1e293b");
-    c.fillStyle = rg; c.beginPath(); c.ellipse(rk.x, rk.y, rk.r, rk.r * 0.62, 0.1, 0, Math.PI * 2); c.fill();
-  });
-
-  // 5. 등대 & 몽글 수채화 나무
-  drawSoftLighthouse(c, 155, 195);
-  [140, 460, 820, 1180].forEach((tx) => drawSoftTree(c, tx, 615));
-
-  // 6. 빛내림(God Rays) & 떠다니는 감성 꽃가루 파티클 + 수채화 종이 텍스처 오버레이
-  if (!env.isNight) {
-    const ray = c.createLinearGradient(200, 0, 750, 550);
-    ray.addColorStop(0, "rgba(254,249,195,0.22)"); ray.addColorStop(1, "rgba(254,249,195,0)");
-    c.fillStyle = ray;
-    c.beginPath(); c.moveTo(150, 0); c.lineTo(520, 0); c.lineTo(950, 620); c.lineTo(420, 620); c.fill();
-  }
-  for (let i = 0; i < 28; i++) {
-    const px = (i * 137 + t * 18 + Math.sin(t + i) * 20) % WORLD.width;
-    const py = (i * 89 + Math.cos(t * 0.8 + i) * 25) % 680;
-    c.fillStyle = "rgba(255,255,255,0.65)";
-    c.beginPath(); c.arc(px, py, 2.2, 0, Math.PI * 2); c.fill();
-  }
-  if (paperTex) { c.fillStyle = paperTex; c.fillRect(camX, camY, canvas.clientWidth, canvas.clientHeight); }
-}
-
-function drawSoftLighthouse(c, x, y) {
-  ["#f87171", "#fff", "#f87171", "#fff"].forEach((col, i) => {
-    c.fillStyle = col; c.beginPath(); c.roundRect(x - 15 + i, y - 24 * (i + 1), 30 - i * 2, 24, 4); c.fill();
-  });
-  c.fillStyle = "#fef08a"; c.beginPath(); c.arc(x, y - 104, 10, 0, Math.PI * 2); c.fill();
-  c.fillStyle = "#ef4444"; c.beginPath(); c.moveTo(x - 14, y - 108); c.lineTo(x + 14, y - 108); c.lineTo(x, y - 125); c.fill();
-}
-
-function drawSoftTree(c, x, y) {
-  c.fillStyle = "#92400e"; c.beginPath(); c.roundRect(x - 6, y - 34, 12, 34, 4); c.fill();
-  [{ dx: -16, dy: -42, r: 22, col: "#4ade80" }, { dx: 16, dy: -42, r: 22, col: "#22c55e" }, { dx: 0, dy: -56, r: 26, col: "#86efac" }]
-    .forEach((p) => { c.fillStyle = p.col; c.beginPath(); c.arc(x + p.dx, y + p.dy, p.r, 0, Math.PI * 2); c.fill(); });
 }
