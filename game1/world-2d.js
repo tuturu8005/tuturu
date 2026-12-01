@@ -1,103 +1,108 @@
+import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
 import { getSeaEnvironment } from "./environment.js";
 
-export let canvas, ctx;
+export let scene, camera, renderer, waterGeo, sunLight;
 export const WORLD = { width: 1500, height: 820 };
 
-let glCanvas, gl, glProgram, uLocs = {}, glReady = false;
-
-const VERT_SRC = `attribute vec2 aPos;varying vec2 vUv;void main(){vUv=aPos*0.5+0.5;gl_Position=vec4(aPos,0.0,1.0);}`;
-
-const FRAG_SRC = `
-precision highp float;
-varying vec2 vUv;
-uniform vec2 uRes, uCam;
-uniform float uTime, uTide, uDayPhase;
-
-float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-float noise(vec2 p){
-  vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
-  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
-}
-float fbm(vec2 p){
-  float v=0.0,a=0.5;
-  for(int i=0;i<4;i++){v+=a*noise(p);p=p*2.03+vec2(17.1,31.4);a*=0.5;}
-  return v;
-}
-float getTerrainHeight(vec2 wp){
-  float shore=435.0-uTide*75.0+sin(wp.x*0.0045)*26.0+cos(wp.x*0.011)*12.0;
-  float h=(wp.y-shore)/140.0;
-  vec2 dRock=(wp-vec2(1190.0,325.0))/vec2(230.0,130.0);
-  float rockMask=smoothstep(1.15,0.25,length(dRock));
-  h+=rockMask*((fbm(wp*0.022)*0.85+fbm(wp*0.065)*0.35)*1.45-0.15);
-  return h;
-}
-void main(){
-  vec2 wp=vec2(vUv.x*uRes.x,(1.0-vUv.y)*uRes.y)+uCam;
-  float h=getTerrainHeight(wp),grain=fbm(wp*0.08),micro=noise(wp*0.45);
-  vec3 deepSea=vec3(0.02,0.24,0.45),shallowSea=vec3(0.08,0.62,0.78),sunTint=vec3(1.0,0.98,0.92);
-  if(uDayPhase>0.5&&uDayPhase<1.5){deepSea=vec3(0.18,0.12,0.28);shallowSea=vec3(0.75,0.34,0.22);sunTint=vec3(1.0,0.68,0.42);}
-  else if(uDayPhase>=1.5){deepSea=vec3(0.02,0.06,0.14);shallowSea=vec3(0.05,0.18,0.32);sunTint=vec3(0.45,0.58,0.85);}
-
-  vec3 col;
-  if(h<0.0){
-    float depth=clamp(-h*0.85,0.0,1.0);
-    float w1=fbm(wp*0.018+vec2(uTime*0.35,uTime*0.22));
-    float w2=fbm(wp*0.042-vec2(uTime*0.28,-uTime*0.4));
-    float wave=(w1+w2)*0.5;
-    col=mix(shallowSea,deepSea,depth)+(wave-0.5)*0.14;
-    col+=sunTint*smoothstep(0.74,0.86,wave+sin(wp.x*0.05+uTime*2.5)*0.06)*(1.0-depth*0.5)*0.55;
-    float sd=-h,fw=sin(sd*28.0-uTime*3.6+w1*6.0);
-    float fm=smoothstep(0.14,0.0,sd)*smoothstep(0.15,0.75,fw+(1.0-sd*6.0)*0.45);
-    col=mix(col,vec3(0.96,0.99,1.0),clamp(fm,0.0,0.92));
-  }else{
-    vec3 g=mix(vec3(0.76,0.63,0.42),vec3(0.94,0.84,0.60),smoothstep(0.0,0.16,h))+(micro-0.5)*0.07+(grain-0.5)*0.08;
-    float ra=smoothstep(920.0,1040.0,wp.x)*smoothstep(510.0,410.0,wp.y);
-    if(ra>0.01){
-      float crack=abs(fbm(wp*0.045)-0.5)*2.0,ridge=smoothstep(0.08,0.55,h);
-      vec3 rc=mix(vec3(0.16,0.19,0.24),vec3(0.36,0.40,0.46),ridge*0.75+grain*0.35)*(0.78+0.35*smoothstep(0.05,0.25,crack));
-      rc=mix(rc,vec3(0.18,0.42,0.22),smoothstep(0.68,0.82,fbm(wp*0.03+4.2))*ridge*0.65);
-      g=mix(g,rc,ra*smoothstep(0.01,0.14,h));
-    }
-    float he=575.0+sin(wp.x*0.012)*14.0+(grain-0.5)*18.0;
-    float hm=smoothstep(he-8.0,he+8.0,wp.y);
-    vec3 rg=vec3(0.20,0.58,0.30)*(0.85+0.35*fbm(wp*0.05))+(micro-0.5)*0.05;
-    float cs=smoothstep(he-10.0,he,wp.y)*(1.0-smoothstep(he,he+12.0,wp.y));
-    col=mix(g,rg,hm)*(1.0-cs*0.28);
-  }
-  gl_FragColor=vec4(col*sunTint,1.0);
-}`;
-
-const TREES = [{ x: 130, y: 615 }, { x: 430, y: 640 }, { x: 760, y: 618 }, { x: 1120, y: 645 }, { x: 1390, y: 622 }];
-
 export function initWorld2D(canvasEl) {
-  canvas = canvasEl;
-  ctx = canvas.getContext("2d");
-  glCanvas = document.createElement("canvas");
-  gl = glCanvas.getContext("webgl");
-  if (gl) {
-    const comp = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; };
-    glProgram = gl.createProgram();
-    gl.attachShader(glProgram, comp(gl.VERTEX_SHADER, VERT_SRC));
-    gl.attachShader(glProgram, comp(gl.FRAGMENT_SHADER, FRAG_SRC));
-    gl.linkProgram(glProgram);
-    gl.useProgram(glProgram);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    const aPos = gl.getAttribLocation(glProgram, "aPos");
-    gl.enableVertexAttribArray(aPos);
-    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
-    ["uRes", "uCam", "uTime", "uTide", "uDayPhase"].forEach((n) => { uLocs[n] = gl.getUniformLocation(glProgram, n); });
-    glReady = true;
-  }
-  const resize = () => {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = canvas.clientWidth * dpr;
-    canvas.height = canvas.clientHeight * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (glCanvas) { glCanvas.width = canvas.clientWidth; glCanvas.height = canvas.clientHeight; gl.viewport(0, 0, glCanvas.width, glCanvas.height); }
-  };
-  resize();
-  window.addEventListener("resize", resize);
+  scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x93c5fd, 0.022);
+
+  camera = new THREE.PerspectiveCamera(42, canvasEl.clientWidth / canvasEl.clientHeight, 0.1, 120);
+  camera.position.set(-6, 8.5, 14);
+
+  renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true });
+  renderer.setSize(canvasEl.clientWidth, canvasEl.clientHeight, false);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+
+  scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x78350f, 0.95));
+  sunLight = new THREE.DirectionalLight(0xfffbeb, 1.3);
+  sunLight.position.set(12, 20, 14);
+  sunLight.castShadow = true;
+  scene.add(sunLight);
+
+  buildHD2DTerrain();
+
+  window.addEventListener("resize", () => {
+    camera.aspect = canvasEl.clientWidth / canvasEl.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(canvasEl.clientWidth, canvasEl.clientHeight, false);
+  });
+}
+
+function buildHD2DTerrain() {
+  // 1. 입체 파도 바다 (3D 버텍스 물결)
+  waterGeo = new THREE.PlaneGeometry(56, 36, 48, 32);
+  waterGeo.rotateX(-Math.PI / 2);
+  const water = new THREE.Mesh(waterGeo, new THREE.MeshStandardMaterial({
+    color: 0x0284c7, roughness: 0.2, metalness: 0.3, flatShading: true, transparent: true, opacity: 0.88
+  }));
+  water.position.set(0, -0.15, -10);
+  water.receiveShadow = true;
+  scene.add(water);
+
+  // 2. 황금 모래해변 & 해안 풀밭 언덕
+  const sand = new THREE.Mesh(new THREE.BoxGeometry(36, 0.6, 11), new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.9 }));
+  sand.position.set(0, -0.25, 3.5);
+  sand.receiveShadow = true;
+  scene.add(sand);
+
+  const grass = new THREE.Mesh(new THREE.BoxGeometry(36, 1.2, 6), new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.85 }));
+  grass.position.set(0, 0.1, 8.2);
+  grass.receiveShadow = true;
+  scene.add(grass);
+
+  // 3. 나무판자 부둣가 선착장 (왼쪽)
+  const pier = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.25, 8.2), new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 }));
+  pier.position.set(-8.5, 0.15, -1.8);
+  pier.castShadow = true; pier.receiveShadow = true;
+  scene.add(pier);
+
+  // 4. 울퉁불퉁 다층 갯바위 지대 (오른쪽 바위치기)
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.95, flatShading: true });
+  [
+    { x: 7.2, z: -1.2, s: [2.4, 0.9, 2.2] }, { x: 9.8, z: -2.4, s: [3.1, 1.5, 2.7] },
+    { x: 11.6, z: -0.6, s: [2.5, 1.1, 2.4] }, { x: 8.8, z: -3.6, s: [2.2, 1.3, 2.0] }
+  ].forEach((r) => {
+    const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 1), rockMat);
+    m.scale.set(...r.s); m.position.set(r.x, 0.2, r.z);
+    m.castShadow = true; m.receiveShadow = true;
+    scene.add(m);
+  });
+
+  // 5. HD-2D 빌보드 등대 & 나무 배치
+  addBillboardProp(-10.2, 0.3, -5.2, 2.4, 4.2, drawLighthouseTex());
+  [-11, -4, 3, 10.5].forEach((tx) => addBillboardProp(tx, 0.7, 6.4, 2.4, 2.8, drawTreeTex()));
+}
+
+function addBillboardProp(x, y, z, w, h, tex) {
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+  const sp = new THREE.Sprite(mat);
+  sp.center.set(0.5, 0);
+  sp.scale.set(w, h, 1);
+  sp.position.set(x, y, z);
+  scene.add(sp);
+}
+
+function drawLighthouseTex() {
+  const c = document.createElement("canvas"); c.width = 64; c.height = 128;
+  const g = c.getContext("2d");
+  ["#dc2626", "#f8fafc", "#dc2626", "#f8fafc"].forEach((col, i) => {
+    g.fillStyle = col; g.fillRect(18 + i * 1.5, 96 - i * 22, 28 - i * 3, 22);
+  });
+  g.fillStyle = "#fef08a"; g.fillRect(23, 16, 18, 12);
+  g.fillStyle = "#b91c1c"; g.beginPath(); g.moveTo(18, 16); g.lineTo(46, 16); g.lineTo(32, 2); g.fill();
+  const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; return t;
+}
+
+function drawTreeTex() {
+  const c = document.createElement("canvas"); c.width = 64; c.height = 64;
+  const g = c.getContext("2d");
+  g.fillStyle = "#5c2d16"; g.fillRect(27, 36, 10, 28);
+  [{ x: 20, y: 32, r: 14, col: "#14532d" }, { x: 44, y: 32, r: 14, col: "#14532d" }, { x: 32, y: 22, r: 17, col: "#16a34a" }, { x: 28, y: 17, r: 10, col: "#4ade80" }]
+    .forEach((p) => { g.fillStyle = p.col; g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill(); });
+  const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; return t;
 }
 
 export function getZoneAt(x, y) {
@@ -113,46 +118,17 @@ export function isWalkable(x, y) {
   return y >= 415;
 }
 
-export function renderTerrainBase(c, timeSec, env, camX, camY) {
-  if (glReady) {
-    gl.useProgram(glProgram);
-    gl.uniform2f(uLocs.uRes, glCanvas.width, glCanvas.height);
-    gl.uniform2f(uLocs.uCam, camX, camY);
-    gl.uniform1f(uLocs.uTime, timeSec);
-    gl.uniform1f(uLocs.uTide, env.tideLevel);
-    gl.uniform1f(uLocs.uDayPhase, env.isNight ? 2.0 : (env.timeLabel === "서해 노을" ? 1.0 : 0.0));
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    c.save(); c.translate(camX, camY); c.drawImage(glCanvas, 0, 0, canvas.clientWidth, canvas.clientHeight); c.restore();
+export function updateHD2DFrame(t) {
+  const env = getSeaEnvironment();
+  if (waterGeo) {
+    const p = waterGeo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      p.setY(i, Math.sin(p.getX(i) * 0.5 + t * 2.2) * 0.08 + Math.cos(p.getZ(i) * 0.6 + t * 1.6) * 0.06 - 0.2 + env.tideLevel * 0.35);
+    }
+    p.needsUpdate = true;
   }
-  const px = 110, py = 165, pw = 240, ph = 310, plankH = ph / 20;
-  c.fillStyle = "rgba(7,19,38,0.42)";
-  c.fillRect(px + 12 + Math.sin(timeSec * 2) * 2, py + 16, pw, ph);
-  for (let i = 0; i < 20; i++) {
-    const y = py + i * plankH;
-    c.fillStyle = i % 3 === 0 ? "#7c3f1d" : (i % 2 === 0 ? "#924b24" : "#6b3416");
-    c.fillRect(px, y, pw, plankH - 1.5);
-    c.fillStyle = "#291509";
-    c.fillRect(px + 12, y + 5, 3, 3); c.fillRect(px + pw - 15, y + 5, 3, 3);
-  }
-}
-
-export function getWorldDrawables() {
-  const list = [{ sortY: 205, draw: (c) => drawLighthouse(c, 155, 195) }];
-  TREES.forEach((tr) => list.push({ sortY: tr.y, draw: (c) => drawTree(c, tr.x, tr.y) }));
-  return list;
-}
-
-function drawLighthouse(c, x, y) {
-  ["#dc2626", "#f8fafc", "#dc2626", "#f8fafc"].forEach((col, i) => {
-    const w = 32 - i * 3, by = y - i * 24;
-    c.fillStyle = col; c.fillRect(x - w / 2, by - 24, w, 24);
-  });
-  c.fillStyle = "#fef08a"; c.fillRect(x - 9, y - 112, 18, 14);
-  c.fillStyle = "#b91c1c"; c.beginPath(); c.moveTo(x - 14, y - 112); c.lineTo(x + 14, y - 112); c.lineTo(x, y - 128); c.fill();
-}
-
-function drawTree(c, x, y) {
-  c.fillStyle = "#5c2d16"; c.fillRect(x - 7, y - 34, 14, 34);
-  [{ dx: -16, dy: -44, r: 21, col: "#14532d" }, { dx: 16, dy: -44, r: 21, col: "#14532d" }, { dx: 0, dy: -56, r: 25, col: "#16a34a" }]
-    .forEach((l) => { c.fillStyle = l.col; c.beginPath(); c.arc(x + l.dx, y + l.dy, l.r, 0, Math.PI * 2); c.fill(); });
+  const sky = env.isNight ? 0x070d19 : (env.timeLabel === "서해 노을" ? 0xfb923c : 0x7dd3fc);
+  scene.background = new THREE.Color(sky);
+  scene.fog.color.setHex(sky);
+  sunLight.intensity = env.isNight ? 0.35 : 1.35;
 }
