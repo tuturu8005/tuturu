@@ -1,10 +1,9 @@
-import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
 import { db } from "./firebase-config.js";
 import {
   collection, addDoc, query, orderBy, limit, onSnapshot, doc, updateDoc
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { scene, getZoneAt } from "./world-3d.js";
-import { getMyPosition } from "./avatar-multi.js";
+import { getZoneAt } from "./world-2d.js";
+import { getMyPosition, setBobberState } from "./avatar-multi.js";
 import { getSeaEnvironment } from "./environment.js";
 import { rollCatchFish, getRodUpgradeCost } from "./fish-data.js";
 
@@ -15,20 +14,11 @@ let isFishing = false;
 let castTimer = null;
 let goldenWindow = false;
 let goldenTimeout = null;
-let bobber3D = null;
 
 export function initFishingAction(user, onGoldUpdated) {
   userState = user;
 
-  // 3D 찌 오브젝트 생성
-  bobber3D = new THREE.Mesh(
-    new THREE.SphereGeometry(0.18, 10, 10),
-    new THREE.MeshStandardMaterial({ color: 0xef4444 })
-  );
-  bobber3D.visible = false;
-  scene.add(bobber3D);
-
-  // 실시간 어획 피드 구독 (일반은 빠르게, 고급/전설은 머물다 지나감)
+  // 실시간 어획 피드 (일반은 빠르게, 고급/전설은 머물다 지나감)
   let lastFeedId = null;
   onSnapshot(query(collection(db, "west_sea_feed"), orderBy("createdAt", "desc"), limit(1)), (snap) => {
     snap.forEach((docSnap) => {
@@ -39,7 +29,7 @@ export function initFishingAction(user, onGoldUpdated) {
     });
   });
 
-  // 실시간 채팅 구독
+  // 실시간 채팅
   onSnapshot(query(collection(db, "west_sea_chat"), orderBy("createdAt", "desc"), limit(12)), (snap) => {
     const msgs = [];
     snap.forEach((d) => msgs.push(d.data()));
@@ -74,47 +64,43 @@ function bindButtons(onGoldUpdated) {
     }
 
     if (isFishing) {
-      stopFishing();
+      isFishing = false;
+      clearTimeout(castTimer);
+      setBobberState(false);
+      btnCast.textContent = "🎣 찌 던지기";
       statusEl.textContent = "낚싯대를 거두었습니다.";
       return;
     }
 
     const pos = getMyPosition();
-    const zone = getZoneAt(pos.x, pos.z);
+    const zone = getZoneAt(pos.x, pos.y);
     if (!zone.canFish) {
-      statusEl.textContent = "🌊 조이스틱으로 부둣가 끝이나 물가 가까이 걸어가야 찌를 던질 수 있어요!";
+      statusEl.textContent = "🌊 조이스틱으로 부둣가 끝이나 바위치기 갯바위 물가로 걸어가 보세요!";
       return;
     }
 
     isFishing = true;
-    bobber3D.visible = true;
-    bobber3D.position.set(pos.x, 0.05, pos.z - 2.2);
+    setBobberState(true, pos.x + pos.dir * 38, pos.y - 68, false);
     btnCast.textContent = "⏸ 거두기";
     scheduleBite(onGoldUpdated);
   });
 
-  function stopFishing() {
-    isFishing = false;
-    clearTimeout(castTimer);
-    bobber3D.visible = false;
-    btnCast.textContent = "🎣 찌 던지기";
-  }
-
   function scheduleBite(onGoldUpdated) {
     if (!isFishing) return;
     const waitMs = Math.max(8500, (12500 + Math.random() * 5500) - (userState.rodLevel - 1) * 400);
-    statusEl.textContent = "잔잔한 파도에 찌를 띄우고 세월을 낚는 중...";
+    statusEl.textContent = "잔잔한 서해 파도에 찌를 띄우고 세월을 낚는 중...";
 
     castTimer = setTimeout(() => {
       if (!isFishing) return;
+      const pos = getMyPosition();
       if (Math.random() < 0.25) {
         goldenWindow = true;
-        bobber3D.scale.set(1.6, 1.6, 1.6);
+        setBobberState(true, pos.x + pos.dir * 38, pos.y - 68, true);
         btnCast.textContent = "⚡ 낚아채기!";
-        statusEl.textContent = "✨ 찌가 크게 흔들립니다! 지금 버튼을 누르세요!";
+        statusEl.textContent = "✨ 황금 입질! 찌가 크게 흔들립니다! 지금 누르세요!";
         goldenTimeout = setTimeout(() => {
           goldenWindow = false;
-          bobber3D.scale.set(1, 1, 1);
+          setBobberState(true, pos.x + pos.dir * 38, pos.y - 68, false);
           completeCatch(false, onGoldUpdated);
         }, 4000);
       } else {
@@ -124,10 +110,11 @@ function bindButtons(onGoldUpdated) {
   }
 
   async function completeCatch(isGolden, onGoldUpdated) {
-    bobber3D.scale.set(1, 1, 1);
     const env = getSeaEnvironment();
     const pos = getMyPosition();
-    const zone = getZoneAt(pos.x, pos.z);
+    const zone = getZoneAt(pos.x, pos.y);
+    setBobberState(true, pos.x + pos.dir * 38, pos.y - 68, false);
+
     const bonusRod = (userState.rodLevel || 1) + (luckBuff > 0 ? 1 : 0) + (zone.name === "바위치기 갯바위" ? 1 : 0);
     if (luckBuff > 0) luckBuff--;
 
