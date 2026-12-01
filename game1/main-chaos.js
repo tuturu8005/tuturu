@@ -98,7 +98,7 @@ wCanvas.addEventListener("pointerdown", (e) => {
 // 연금술 (차원 도약)
 document.getElementById("btn-alchemy").addEventListener("click", () => {
   const next = DIMENSIONS[state.dim + 1];
-  if (!next) return triggerAiSpeak("제미나이: 이미 우주의 끝[사건의 지평선]에 도달했다!");
+  if (!next) return triggerAiSpeak("관측자: 이미 우주의 끝[사건의 지평선]에 도달했다!");
   if (state.gold < next.reqGold) return logFeed(`다음 차원 개방에 ${next.reqGold.toLocaleString()} G 필요!`);
   state.gold -= next.reqGold; state.dim++; state.sanity = 100;
   triggerAiSpeak(`🌌 차원 붕괴 성공! [${next.name}] 해역이 열렸다!`);
