@@ -2,8 +2,15 @@ import { getSeaEnvironment } from "./environment.js";
 
 export let canvas, ctx;
 export const WORLD = { width: 1500, height: 820 };
-const GRID = 14; // 14x14 아이소메트릭 미니어처 섬 그리드
-const TW = 54, TH = 27; // 타일 가로·세로 반지름 비율
+
+// 바닷속을 헤엄치는 배경 물고기 떼
+const SWIMMERS = Array.from({ length: 22 }, (_, i) => ({
+  x: (i * 73) % 1500,
+  depth: 0.18 + ((i * 37) % 72) / 100,
+  speed: (i % 2 === 0 ? 1 : -1) * (24 + (i % 5) * 9),
+  size: 7 + (i % 4) * 3,
+  hue: i % 5 === 0 ? "#fbbf24" : (i % 3 === 0 ? "#38bdf8" : "#94a3b8")
+}));
 
 export function initWorld2D(canvasEl) {
   canvas = canvasEl;
@@ -18,94 +25,104 @@ export function initWorld2D(canvasEl) {
   window.addEventListener("resize", resize);
 }
 
-// 2D 월드 좌표(1500x820) <-> 아이소메트릭 그리드(0~13) 변환
-export function worldToGrid(x, y) {
-  return { gx: (x / WORLD.width) * (GRID - 1), gy: (y / WORLD.height) * (GRID - 1) };
-}
-
-export function isoProject(gx, gy, elev, cx, cy) {
-  return {
-    sx: cx + (gx - gy) * (TW * 0.5),
-    sy: cy + (gx + gy) * (TH * 0.5) - elev
-  };
-}
-
-export function getTileType(gx, gy) {
-  const ix = Math.round(gx), iy = Math.round(gy);
-  if (ix >= 1 && ix <= 3 && iy >= 1 && iy <= 6) return "pier";   // 좌측 나무 부둣가
-  if (ix >= 9 && ix <= 12 && iy >= 2 && iy <= 6) return "rock";  // 우측 바위치기 갯바위
-  if (iy >= 7 && iy <= 10) return "sand";                        // 중앙 황금 모래해변
-  if (iy >= 11) return "grass";                                  // 뒤쪽 풀밭 언덕
-  return "water";
-}
-
-export function getZoneAt(x, y) {
-  const { gx, gy } = worldToGrid(x, y);
-  const t = getTileType(gx, gy);
-  if (t === "pier") return { name: "부둣가 선착장", canFish: gy <= 4.2 };
-  if (t === "rock") return { name: "바위치기 갯바위", canFish: gy <= 4.5 };
-  return { name: "서해 모래해변", canFish: gy <= 7.8 };
+export function getZoneAt(x) {
+  if (x <= 460) return { name: "부둣가 선착장", canFish: true };
+  if (x >= 1040) return { name: "바위치기 갯바위", canFish: true };
+  return { name: "서해 모래해변", canFish: true };
 }
 
 export function isWalkable(x, y) {
-  if (x < 60 || x > WORLD.width - 60 || y < 80 || y > WORLD.height - 60) return false;
-  const { gx, gy } = worldToGrid(x, y);
-  return getTileType(gx, gy) !== "water";
+  return x >= 55 && x <= WORLD.width - 55 && y >= 100 && y <= WORLD.height - 60;
 }
 
-export function drawIsoCube(c, sx, sy, h, topCol, leftCol, rightCol) {
-  const hw = TW * 0.5, hh = TH * 0.5;
-  // 윗면
-  c.fillStyle = topCol;
-  c.beginPath(); c.moveTo(sx, sy - h); c.lineTo(sx + hw, sy + hh - h); c.lineTo(sx, sy + TH - h); c.lineTo(sx - hw, sy + hh - h); c.closePath(); c.fill();
-  c.strokeStyle = "rgba(255,255,255,0.12)"; c.lineWidth = 0.8; c.stroke();
-  // 왼쪽 단면
-  c.fillStyle = leftCol;
-  c.beginPath(); c.moveTo(sx - hw, sy + hh - h); c.lineTo(sx, sy + TH - h); c.lineTo(sx, sy + TH); c.lineTo(sx - hw, sy + hh); c.closePath(); c.fill();
-  // 오른쪽 단면
-  c.fillStyle = rightCol;
-  c.beginPath(); c.moveTo(sx, sy + TH - h); c.lineTo(sx + hw, sy + hh - h); c.lineTo(sx + hw, sy + hh); c.lineTo(sx, sy + TH); c.closePath(); c.fill();
-}
-
-export function renderDioramaBase(c, vw, vh, t, camOffset) {
+export function renderCrossSectionWorld(c, vw, vh, t, camX, bobber) {
   const env = getSeaEnvironment();
-  // 배경 스튜디오 그라데이션
-  const bg = c.createRadialGradient(vw * 0.5, vh * 0.45, 40, vw * 0.5, vh * 0.5, vw * 0.8);
-  if (env.isNight) { bg.addColorStop(0, "#1e293b"); bg.addColorStop(1, "#020617"); }
-  else if (env.timeLabel === "서해 노을") { bg.addColorStop(0, "#fdba74"); bg.addColorStop(1, "#4c1d95"); }
-  else { bg.addColorStop(0, "#e0f2fe"); bg.addColorStop(1, "#38bdf8"); }
-  c.fillStyle = bg; c.fillRect(0, 0, vw, vh);
+  const waterY = vh * (0.37 - env.tideLevel * 0.03);
 
-  const cx = vw * 0.5 - camOffset.x;
-  const cy = vh * 0.28 - camOffset.y;
+  // 1. 상단 수면 위 하늘
+  const sky = c.createLinearGradient(0, 0, 0, waterY);
+  if (env.isNight) { sky.addColorStop(0, "#020617"); sky.addColorStop(1, "#1e293b"); }
+  else if (env.timeLabel === "서해 노을") { sky.addColorStop(0, "#4c1d95"); sky.addColorStop(0.55, "#f97316"); sky.addColorStop(1, "#fde047"); }
+  else { sky.addColorStop(0, "#38bdf8"); sky.addColorStop(1, "#e0f2fe"); }
+  c.fillStyle = sky; c.fillRect(camX, 0, vw, waterY);
 
-  // 디오라마 하단 암반 받침대 그림자
-  const basePt = isoProject(GRID * 0.5, GRID * 0.5, -45, cx, cy);
-  c.fillStyle = "rgba(15, 23, 42, 0.28)";
-  c.beginPath(); c.ellipse(basePt.sx, basePt.sy + 35, 290, 125, 0, 0, Math.PI * 2); c.fill();
+  // 2. 하단 투명 바닷속 심해 그라데이션
+  const sea = c.createLinearGradient(0, waterY, 0, vh);
+  if (env.isNight) { sea.addColorStop(0, "#0c4a6e"); sea.addColorStop(1, "#020617"); }
+  else { sea.addColorStop(0, "#0ea5e9"); sea.addColorStop(0.45, "#0369a1"); sea.addColorStop(1, "#082f49"); }
+  c.fillStyle = sea; c.fillRect(camX, waterY, vw, vh - waterY);
 
-  // 뒤에서 앞으로(gx + gy 오름차순) 아이소메트릭 블록 타일 렌더링
-  for (let sum = 0; sum <= (GRID - 1) * 2; sum++) {
-    for (let gx = 0; gx < GRID; gx++) {
-      const gy = sum - gx;
-      if (gy < 0 || gy >= GRID) continue;
-      const type = getTileType(gx, gy);
-      const { sx, sy } = isoProject(gx, gy, 0, cx, cy);
-
-      if (type === "water") {
-        const wave = Math.sin(t * 2.5 + gx * 0.7 + gy * 0.5) * 3 + env.tideLevel * 5;
-        drawIsoCube(c, sx, sy + 6, 22 + wave, "rgba(14,165,233,0.85)", "rgba(3,105,161,0.9)", "rgba(7,89,133,0.95)");
-      } else if (type === "pier") {
-        drawIsoCube(c, sx, sy + 6, 30, "#b45309", "#78350f", "#451a03");
-      } else if (type === "rock") {
-        const rh = 32 + ((gx * 7 + gy * 3) % 14);
-        drawIsoCube(c, sx, sy + 6, rh, "#64748b", "#475569", "#334155");
-      } else if (type === "sand") {
-        drawIsoCube(c, sx, sy + 6, 27, "#fde68a", "#f59e0b", "#d97706");
-      } else {
-        drawIsoCube(c, sx, sy + 6, 35, "#4ade80", "#16a34a", "#15803d");
-      }
-    }
+  // 수면에서 바닷속으로 쏟아지는 빛 기둥(God Rays)
+  for (let i = 0; i < 6; i++) {
+    const rx = 140 + i * 250 + Math.sin(t * 0.7 + i) * 18;
+    const rg = c.createLinearGradient(rx, waterY, rx + 40, vh * 0.88);
+    rg.addColorStop(0, env.isNight ? "rgba(186,230,253,0.08)" : "rgba(254,249,195,0.22)");
+    rg.addColorStop(1, "rgba(255,255,255,0)");
+    c.fillStyle = rg;
+    c.beginPath(); c.moveTo(rx - 22, waterY); c.lineTo(rx + 28, waterY); c.lineTo(rx + 95, vh * 0.9); c.lineTo(rx - 55, vh * 0.9); c.fill();
   }
-  return { cx, cy };
+
+  // 3. 수면 위 & 수중 연결 지형 (좌측 부둣가 기둥 / 중앙 모래해변 / 우측 갯바위 암반)
+  // 좌측 부둣가 & 바닷속 나무 말뚝
+  c.fillStyle = "#451a03";
+  [120, 210, 300, 390].forEach((px) => c.fillRect(px, waterY - 12, 12, vh - waterY));
+  c.fillStyle = "#92400e"; c.fillRect(85, waterY - 18, 340, 12);
+  // 빨간 등대
+  ["#dc2626", "#fff", "#dc2626", "#fff"].forEach((col, i) => {
+    c.fillStyle = col; c.fillRect(115 + i * 1.5, waterY - 18 - (i + 1) * 18, 28 - i * 3, 18);
+  });
+  c.fillStyle = "#fef08a"; c.beginPath(); c.arc(129, waterY - 96, 7, 0, Math.PI * 2); c.fill();
+
+  // 중앙 모래해변 언덕 & 해저 바닥 단면
+  c.fillStyle = "#fde68a";
+  c.beginPath(); c.moveTo(460, waterY); c.quadraticCurveTo(740, waterY - 26, 1020, waterY); c.lineTo(1020, waterY + 18); c.lineTo(460, waterY + 18); c.fill();
+
+  // 우측 바위치기 갯바위 (수면 위 + 수중 암반 단면)
+  c.fillStyle = "#334155";
+  c.beginPath();
+  c.moveTo(1030, vh); c.lineTo(1050, waterY - 14); c.lineTo(1160, waterY - 38);
+  c.lineTo(1310, waterY - 28); c.lineTo(1460, waterY - 10); c.lineTo(1500, vh);
+  c.fill();
+
+  // 해저 바닥 모래 단면 & 흔들리는 다시마/해초 숲
+  c.fillStyle = "#0f172a";
+  c.beginPath(); c.moveTo(0, vh);
+  for (let x = 0; x <= WORLD.width; x += 60) c.lineTo(x, vh - 36 + Math.sin(x * 0.015) * 14);
+  c.lineTo(WORLD.width, vh); c.fill();
+
+  for (let i = 0; i < 24; i++) {
+    const kx = 60 + i * 62, kh = 38 + (i % 4) * 16;
+    c.strokeStyle = i % 2 === 0 ? "#10b981" : "#059669"; c.lineWidth = 4; c.lineCap = "round";
+    c.beginPath(); c.moveTo(kx, vh - 26);
+    c.quadraticCurveTo(kx + Math.sin(t * 2.2 + i) * 14, vh - 26 - kh * 0.5, kx + Math.cos(t * 1.8 + i) * 10, vh - 26 - kh);
+    c.stroke();
+  }
+
+  // 4. 바닷속 헤엄치는 물고기 실루엣 (입질 오면 찌 쪽으로 유인됨!)
+  SWIMMERS.forEach((f, idx) => {
+    let dir = f.speed >= 0 ? 1 : -1;
+    if (bobber.visible && bobber.golden && Math.abs(f.x - bobber.x) < 220) {
+      dir = bobber.x >= f.x ? 1 : -1;
+      f.x += dir * 65 * 0.016;
+    } else {
+      f.x = (f.x + f.speed * 0.016 + WORLD.width) % WORLD.width;
+    }
+    const fy = waterY + 28 + f.depth * (vh - waterY - 75) + Math.sin(t * 3 + idx) * 5;
+    c.save(); c.translate(f.x, fy); c.scale(dir, 1);
+    c.fillStyle = f.hue; c.globalAlpha = 0.78;
+    c.beginPath(); c.ellipse(0, 0, f.size, f.size * 0.48, 0, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.moveTo(-f.size + 2, 0); c.lineTo(-f.size - 6, -5); c.lineTo(-f.size - 6, 5); c.fill();
+    c.restore();
+  });
+
+  // 5. 출렁이는 수면 파도 라인
+  c.strokeStyle = "rgba(255, 255, 255, 0.85)"; c.lineWidth = 3;
+  c.beginPath();
+  for (let x = camX; x <= camX + vw + 20; x += 20) {
+    const wy = waterY + Math.sin(x * 0.03 + t * 3.2) * 3.5;
+    x === camX ? c.moveTo(x, wy) : c.lineTo(x, wy);
+  }
+  c.stroke();
+
+  return waterY;
 }
