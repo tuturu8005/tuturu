@@ -1,14 +1,13 @@
 import { db } from "./firebase-config.js";
 import { doc, setDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { canvas, ctx, WORLD, isWalkable, getZoneAt, renderFirstPersonSea } from "./world-2d.js";
+import { canvas, ctx, WORLD, isWalkable, getZoneAt, worldToGrid, isoProject, renderDioramaBase } from "./world-2d.js";
 
-let myUser = null, myPos = { x: 750, y: 420 }, joyVec = { x: 0, y: 0 };
+const COLORS = ["#0284c7", "#db2777", "#059669", "#ea580c", "#7c3aed"];
+let myUser = null, myPos = { x: 260, y: 310, walkPhase: 0 }, joyVec = { x: 0, y: 0 };
 const others = new Map();
-let bobberState = { visible: false, golden: false };
+let bobberState = { visible: false, x: 0, y: 0, golden: false };
 
-export function setBobberState(visible, _x = 0, _y = 0, golden = false) {
-  bobberState = { visible, golden };
-}
+export function setBobberState(visible, x = 0, y = 0, golden = false) { bobberState = { visible, x, y, golden }; }
 export function getMyPosition() { return myPos; }
 
 export function initAvatarAndJoystick(user, onZoneChange) {
@@ -27,7 +26,7 @@ export function initAvatarAndJoystick(user, onZoneChange) {
   base.addEventListener("pointerup", rst); base.addEventListener("pointercancel", rst);
 
   const myRef = doc(db, "west_sea_presence", myUser.nickname);
-  const push = () => setDoc(myRef, { nickname: myUser.nickname, x: Math.round(myPos.x), y: 420, lastSeen: Date.now() });
+  const push = () => setDoc(myRef, { nickname: myUser.nickname, x: Math.round(myPos.x), y: Math.round(myPos.y), lastSeen: Date.now() });
   push(); setInterval(push, 1500);
   window.addEventListener("beforeunload", () => deleteDoc(myRef));
 
@@ -37,11 +36,14 @@ export function initAvatarAndJoystick(user, onZoneChange) {
       const data = d.data();
       if (now - (data.lastSeen || 0) > 45000) return;
       active.add(data.nickname);
-      if (data.nickname !== myUser.nickname) others.set(data.nickname, data.x || 750);
+      if (data.nickname === myUser.nickname) return;
+      const p = others.get(data.nickname) || { x: data.x, y: data.y, tx: data.x, ty: data.y, walkPhase: 0 };
+      p.tx = data.x; p.ty = data.y;
+      others.set(data.nickname, p);
     });
     for (const k of others.keys()) if (!active.has(k)) others.delete(k);
     document.getElementById("online-count").textContent = Math.max(1, active.size);
-    onZoneChange(getZoneAt(myPos.x));
+    onZoneChange(getZoneAt(myPos.x, myPos.y));
   });
 
   let lastT = performance.now();
@@ -49,69 +51,85 @@ export function initAvatarAndJoystick(user, onZoneChange) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; const t = now / 1000;
 
-    if (Math.abs(joyVec.x) > 0.08) {
-      const nx = myPos.x + joyVec.x * 320 * dt;
-      if (isWalkable(nx, 420)) myPos.x = nx;
-      onZoneChange(getZoneAt(myPos.x));
-    }
+    // 아이소메트릭 방향에 맞춘 직관적 조이스틱 이동
+    if (Math.hypot(joyVec.x, joyVec.y) > 0.08) {
+      const isoDx = (joyVec.x + joyVec.y) * 145 * dt;
+      const isoDy = (joyVec.y - joyVec.x) * 145 * dt;
+      if (isWalkable(myPos.x + isoDx, myPos.y)) myPos.x += isoDx;
+      if (isWalkable(myPos.x, myPos.y + isoDy)) myPos.y += isoDy;
+      myPos.walkPhase += dt * 11;
+      onZoneChange(getZoneAt(myPos.x, myPos.y));
+    } else myPos.walkPhase = 0;
 
     const vw = canvas.clientWidth, vh = canvas.clientHeight;
     ctx.clearRect(0, 0, vw, vh);
 
-    // 1. 1인칭 서해 파노라마 배경 렌더링
-    renderFirstPersonSea(ctx, vw, vh, t, myPos.x);
+    const myG = worldToGrid(myPos.x, myPos.y);
+    const camOffset = { x: (myG.gx - myG.gy) * 14, y: (myG.gx + myG.gy - 11) * 7 };
+    const { cx, cy } = renderDioramaBase(ctx, vw, vh, t, camOffset);
 
-    // 2. 난간 라인에 함께 서 있는 다른 유저 실루엣 & 닉네임
-    others.forEach((ox, nick) => {
-      const sx = vw * 0.5 + (ox - myPos.x) * 0.55;
-      if (sx < -40 || sx > vw + 40) return;
-      const sy = vh * 0.84;
-      ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
-      ctx.beginPath(); ctx.arc(sx, sy - 24, 9, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.roundRect(sx - 11, sy - 14, 22, 22, 6); ctx.fill();
-      ctx.font = "bold 10px sans-serif"; ctx.fillStyle = "#e0f2fe"; ctx.textAlign = "center";
-      ctx.fillText(nick, sx, sy - 38);
+    // 깊이 정렬(gx + gy) 오브젝트 리스트 (등대 + 나무 + 모든 플레이어)
+    const items = [
+      { depth: 2.2, draw: () => drawIsoLighthouse(ctx, isoProject(1.2, 1.0, 24, cx, cy)) },
+      { depth: 13.5, draw: () => drawIsoTree(ctx, isoProject(2.2, 11.5, 29, cx, cy)) },
+      { depth: 18.5, draw: () => drawIsoTree(ctx, isoProject(7.2, 11.5, 29, cx, cy)) },
+      { depth: 22.5, draw: () => drawIsoTree(ctx, isoProject(11.2, 11.5, 29, cx, cy)) }
+    ];
+
+    const addPlayer = (x, y, wp, nick, isMe) => {
+      const g = worldToGrid(x, y);
+      const pt = isoProject(g.gx, g.gy, 24, cx, cy);
+      items.push({ depth: g.gx + g.gy, draw: () => drawDioramaChar(ctx, pt.sx, pt.sy, wp, nick, isMe) });
+    };
+    addPlayer(myPos.x, myPos.y, myPos.walkPhase, myUser.nickname, true);
+    others.forEach((o, nick) => {
+      const mv = Math.hypot(o.tx - o.x, o.ty - o.y);
+      o.x += (o.tx - o.x) * 0.12; o.y += (o.ty - o.y) * 0.12;
+      o.walkPhase = mv > 1.5 ? o.walkPhase + dt * 11 : 0;
+      addPlayer(o.x, o.y, o.walkPhase, nick, false);
     });
 
-    // 3. 수면 위 찌 & 동심원 물결
-    const tipX = vw * 0.54 + Math.sin(t * 1.5) * 4 + joyVec.x * 24;
-    const tipY = vh * 0.52 + (bobberState.golden ? Math.sin(t * 18) * 6 : Math.sin(t * 2.5) * 3);
-    const bobX = vw * 0.5 + joyVec.x * 18;
-    const bobY = vh * 0.58 + (bobberState.golden ? Math.sin(t * 22) * 7 : Math.sin(t * 3.5) * 3);
+    items.sort((a, b) => a.depth - b.depth);
+    items.forEach((it) => it.draw());
 
     if (bobberState.visible) {
-      const rp = (t * 24) % 34;
-      ctx.strokeStyle = bobberState.golden ? "rgba(253,224,71,0.9)" : "rgba(255,255,255,0.65)";
-      ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.ellipse(bobX, bobY + 4, 8 + rp, 3 + rp * 0.35, 0, 0, Math.PI * 2); ctx.stroke();
-
-      // 찌 본체
+      const bg = worldToGrid(bobberState.x, bobberState.y);
+      const bp = isoProject(bg.gx, bg.gy, 18 + Math.sin(t * 4) * 2, cx, cy);
+      ctx.strokeStyle = "rgba(255,255,255,0.8)"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(bp.sx, bp.sy + 3, 6 + ((t * 18) % 18), 3 + ((t * 9) % 9), 0, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = bobberState.golden ? "#fde047" : "#ef4444";
-      ctx.beginPath(); ctx.arc(bobX, bobY, bobberState.golden ? 8 : 6, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(bobX, bobY + 3, 4, 0, Math.PI); ctx.fill();
-
-      // 낚싯대 끝 -> 찌까지 이어지는 팽팽한 낚싯줄
-      ctx.strokeStyle = "rgba(255,255,255,0.72)";
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(tipX, tipY);
-      ctx.quadraticCurveTo((tipX + bobX) * 0.5, Math.max(tipY, bobY) + (bobberState.golden ? 4 : 26), bobX, bobY - 3);
-      ctx.stroke();
+      ctx.beginPath(); ctx.arc(bp.sx, bp.sy, 4.5, 0, Math.PI * 2); ctx.fill();
     }
-
-    // 4. 화면 우측 하단에서 뻗어 나오는 1인칭 입체 카본 낚싯대 & 스피닝 릴
-    const rodBaseX = vw * 0.78, rodBaseY = vh * 1.02;
-    ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 10; ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(rodBaseX, rodBaseY); ctx.quadraticCurveTo(vw * 0.65, vh * 0.76, tipX, tipY); ctx.stroke();
-
-    ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(rodBaseX - 3, rodBaseY); ctx.quadraticCurveTo(vw * 0.65 - 2, vh * 0.76, tipX, tipY); ctx.stroke();
-
-    // 스피닝 릴 몸체 & 손잡이
-    ctx.fillStyle = "#334155";
-    ctx.beginPath(); ctx.arc(vw * 0.71, vh * 0.87, 16, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#fde047";
-    ctx.beginPath(); ctx.arc(vw * 0.71, vh * 0.87, 7, 0, Math.PI * 2); ctx.fill();
   }
   requestAnimationFrame(frame);
+}
+
+function drawDioramaChar(c, sx, sy, wp, nick, isMe) {
+  let h = 0; for (let i = 0; i < nick.length; i++) h = nick.charCodeAt(i) + ((h << 5) - h);
+  const col = COLORS[Math.abs(h) % COLORS.length];
+  const hop = wp > 0 ? Math.abs(Math.sin(wp)) * 4 : 0;
+  const y = sy - hop;
+
+  c.fillStyle = "rgba(15,23,42,0.35)"; c.beginPath(); c.ellipse(sx, sy + 11, 10, 5, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = col; c.beginPath(); c.roundRect(sx - 7, y - 12, 14, 18, 5); c.fill();
+  c.fillStyle = "#fed7aa"; c.beginPath(); c.arc(sx, y - 19, 8, 0, Math.PI * 2); c.fill();
+  c.fillStyle = "#facc15"; c.beginPath(); c.ellipse(sx, y - 25, 12, 4, 0, 0, Math.PI * 2); c.fill();
+
+  c.font = "bold 10px sans-serif"; const tw = c.measureText(nick).width + 12;
+  c.fillStyle = isMe ? "rgba(2,132,199,0.9)" : "rgba(15,23,42,0.75)";
+  c.beginPath(); c.roundRect(sx - tw / 2, y - 47, tw, 15, 7); c.fill();
+  c.fillStyle = "#fff"; c.textAlign = "center"; c.fillText(nick, sx, y - 36);
+}
+
+function drawIsoLighthouse(c, pt) {
+  ["#ef4444", "#fff", "#ef4444", "#fff"].forEach((col, i) => {
+    c.fillStyle = col; c.fillRect(pt.sx - 9 + i * 0.8, pt.sy - 14 * (i + 1) + 8, 18 - i * 1.6, 14);
+  });
+  c.fillStyle = "#fef08a"; c.beginPath(); c.arc(pt.sx, pt.sy - 54, 6, 0, Math.PI * 2); c.fill();
+}
+
+function drawIsoTree(c, pt) {
+  c.fillStyle = "#78350f"; c.fillRect(pt.sx - 4, pt.sy - 14, 8, 22);
+  c.fillStyle = "#16a34a"; c.beginPath(); c.arc(pt.sx, pt.sy - 24, 15, 0, Math.PI * 2); c.fill();
+  c.fillStyle = "#4ade80"; c.beginPath(); c.arc(pt.sx - 4, pt.sy - 29, 9, 0, Math.PI * 2); c.fill();
 }
