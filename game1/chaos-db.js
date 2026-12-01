@@ -10,18 +10,18 @@ export const CHAOS_LOOT = [
   { name: "용사가 버린 엑스칼리버", icon: "🗡️", val: 650, chaos: 0.3, meta: "shake" },
   { name: "길 잃은 쿠팡 로켓택배", icon: "📦", val: 420, chaos: 0.25, meta: "invert" },
   { name: "UI 포식어 (버튼 강탈)", icon: "👾", val: 1200, chaos: 0.7, meta: "steal_ui" },
-  { name: "제미나이의 잃어버린 이성", icon: "🧠", val: 2500, chaos: 0.85, meta: "ai_rage" },
+  { name: "관측자의 잃어버린 이성", icon: "🧠", val: 2500, chaos: 0.85, meta: "ai_rage" },
   { name: "중력 반전 고래", icon: "🐋", val: 3800, chaos: 0.9, meta: "flip_world" },
   { name: "미니 블랙홀 (우주 붕괴)", icon: "🕳️", val: 7777, chaos: 1.0, meta: "boss_summon" },
   { name: "지구 내핵 마그마 참치", icon: "🌋", val: 5200, chaos: 0.95, meta: "boss_summon" }
 ];
 
 export const AI_LINES = [
-  "제미나이: 야, 낚싯대로 블랙홀을 낚으면 어떡해! 서버 녹는다고!!",
-  "제미나이: 방금 네 골드 창을 물고기가 물어갔다. 꼴좋다 ㅋㅋ",
-  "제미나이: 이성(SAN) 수치 떨어지는 거 안 보여? 우주가 찢어지고 있어!",
-  "제미나이: 경고한다. 한 번만 더 대물 낚으면 심해 보스가 네 폰 화면 뚫고 나온다.",
-  "제미나이: 아니 이걸 진짜 낚네? 너 대체 정체가 뭐야..."
+  "관측자: 낚싯대로 블랙홀을 건져 올리면 어떡하나! 인과율이 붕괴한다고!!",
+  "관측자: 방금 네 도구를 심해 유어가 물어갔다. 꼴좋군.",
+  "관측자: 이성(SAN) 수치가 곤두박질치는 게 안 보이나? 시공간이 찢어지고 있다!",
+  "관측자: 경고한다. 한 번만 더 심연을 건드리면 파멸의 화신이 강림한다.",
+  "관측자: 아니 이걸 진짜 낚아 올리다니... 네놈, 정체가 뭐냐?"
 ];
 
 export function rollChaosCatch(rodLv, dimId) {
