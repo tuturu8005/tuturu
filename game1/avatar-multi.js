@@ -1,138 +1,39 @@
-import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
 import { db } from "./firebase-config.js";
 import {
   doc, setDoc, deleteDoc, collection, onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { scene, camera, renderer, getZoneAt, updateWorldAnimation } from "./world-3d.js";
+import { getSeaEnvironment } from "./environment.js";
+import {
+  canvas, ctx, WORLD, isWalkable, getZoneAt, renderTerrainBase, getWorldDrawables
+} from "./world-2d.js";
 
 const OUTFITS = [
-  { shirt: 0x38bdf8, pants: 0x1e3a8a, hat: 0xfde047 },
-  { shirt: 0xf472b6, pants: 0x4c1d95, hat: 0xfef08a },
-  { shirt: 0x34d399, pants: 0x064e3b, hat: 0xfed7aa },
-  { shirt: 0xfb923c, pants: 0x7c2d12, hat: 0xf8fafc },
-  { shirt: 0xa78bfa, pants: 0x312e81, hat: 0xfde047 }
+  { shirt: "#38bdf8", hat: "#fde047" },
+  { shirt: "#f472b6", hat: "#fef08a" },
+  { shirt: "#34d399", hat: "#fed7aa" },
+  { shirt: "#fb923c", hat: "#f8fafc" },
+  { shirt: "#a78bfa", hat: "#fde047" }
 ];
 
-let myAvatar = null;
 let myUser = null;
-let joyVec = { x: 0, z: 0 };
-const otherAvatars = new Map();
+let myPos = { x: 230, y: 420, dir: 1, walkPhase: 0, isFishing: false };
+let joyVec = { x: 0, y: 0 };
+const others = new Map();
+let bobberState = { visible: false, x: 0, y: 0, golden: false };
 
-export function createAvatarMesh(nickname, isMe) {
-  const group = new THREE.Group();
-  let hash = 0;
-  for (let i = 0; i < nickname.length; i++) hash = nickname.charCodeAt(i) + ((hash << 5) - hash);
-  const style = OUTFITS[Math.abs(hash) % OUTFITS.length];
-
-  const skinMat = new THREE.MeshToonMaterial({ color: 0xfed7aa });
-  const shirtMat = new THREE.MeshToonMaterial({ color: style.shirt });
-  const pantsMat = new THREE.MeshToonMaterial({ color: style.pants });
-
-  // 상의 + 멜빵/백팩 디테일
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.34, 6, 12), shirtMat);
-  torso.position.y = 0.72;
-  torso.castShadow = true;
-
-  const backpack = new THREE.Mesh(
-    new THREE.BoxGeometry(0.38, 0.36, 0.22),
-    new THREE.MeshToonMaterial({ color: 0x92400e })
-  );
-  backpack.position.set(0, 0.74, -0.28);
-
-  // 아장아장 흔들릴 팔/다리 관절
-  const leftLeg = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.22, 4, 8), pantsMat);
-  leftLeg.position.set(-0.15, 0.28, 0);
-  const rightLeg = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.22, 4, 8), pantsMat);
-  rightLeg.position.set(0.15, 0.28, 0);
-
-  const leftArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.24, 4, 8), skinMat);
-  leftArm.position.set(-0.42, 0.72, 0);
-  const rightArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.24, 4, 8), skinMat);
-  rightArm.position.set(0.42, 0.72, 0);
-
-  // 동글동글 머리 + 눈 + 볼터치
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 16), skinMat);
-  head.position.y = 1.36;
-  head.castShadow = true;
-
-  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
-  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), eyeMat);
-  eyeL.position.set(-0.14, 1.38, 0.38);
-  const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), eyeMat);
-  eyeR.position.set(0.14, 1.38, 0.38);
-
-  const blushMat = new THREE.MeshBasicMaterial({ color: 0xfb7185 });
-  const blushL = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), blushMat);
-  blushL.scale.set(1.3, 0.7, 0.4);
-  blushL.position.set(-0.23, 1.3, 0.35);
-  const blushR = blushL.clone();
-  blushR.position.x = 0.23;
-
-  // 밀짚 어부 모자 + 리본 띠
-  const hatBrim = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.64, 0.64, 0.07, 16),
-    new THREE.MeshToonMaterial({ color: style.hat })
-  );
-  hatBrim.position.y = 1.68;
-  const hatRibbon = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.41, 0.41, 0.1, 16),
-    new THREE.MeshToonMaterial({ color: 0xef4444 })
-  );
-  hatRibbon.position.y = 1.74;
-  const hatCrown = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.35, 0.4, 0.25, 16),
-    new THREE.MeshToonMaterial({ color: style.hat })
-  );
-  hatCrown.position.y = 1.85;
-
-  // 손에 쥔 낚싯대
-  const rod = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.025, 0.045, 1.9, 8),
-    new THREE.MeshToonMaterial({ color: 0x78350f })
-  );
-  rod.position.set(0.46, 1.15, 0.45);
-  rod.rotation.x = Math.PI / 4;
-
-  const label = makeNameSprite(nickname, isMe);
-  label.position.y = 2.4;
-
-  group.userData.limbs = { leftLeg, rightLeg, leftArm, rightArm };
-  group.add(
-    torso, backpack, leftLeg, rightLeg, leftArm, rightArm,
-    head, eyeL, eyeR, blushL, blushR, hatBrim, hatRibbon, hatCrown, rod, label
-  );
-  return group;
+export function setBobberState(visible, x = 0, y = 0, golden = false) {
+  bobberState = { visible, x, y, golden };
 }
 
-function makeNameSprite(text, isMe) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 64;
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = isMe ? "rgba(2, 132, 199, 0.88)" : "rgba(15, 23, 42, 0.76)";
-  ctx.beginPath();
-  ctx.roundRect(28, 12, 200, 40, 20);
-  ctx.fill();
-  ctx.font = "bold 24px sans-serif";
-  ctx.fillStyle = "#ffffff";
-  ctx.textAlign = "center";
-  ctx.fillText(text, 128, 40);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-  sprite.scale.set(2.4, 0.6, 1);
-  return sprite;
+export function getMyPosition() {
+  return myPos;
 }
 
 export function initAvatarAndJoystick(user, onZoneChange) {
   myUser = user;
-  myAvatar = createAvatarMesh(user.nickname, true);
-  myAvatar.position.set(-9, 0.35, 1.2); // 부둣가 입구 스폰
-  scene.add(myAvatar);
-
   setupJoystick();
   syncMultiplayer(onZoneChange);
-  startRenderLoop(onZoneChange);
+  startLoop(onZoneChange);
 }
 
 function setupJoystick() {
@@ -150,7 +51,7 @@ function setupJoystick() {
     const sx = Math.cos(ang) * dist;
     const sy = Math.sin(ang) * dist;
     stick.style.transform = `translate(${sx}px, ${sy}px)`;
-    joyVec = { x: sx / maxR, z: sy / maxR };
+    joyVec = { x: sx / maxR, y: sy / maxR };
   };
 
   base.addEventListener("pointerdown", (e) => {
@@ -159,24 +60,18 @@ function setupJoystick() {
     updateStick(e.clientX, e.clientY);
   });
   base.addEventListener("pointermove", (e) => { if (dragging) updateStick(e.clientX, e.clientY); });
-  const reset = () => { dragging = false; stick.style.transform = "translate(0,0)"; joyVec = { x: 0, z: 0 }; };
+  const reset = () => { dragging = false; stick.style.transform = "translate(0,0)"; joyVec = { x: 0, y: 0 }; };
   base.addEventListener("pointerup", reset);
   base.addEventListener("pointercancel", reset);
-}
-
-function isWalkable(x, z) {
-  if (x < -12.5 || x > 12.5 || z > 5.5) return false;
-  if (x >= -11.0 && x <= -7.0 && z >= -5.4) return true; // 부둣가 데크
-  if (x >= 6.4 && x <= 12.2 && z >= -4.0) return true;  // 바위치기 갯바위
-  return z >= -2.1;
 }
 
 function syncMultiplayer(onZoneChange) {
   const myRef = doc(db, "west_sea_presence", myUser.nickname);
   const pushPos = () => setDoc(myRef, {
     nickname: myUser.nickname,
-    x: Number(myAvatar.position.x.toFixed(2)),
-    z: Number(myAvatar.position.z.toFixed(2)),
+    x: Math.round(myPos.x),
+    y: Math.round(myPos.y),
+    dir: myPos.dir,
     lastSeen: Date.now()
   });
   pushPos();
@@ -185,79 +80,195 @@ function syncMultiplayer(onZoneChange) {
 
   onSnapshot(collection(db, "west_sea_presence"), (snap) => {
     const now = Date.now();
-    const activeIds = new Set();
+    const active = new Set();
     snap.forEach((d) => {
       const data = d.data();
       if (now - (data.lastSeen || 0) > 45000) return;
-      activeIds.add(data.nickname);
+      active.add(data.nickname);
       if (data.nickname === myUser.nickname) return;
 
-      let mesh = otherAvatars.get(data.nickname);
-      if (!mesh) {
-        mesh = createAvatarMesh(data.nickname, false);
-        scene.add(mesh);
-        otherAvatars.set(data.nickname, mesh);
-      }
-      mesh.userData.targetPos = new THREE.Vector3(data.x || 0, 0.25, data.z || 0);
+      const prev = others.get(data.nickname) || { x: data.x, y: data.y, tx: data.x, ty: data.y, dir: 1, walkPhase: 0 };
+      prev.tx = data.x;
+      prev.ty = data.y;
+      prev.dir = data.dir || 1;
+      others.set(data.nickname, prev);
     });
 
-    for (const [nick, mesh] of otherAvatars.entries()) {
-      if (!activeIds.has(nick)) {
-        scene.remove(mesh);
-        otherAvatars.delete(nick);
-      }
+    for (const k of others.keys()) {
+      if (!active.has(k)) others.delete(k);
     }
-    document.getElementById("online-count").textContent = Math.max(1, activeIds.size);
-    onZoneChange(getZoneAt(myAvatar.position.x, myAvatar.position.z));
+    document.getElementById("online-count").textContent = Math.max(1, active.size);
+    onZoneChange(getZoneAt(myPos.x, myPos.y));
   });
 }
 
-function startRenderLoop(onZoneChange) {
-  const clock = new THREE.Clock();
-  let walkPhase = 0;
+function startLoop(onZoneChange) {
+  let lastT = performance.now();
 
-  function animate() {
-    requestAnimationFrame(animate);
-    const t = clock.getElapsedTime();
-    updateWorldAnimation(t);
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    const timeSec = now / 1000;
 
-    const limbs = myAvatar.userData.limbs;
-    if (Math.hypot(joyVec.x, joyVec.z) > 0.08) {
-      const speed = 0.085;
-      const nx = myAvatar.position.x + joyVec.x * speed;
-      const nz = myAvatar.position.z + joyVec.z * speed;
-      if (isWalkable(nx, nz)) {
-        myAvatar.position.x = nx;
-        myAvatar.position.z = nz;
-        myAvatar.position.y = (nx <= -6.8 && nz <= -1.5) ? 0.35 : (nx >= 6.4 && nz <= -1.0 ? 0.45 : 0.1);
+    // 1. 내 아바타 조이스틱 이동
+    if (Math.hypot(joyVec.x, joyVec.y) > 0.08) {
+      const speed = 165 * dt;
+      const nx = myPos.x + joyVec.x * speed;
+      const ny = myPos.y + joyVec.y * speed;
+      if (isWalkable(nx, ny)) {
+        myPos.x = nx;
+        myPos.y = ny;
       }
-      myAvatar.rotation.y = Math.atan2(joyVec.x, joyVec.z);
-      walkPhase += 0.25;
-      limbs.leftLeg.rotation.x = Math.sin(walkPhase) * 0.55;
-      limbs.rightLeg.rotation.x = -Math.sin(walkPhase) * 0.55;
-      limbs.leftArm.rotation.x = -Math.sin(walkPhase) * 0.45;
-      limbs.rightArm.rotation.x = Math.sin(walkPhase) * 0.35;
-      onZoneChange(getZoneAt(myAvatar.position.x, myAvatar.position.z));
+      if (Math.abs(joyVec.x) > 0.1) myPos.dir = joyVec.x >= 0 ? 1 : -1;
+      myPos.walkPhase += dt * 11;
+      onZoneChange(getZoneAt(myPos.x, myPos.y));
     } else {
-      limbs.leftLeg.rotation.x *= 0.8;
-      limbs.rightLeg.rotation.x *= 0.8;
-      limbs.leftArm.rotation.x *= 0.8;
-      limbs.rightArm.rotation.x *= 0.8;
+      myPos.walkPhase = 0;
     }
 
-    otherAvatars.forEach((mesh) => {
-      if (mesh.userData.targetPos) mesh.position.lerp(mesh.userData.targetPos, 0.12);
+    // 2. 카메라가 내 아바타를 부드럽게 따라감
+    const vw = canvas.clientWidth;
+    const vh = canvas.clientHeight;
+    const camX = Math.max(0, Math.min(WORLD.width - vw, myPos.x - vw / 2));
+    const camY = Math.max(0, Math.min(WORLD.height - vh, myPos.y - vh * 0.58));
+
+    ctx.save();
+    ctx.clearRect(0, 0, vw, vh);
+    ctx.translate(-camX, -camY);
+
+    // 배경(바다·모래·풀밭·부둣가) 렌더링
+    const env = getSeaEnvironment();
+    const waterLineY = renderTerrainBase(ctx, timeSec, env);
+
+    // 3. Y-Sorting 깊이 정렬 (등대, 갯바위, 나무, 내 아바타, 다른 유저 아바타)
+    const drawables = getWorldDrawables(waterLineY);
+    drawables.push({
+      sortY: myPos.y,
+      draw: (c) => drawCharacter(c, myPos.x, myPos.y, myPos.dir, myPos.walkPhase, myUser.nickname, true)
     });
 
-    camera.position.x += (myAvatar.position.x - camera.position.x) * 0.08;
-    camera.position.z += (myAvatar.position.z + 15 - camera.position.z) * 0.08;
-    camera.lookAt(camera.position.x, 0, camera.position.z - 15);
+    others.forEach((o, nick) => {
+      const moved = Math.hypot(o.tx - o.x, o.ty - o.y);
+      o.x += (o.tx - o.x) * 0.12;
+      o.y += (o.ty - o.y) * 0.12;
+      o.walkPhase = moved > 1.5 ? o.walkPhase + dt * 10 : 0;
+      drawables.push({
+        sortY: o.y,
+        draw: (c) => drawCharacter(c, o.x, o.y, o.dir, o.walkPhase, nick, false)
+      });
+    });
 
-    renderer.render(scene, camera);
+    drawables.sort((a, b) => a.sortY - b.sortY);
+    drawables.forEach((d) => d.draw(ctx));
+
+    // 4. 물 위에 둥둥 떠 있는 찌 & 파문
+    if (bobberState.visible) drawBobber(ctx, bobberState, timeSec);
+
+    ctx.restore();
   }
-  animate();
+  requestAnimationFrame(frame);
 }
 
-export function getMyPosition() {
-  return myAvatar ? myAvatar.position : { x: -9, y: 0.35, z: 1.2 };
+function drawCharacter(c, x, y, dir, walkPhase, nickname, isMe) {
+  let hash = 0;
+  for (let i = 0; i < nickname.length; i++) hash = nickname.charCodeAt(i) + ((hash << 5) - hash);
+  const outfit = OUTFITS[Math.abs(hash) % OUTFITS.length];
+  const bounce = walkPhase > 0 ? Math.abs(Math.sin(walkPhase)) * 4 : 0;
+  const legSwing = walkPhase > 0 ? Math.sin(walkPhase) * 4 : 0;
+
+  // 발밑 부드러운 그림자
+  c.fillStyle = "rgba(15, 23, 42, 0.28)";
+  c.beginPath();
+  c.ellipse(x, y, 15, 7, 0, 0, Math.PI * 2);
+  c.fill();
+
+  const by = y - bounce;
+  c.lineWidth = 2;
+  c.strokeStyle = "#1e293b";
+
+  // 아장아장 다리
+  c.fillStyle = "#1e3a8a";
+  c.beginPath();
+  c.arc(x - 5, by - 5 + legSwing, 4.5, 0, Math.PI * 2);
+  c.arc(x + 5, by - 5 - legSwing, 4.5, 0, Math.PI * 2);
+  c.fill();
+
+  // 동글동글 몸통
+  c.fillStyle = outfit.shirt;
+  c.beginPath();
+  c.roundRect(x - 11, by - 25, 22, 19, 8);
+  c.fill();
+  c.stroke();
+
+  // 머리 & 볼터치 & 눈
+  c.fillStyle = "#fed7aa";
+  c.beginPath();
+  c.arc(x, by - 36, 13, 0, Math.PI * 2);
+  c.fill();
+  c.stroke();
+
+  const eyeOffsetX = dir * 3;
+  c.fillStyle = "#1e293b";
+  c.beginPath();
+  c.arc(x - 4 + eyeOffsetX, by - 36, 1.8, 0, Math.PI * 2);
+  c.arc(x + 4 + eyeOffsetX, by - 36, 1.8, 0, Math.PI * 2);
+  c.fill();
+
+  c.fillStyle = "rgba(251, 113, 133, 0.65)";
+  c.beginPath();
+  c.arc(x - 7 + eyeOffsetX, by - 33, 2.4, 0, Math.PI * 2);
+  c.arc(x + 7 + eyeOffsetX, by - 33, 2.4, 0, Math.PI * 2);
+  c.fill();
+
+  // 챙 넓은 밀짚 어부 모자
+  c.fillStyle = outfit.hat;
+  c.beginPath();
+  c.ellipse(x, by - 46, 19, 6, 0, 0, Math.PI * 2);
+  c.fill();
+  c.stroke();
+
+  c.beginPath();
+  c.arc(x, by - 47, 11, Math.PI, 0);
+  c.fill();
+  c.stroke();
+
+  // 손에 쥔 낚싯대
+  c.strokeStyle = "#78350f";
+  c.lineWidth = 2.5;
+  c.beginPath();
+  c.moveTo(x + dir * 10, by - 18);
+  c.lineTo(x + dir * 34, by - 42);
+  c.stroke();
+
+  // 머리 위 닉네임 태그
+  c.font = "bold 11px sans-serif";
+  const tw = c.measureText(nickname).width + 14;
+  c.fillStyle = isMe ? "rgba(2, 132, 199, 0.88)" : "rgba(15, 23, 42, 0.72)";
+  c.beginPath();
+  c.roundRect(x - tw / 2, by - 74, tw, 18, 9);
+  c.fill();
+  c.fillStyle = "#ffffff";
+  c.textAlign = "center";
+  c.fillText(nickname, x, by - 61);
+}
+
+function drawBobber(c, b, timeSec) {
+  const bobY = b.y + Math.sin(timeSec * 4) * 2.5;
+  // 동심원 물결 파문
+  const ripple = (timeSec * 22) % 24;
+  c.strokeStyle = b.golden ? "rgba(253, 224, 71, 0.85)" : "rgba(255, 255, 255, 0.55)";
+  c.lineWidth = 1.8;
+  c.beginPath();
+  c.ellipse(b.x, b.y + 3, 6 + ripple, 3 + ripple * 0.45, 0, 0, Math.PI * 2);
+  c.stroke();
+
+  // 빨간/하얀 찌
+  c.fillStyle = b.golden ? "#fde047" : "#ef4444";
+  c.beginPath();
+  c.arc(b.x, bobY, b.golden ? 6.5 : 4.5, 0, Math.PI * 2);
+  c.fill();
+  c.strokeStyle = "#1e293b";
+  c.lineWidth = 1.5;
+  c.stroke();
 }
