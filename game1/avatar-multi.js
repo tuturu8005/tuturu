@@ -3,9 +3,16 @@ import { db } from "./firebase-config.js";
 import {
   doc, setDoc, deleteDoc, collection, onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { scene, camera, renderer, getZoneAt } from "./world-3d.js";
+import { scene, camera, renderer, getZoneAt, updateWorldAnimation } from "./world-3d.js";
 
-const PALETTE = [0x38bdf8, 0xf472b6, 0xfacc15, 0xa78bfa, 0x34d399, 0xfb7185];
+const OUTFITS = [
+  { shirt: 0x38bdf8, pants: 0x1e3a8a, hat: 0xfde047 },
+  { shirt: 0xf472b6, pants: 0x4c1d95, hat: 0xfef08a },
+  { shirt: 0x34d399, pants: 0x064e3b, hat: 0xfed7aa },
+  { shirt: 0xfb923c, pants: 0x7c2d12, hat: 0xf8fafc },
+  { shirt: 0xa78bfa, pants: 0x312e81, hat: 0xfde047 }
+];
+
 let myAvatar = null;
 let myUser = null;
 let joyVec = { x: 0, z: 0 };
@@ -15,49 +22,85 @@ export function createAvatarMesh(nickname, isMe) {
   const group = new THREE.Group();
   let hash = 0;
   for (let i = 0; i < nickname.length; i++) hash = nickname.charCodeAt(i) + ((hash << 5) - hash);
-  const clothColor = PALETTE[Math.abs(hash) % PALETTE.length];
+  const style = OUTFITS[Math.abs(hash) % OUTFITS.length];
 
-  // 몸통 (동글동글 동물의 숲 비율)
-  const body = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.36, 0.42, 6, 12),
-    new THREE.MeshStandardMaterial({ color: clothColor })
-  );
-  body.position.y = 0.65;
-  body.castShadow = true;
+  const skinMat = new THREE.MeshToonMaterial({ color: 0xfed7aa });
+  const shirtMat = new THREE.MeshToonMaterial({ color: style.shirt });
+  const pantsMat = new THREE.MeshToonMaterial({ color: style.pants });
 
-  // 머리
-  const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.42, 14, 14),
-    new THREE.MeshStandardMaterial({ color: 0xfed7aa })
+  // 상의 + 멜빵/백팩 디테일
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.34, 6, 12), shirtMat);
+  torso.position.y = 0.72;
+  torso.castShadow = true;
+
+  const backpack = new THREE.Mesh(
+    new THREE.BoxGeometry(0.38, 0.36, 0.22),
+    new THREE.MeshToonMaterial({ color: 0x92400e })
   );
-  head.position.y = 1.32;
+  backpack.position.set(0, 0.74, -0.28);
+
+  // 아장아장 흔들릴 팔/다리 관절
+  const leftLeg = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.22, 4, 8), pantsMat);
+  leftLeg.position.set(-0.15, 0.28, 0);
+  const rightLeg = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.22, 4, 8), pantsMat);
+  rightLeg.position.set(0.15, 0.28, 0);
+
+  const leftArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.24, 4, 8), skinMat);
+  leftArm.position.set(-0.42, 0.72, 0);
+  const rightArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.24, 4, 8), skinMat);
+  rightArm.position.set(0.42, 0.72, 0);
+
+  // 동글동글 머리 + 눈 + 볼터치
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 16), skinMat);
+  head.position.y = 1.36;
   head.castShadow = true;
 
-  // 어부/밀짚 모자
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
+  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), eyeMat);
+  eyeL.position.set(-0.14, 1.38, 0.38);
+  const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), eyeMat);
+  eyeR.position.set(0.14, 1.38, 0.38);
+
+  const blushMat = new THREE.MeshBasicMaterial({ color: 0xfb7185 });
+  const blushL = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), blushMat);
+  blushL.scale.set(1.3, 0.7, 0.4);
+  blushL.position.set(-0.23, 1.3, 0.35);
+  const blushR = blushL.clone();
+  blushR.position.x = 0.23;
+
+  // 밀짚 어부 모자 + 리본 띠
   const hatBrim = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.62, 0.62, 0.08, 14),
-    new THREE.MeshStandardMaterial({ color: isMe ? 0xfde047 : 0xe2e8f0 })
+    new THREE.CylinderGeometry(0.64, 0.64, 0.07, 16),
+    new THREE.MeshToonMaterial({ color: style.hat })
   );
-  hatBrim.position.y = 1.66;
-  const hatTop = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.36, 0.4, 0.28, 14),
-    new THREE.MeshStandardMaterial({ color: isMe ? 0xeab308 : 0x94a3b8 })
+  hatBrim.position.y = 1.68;
+  const hatRibbon = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.41, 0.41, 0.1, 16),
+    new THREE.MeshToonMaterial({ color: 0xef4444 })
   );
-  hatTop.position.y = 1.8;
+  hatRibbon.position.y = 1.74;
+  const hatCrown = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.35, 0.4, 0.25, 16),
+    new THREE.MeshToonMaterial({ color: style.hat })
+  );
+  hatCrown.position.y = 1.85;
 
-  // 낚싯대
+  // 손에 쥔 낚싯대
   const rod = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.03, 0.05, 1.8, 6),
-    new THREE.MeshStandardMaterial({ color: 0x78350f })
+    new THREE.CylinderGeometry(0.025, 0.045, 1.9, 8),
+    new THREE.MeshToonMaterial({ color: 0x78350f })
   );
-  rod.position.set(0.45, 1.2, -0.4);
-  rod.rotation.x = -Math.PI / 4;
+  rod.position.set(0.46, 1.15, 0.45);
+  rod.rotation.x = Math.PI / 4;
 
-  // 닉네임 이름표 스프라이트
   const label = makeNameSprite(nickname, isMe);
-  label.position.y = 2.35;
+  label.position.y = 2.4;
 
-  group.add(body, head, hatBrim, hatTop, rod, label);
+  group.userData.limbs = { leftLeg, rightLeg, leftArm, rightArm };
+  group.add(
+    torso, backpack, leftLeg, rightLeg, leftArm, rightArm,
+    head, eyeL, eyeR, blushL, blushR, hatBrim, hatRibbon, hatCrown, rod, label
+  );
   return group;
 }
 
@@ -66,7 +109,7 @@ function makeNameSprite(text, isMe) {
   canvas.width = 256;
   canvas.height = 64;
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = isMe ? "rgba(2, 132, 199, 0.85)" : "rgba(15, 23, 42, 0.75)";
+  ctx.fillStyle = isMe ? "rgba(2, 132, 199, 0.88)" : "rgba(15, 23, 42, 0.76)";
   ctx.beginPath();
   ctx.roundRect(28, 12, 200, 40, 20);
   ctx.fill();
@@ -84,8 +127,7 @@ function makeNameSprite(text, isMe) {
 export function initAvatarAndJoystick(user, onZoneChange) {
   myUser = user;
   myAvatar = createAvatarMesh(user.nickname, true);
-  // 뿅 떨어지지 않고 부둣가 선착장 입구에서 시작!
-  myAvatar.position.set(-9, 0.35, 1.2);
+  myAvatar.position.set(-9, 0.35, 1.2); // 부둣가 입구 스폰
   scene.add(myAvatar);
 
   setupJoystick();
@@ -99,17 +141,16 @@ function setupJoystick() {
   let dragging = false;
   const maxR = 36;
 
-  const updateStick = (clientX, clientY) => {
-    const rect = base.getBoundingClientRect();
-    const dx = clientX - (rect.left + rect.width / 2);
-    const dy = clientY - (rect.top + rect.height / 2);
+  const updateStick = (cx, cy) => {
+    const r = base.getBoundingClientRect();
+    const dx = cx - (r.left + r.width / 2);
+    const dy = cy - (r.top + r.height / 2);
     const dist = Math.min(maxR, Math.hypot(dx, dy));
-    const angle = Math.atan2(dy, dx);
-    const sx = Math.cos(angle) * dist;
-    const sy = Math.sin(angle) * dist;
+    const ang = Math.atan2(dy, dx);
+    const sx = Math.cos(ang) * dist;
+    const sy = Math.sin(ang) * dist;
     stick.style.transform = `translate(${sx}px, ${sy}px)`;
-    joyVec.x = sx / maxR;
-    joyVec.z = sy / maxR;
+    joyVec = { x: sx / maxR, z: sy / maxR };
   };
 
   base.addEventListener("pointerdown", (e) => {
@@ -118,22 +159,15 @@ function setupJoystick() {
     updateStick(e.clientX, e.clientY);
   });
   base.addEventListener("pointermove", (e) => { if (dragging) updateStick(e.clientX, e.clientY); });
-  const resetStick = () => {
-    dragging = false;
-    stick.style.transform = "translate(0px, 0px)";
-    joyVec = { x: 0, z: 0 };
-  };
-  base.addEventListener("pointerup", resetStick);
-  base.addEventListener("pointercancel", resetStick);
+  const reset = () => { dragging = false; stick.style.transform = "translate(0,0)"; joyVec = { x: 0, z: 0 }; };
+  base.addEventListener("pointerup", reset);
+  base.addEventListener("pointercancel", reset);
 }
 
 function isWalkable(x, z) {
   if (x < -12.5 || x > 12.5 || z > 5.5) return false;
-  // 부둣가 나무 데크 위 (-11.2 ~ -6.8, z >= -5.6)
-  if (x >= -11.0 && x <= -7.0 && z >= -5.4) return true;
-  // 바위치기 갯바위 지대 (x >= 6.4, z >= -4.2)
-  if (x >= 6.4 && x <= 12.2 && z >= -4.0) return true;
-  // 일반 모래사장 (z >= -2.1)
+  if (x >= -11.0 && x <= -7.0 && z >= -5.4) return true; // 부둣가 데크
+  if (x >= 6.4 && x <= 12.2 && z >= -4.0) return true;  // 바위치기 갯바위
   return z >= -2.1;
 }
 
@@ -179,10 +213,15 @@ function syncMultiplayer(onZoneChange) {
 }
 
 function startRenderLoop(onZoneChange) {
-  let walkCycle = 0;
+  const clock = new THREE.Clock();
+  let walkPhase = 0;
+
   function animate() {
     requestAnimationFrame(animate);
+    const t = clock.getElapsedTime();
+    updateWorldAnimation(t);
 
+    const limbs = myAvatar.userData.limbs;
     if (Math.hypot(joyVec.x, joyVec.z) > 0.08) {
       const speed = 0.085;
       const nx = myAvatar.position.x + joyVec.x * speed;
@@ -193,17 +232,23 @@ function startRenderLoop(onZoneChange) {
         myAvatar.position.y = (nx <= -6.8 && nz <= -1.5) ? 0.35 : (nx >= 6.4 && nz <= -1.0 ? 0.45 : 0.1);
       }
       myAvatar.rotation.y = Math.atan2(joyVec.x, joyVec.z);
-      walkCycle += 0.22;
-      myAvatar.children[0].position.y = 0.65 + Math.abs(Math.sin(walkCycle)) * 0.08;
+      walkPhase += 0.25;
+      limbs.leftLeg.rotation.x = Math.sin(walkPhase) * 0.55;
+      limbs.rightLeg.rotation.x = -Math.sin(walkPhase) * 0.55;
+      limbs.leftArm.rotation.x = -Math.sin(walkPhase) * 0.45;
+      limbs.rightArm.rotation.x = Math.sin(walkPhase) * 0.35;
       onZoneChange(getZoneAt(myAvatar.position.x, myAvatar.position.z));
+    } else {
+      limbs.leftLeg.rotation.x *= 0.8;
+      limbs.rightLeg.rotation.x *= 0.8;
+      limbs.leftArm.rotation.x *= 0.8;
+      limbs.rightArm.rotation.x *= 0.8;
     }
 
-    // 다른 유저 부드럽게 보간 이동
     otherAvatars.forEach((mesh) => {
       if (mesh.userData.targetPos) mesh.position.lerp(mesh.userData.targetPos, 0.12);
     });
 
-    // 카메라 부드럽게 내 아바타 추적
     camera.position.x += (myAvatar.position.x - camera.position.x) * 0.08;
     camera.position.z += (myAvatar.position.z + 15 - camera.position.z) * 0.08;
     camera.lookAt(camera.position.x, 0, camera.position.z - 15);
