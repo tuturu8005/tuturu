@@ -1,66 +1,23 @@
-import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
-import { GLTFLoader } from "https://unpkg.com/three@0.160.0/examples/jsm/loaders/GLTFLoader.js";
 import { db } from "./firebase-config.js";
 import { doc, setDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { scene, camera, renderer, WORLD, isWalkable, getZoneAt, updateHD2DFrame } from "./world-2d.js";
+import { canvas, ctx, WORLD, isWalkable, getZoneAt, renderWatercolorWorld } from "./world-2d.js";
 
-// Three.js 공식 호스팅 실제 블렌더 리깅 3D 캐릭터(.glb) 직통 링크
-const GLB_URL = "https://threejs.org/examples/models/gltf/RobotExpressive/RobotExpressive.glb";
+const PALETTES = [
+  { coat: "#60a5fa", hat: "#fef08a", scarf: "#f87171" },
+  { coat: "#f472b6", hat: "#fde68a", scarf: "#38bdf8" },
+  { coat: "#34d399", hat: "#fed7aa", scarf: "#fb923c" },
+  { coat: "#a78bfa", hat: "#fef9c3", scarf: "#f43f5e" }
+];
 
-let myUser = null, myPos = { x: 230, y: 420, dir: 1 }, joyVec = { x: 0, y: 0 };
-let myModel = null, myMixer = null, myActions = {}, activeAction = null, bobberMesh = null;
+let myUser = null, myPos = { x: 230, y: 420, dir: 1, walkPhase: 0 }, joyVec = { x: 0, y: 0 };
 const others = new Map();
+let bobberState = { visible: false, x: 0, y: 0, golden: false };
 
-const to3D = (x, y) => new THREE.Vector3(((x / WORLD.width) - 0.5) * 28, 0.15, ((y / WORLD.height) - 0.5) * 16);
-
-function makeNameTag(nick) {
-  const c = document.createElement("canvas"); c.width = 256; c.height = 64;
-  const g = c.getContext("2d");
-  g.fillStyle = "rgba(15, 23, 42, 0.78)";
-  g.beginPath(); g.roundRect(38, 12, 180, 38, 18); g.fill();
-  g.font = "bold 22px sans-serif"; g.fillStyle = "#fff"; g.textAlign = "center";
-  g.fillText(nick, 128, 38);
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true }));
-  sp.scale.set(2.2, 0.55, 1); sp.position.y = 2.6;
-  return sp;
-}
-
-function playAnim(name) {
-  if (!myActions[name] || activeAction === myActions[name]) return;
-  if (activeAction) activeAction.fadeOut(0.2);
-  activeAction = myActions[name].reset().fadeIn(0.2).play();
-}
-
-export function setBobberState(visible, x = 0, y = 0, golden = false) {
-  if (!bobberMesh) return;
-  bobberMesh.visible = visible;
-  const p = to3D(x, y);
-  bobberMesh.position.set(p.x, 0.05, p.z);
-  bobberMesh.material.color.setHex(golden ? 0xfde047 : 0xef4444);
-}
+export function setBobberState(visible, x = 0, y = 0, golden = false) { bobberState = { visible, x, y, golden }; }
 export function getMyPosition() { return myPos; }
 
 export function initAvatarAndJoystick(user, onZoneChange) {
   myUser = user;
-  const loader = new GLTFLoader();
-
-  // 리얼 3D .glb 모델 로드 & 뼈대 애니메이션 연결
-  loader.load(GLB_URL, (gltf) => {
-    myModel = gltf.scene;
-    myModel.scale.set(0.45, 0.45, 0.45);
-    myModel.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    myModel.add(makeNameTag(user.nickname));
-    scene.add(myModel);
-
-    myMixer = new THREE.AnimationMixer(myModel);
-    gltf.animations.forEach((clip) => { myActions[clip.name] = myMixer.clipAction(clip); });
-    playAnim("Idle");
-  });
-
-  bobberMesh = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 12), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
-  bobberMesh.visible = false; scene.add(bobberMesh);
-
-  // 조이스틱 이벤트
   const base = document.getElementById("joystick-base"), stick = document.getElementById("joystick-stick");
   let dragging = false;
   const upd = (cx, cy) => {
@@ -74,7 +31,6 @@ export function initAvatarAndJoystick(user, onZoneChange) {
   const rst = () => { dragging = false; stick.style.transform = "translate(0,0)"; joyVec = { x: 0, y: 0 }; };
   base.addEventListener("pointerup", rst); base.addEventListener("pointercancel", rst);
 
-  // 멀티 동기화
   const myRef = doc(db, "west_sea_presence", myUser.nickname);
   const push = () => setDoc(myRef, { nickname: myUser.nickname, x: Math.round(myPos.x), y: Math.round(myPos.y), dir: myPos.dir, lastSeen: Date.now() });
   push(); setInterval(push, 1500);
@@ -87,50 +43,77 @@ export function initAvatarAndJoystick(user, onZoneChange) {
       if (now - (data.lastSeen || 0) > 45000) return;
       active.add(data.nickname);
       if (data.nickname === myUser.nickname) return;
-      let other = others.get(data.nickname);
-      if (!other) {
-        const grp = new THREE.Group();
-        grp.add(makeNameTag(data.nickname));
-        loader.load(GLB_URL, (g) => { g.scene.scale.set(0.45, 0.45, 0.45); grp.add(g.scene); });
-        scene.add(grp);
-        other = { grp, target: to3D(data.x, data.y) };
-        others.set(data.nickname, other);
-      }
-      other.target = to3D(data.x, data.y);
+      const p = others.get(data.nickname) || { x: data.x, y: data.y, tx: data.x, ty: data.y, dir: 1, walkPhase: 0 };
+      p.tx = data.x; p.ty = data.y; p.dir = data.dir || 1;
+      others.set(data.nickname, p);
     });
-    for (const [k, o] of others.entries()) if (!active.has(k)) { scene.remove(o.grp); others.delete(k); }
+    for (const k of others.keys()) if (!active.has(k)) others.delete(k);
     document.getElementById("online-count").textContent = Math.max(1, active.size);
     onZoneChange(getZoneAt(myPos.x, myPos.y));
   });
 
-  // 메인 루프
-  const clock = new THREE.Clock();
-  function frame() {
+  let lastT = performance.now();
+  function frame(now) {
     requestAnimationFrame(frame);
-    const dt = Math.min(0.05, clock.getDelta());
-    const t = clock.elapsedTime;
-    updateHD2DFrame(t);
-    if (myMixer) myMixer.update(dt);
-
-    const moving = Math.hypot(joyVec.x, joyVec.y) > 0.08;
-    if (moving) {
+    const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; const t = now / 1000;
+    if (Math.hypot(joyVec.x, joyVec.y) > 0.08) {
       const nx = myPos.x + joyVec.x * 165 * dt, ny = myPos.y + joyVec.y * 165 * dt;
       if (isWalkable(nx, ny)) { myPos.x = nx; myPos.y = ny; }
-      if (myModel) myModel.rotation.y = Math.atan2(joyVec.x, joyVec.y);
-      playAnim("Walking");
+      if (Math.abs(joyVec.x) > 0.1) myPos.dir = joyVec.x >= 0 ? 1 : -1;
+      myPos.walkPhase += dt * 10;
       onZoneChange(getZoneAt(myPos.x, myPos.y));
-    } else {
-      playAnim("Idle");
+    } else myPos.walkPhase = 0;
+
+    const vw = canvas.clientWidth, vh = canvas.clientHeight;
+    const camX = Math.max(0, Math.min(WORLD.width - vw, myPos.x - vw / 2));
+    const camY = Math.max(0, Math.min(WORLD.height - vh, myPos.y - vh * 0.58));
+
+    ctx.save(); ctx.clearRect(0, 0, vw, vh); ctx.translate(-camX, -camY);
+    renderWatercolorWorld(ctx, t, camX, camY);
+
+    const chars = [{ x: myPos.x, y: myPos.y, dir: myPos.dir, wp: myPos.walkPhase, nick: myUser.nickname, isMe: true }];
+    others.forEach((o, nick) => {
+      const mv = Math.hypot(o.tx - o.x, o.ty - o.y);
+      o.x += (o.tx - o.x) * 0.12; o.y += (o.ty - o.y) * 0.12;
+      o.walkPhase = mv > 1.5 ? o.walkPhase + dt * 10 : 0;
+      chars.push({ x: o.x, y: o.y, dir: o.dir, wp: o.walkPhase, nick, isMe: false });
+    });
+    chars.sort((a, b) => a.y - b.y);
+    chars.forEach((ch) => drawStorybookChar(ctx, ch, t));
+
+    if (bobberState.visible) {
+      const by = bobberState.y + Math.sin(t * 4) * 2.5, rp = (t * 20) % 24;
+      ctx.strokeStyle = "rgba(255,255,255,0.75)"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(bobberState.x, bobberState.y + 3, 5 + rp, 2.5 + rp * 0.4, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = bobberState.golden ? "#fde047" : "#fb7185";
+      ctx.beginPath(); ctx.arc(bobberState.x, by, 5, 0, Math.PI * 2); ctx.fill();
     }
-
-    const p3 = to3D(myPos.x, myPos.y);
-    if (myModel) myModel.position.copy(p3);
-    others.forEach((o) => o.grp.position.lerp(o.target, 0.12));
-
-    camera.position.x += (p3.x - camera.position.x) * 0.08;
-    camera.position.z += (p3.z + 8.5 - camera.position.z) * 0.08;
-    camera.lookAt(camera.position.x, 0.6, camera.position.z - 8.5);
-    renderer.render(scene, camera);
+    ctx.restore();
   }
-  frame();
+  requestAnimationFrame(frame);
+}
+
+function drawStorybookChar(c, ch, t) {
+  let h = 0; for (let i = 0; i < ch.nick.length; i++) h = ch.nick.charCodeAt(i) + ((h << 5) - h);
+  const pal = PALETTES[Math.abs(h) % PALETTES.length];
+  const bob = ch.wp > 0 ? Math.abs(Math.sin(ch.wp)) * 3.5 : Math.sin(t * 2) * 1;
+  const by = ch.y - bob;
+
+  c.fillStyle = "rgba(30,41,59,0.2)"; c.beginPath(); c.ellipse(ch.x, ch.y, 15, 6, 0, 0, Math.PI * 2); c.fill();
+  // 동화책 수채화 풍 망토 코트 & 바람에 날리는 머플러
+  c.fillStyle = pal.coat; c.beginPath(); c.roundRect(ch.x - 11, by - 26, 22, 20, 9); c.fill();
+  c.fillStyle = pal.scarf; c.beginPath();
+  c.ellipse(ch.x - ch.dir * (9 + Math.sin(t * 5) * 3), by - 22, 9, 4, -0.2 * ch.dir, 0, Math.PI * 2); c.fill();
+  // 얼굴 & 밀짚모자
+  c.fillStyle = "#ffedd5"; c.beginPath(); c.arc(ch.x, by - 36, 12, 0, Math.PI * 2); c.fill();
+  c.fillStyle = "#334155"; c.beginPath();
+  c.arc(ch.x - 3 + ch.dir * 3, by - 36, 1.6, 0, Math.PI * 2);
+  c.arc(ch.x + 4 + ch.dir * 3, by - 36, 1.6, 0, Math.PI * 2); c.fill();
+  c.fillStyle = pal.hat; c.beginPath(); c.ellipse(ch.x, by - 45, 18, 5.5, 0, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.arc(ch.x, by - 46, 10, Math.PI, 0); c.fill();
+
+  c.font = "bold 11px sans-serif"; const tw = c.measureText(ch.nick).width + 14;
+  c.fillStyle = ch.isMe ? "rgba(14,165,233,0.85)" : "rgba(51,65,85,0.75)";
+  c.beginPath(); c.roundRect(ch.x - tw / 2, by - 72, tw, 18, 9); c.fill();
+  c.fillStyle = "#fff"; c.textAlign = "center"; c.fillText(ch.nick, ch.x, by - 59);
 }
