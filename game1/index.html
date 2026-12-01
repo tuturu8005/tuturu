@@ -3,110 +3,51 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>평범한 낚시꾼이 지구를 지키는 용사가 된 건에 대하여</title>
+  <title>OMEGA ANGLER: 카오스의 낚시꾼</title>
   <link rel="stylesheet" href="style.css">
-  <script>window.onerror = (m, s, l) => alert((s || '').split('/').pop() + ' (' + l + '줄): ' + m);</script>
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
-      }
-    }
-  </script>
+  <script>window.onerror = (m, s, l) => console.error(s, l, m);</script>
 </head>
 <body>
-  <div id="game-wrapper">
-    <section id="auth-section" class="auth-screen">
-      <a href="../index.html" class="glass-pill" style="width:fit-content;">← 오락실 로비</a>
-      <h2 style="font-size:19px;">🏝️ 서해안 선착장 입장</h2>
-      <p style="font-size:13px; color:#94a3b8;">부둣가에서 시작하는 힐링 멀티 낚시터</p>
-      <input type="text" id="input-nickname" placeholder="닉네임 (2~10자)" maxlength="10">
-      <input type="password" id="input-password" placeholder="비밀번호 (4자리 이상)">
-      <button id="btn-login" class="btn-float" style="padding:13px;">부둣가로 입장하기</button>
-    </section>
+  <div id="chaos-root">
+    <div id="ai-monologue" class="ai-banner hidden"></div>
+    <canvas id="shader-bg"></canvas>
+    <canvas id="world-canvas"></canvas>
+    <canvas id="fx-overlay"></canvas>
 
-    <main id="play-section" class="hidden" style="display:flex; flex-direction:column; height:100%;">
-      <div id="world-container">
-        <canvas id="world-canvas" style="width:100%; height:100%; display:block;"></canvas>
-
-        <div class="hud-top">
-          <div class="hud-row">
-            <a href="../index.html" class="glass-pill">← 로비</a>
-            <span class="glass-pill" id="env-badge">시간/물때 로딩...</span>
-            <span class="glass-pill" id="gold-display" style="color:#fde047; font-weight:700;">1,000 G</span>
-          </div>
-          <div class="region-tabs">
-            <span class="active">🌊 서해안 (<b id="online-count">1</b>명)</span>
-            <span onclick="alert('동해안 해역은 추후 업데이트 예정입니다!')">🔒 동해안</span>
-            <span onclick="alert('남해안 해역은 추후 업데이트 예정입니다!')">🔒 남해안</span>
-            <span class="glass-pill" id="zone-badge" style="margin-left:auto;">부둣가 선착장</span>
-          </div>
-        </div>
-
-        <div class="catch-ticker" id="catch-ticker"></div>
-        <div id="joystick-base"><div id="joystick-stick"></div></div>
-        <div class="world-actions">
-          <button id="btn-cast" class="btn-float">🎣 찌 던지기</button>
-          <button id="btn-upgrade-rod" class="btn-float sub">낚싯대 Lv.1 (300G)</button>
-        </div>
+    <div id="hud-layer">
+      <div class="top-bar">
+        <a href="../index.html" class="pill">← 로비</a>
+        <span id="dimension-badge" class="pill pulse">차원: 01. 서해안 균열</span>
+        <span id="gold-pill" class="pill gold">1,000 G</span>
       </div>
-
-      <div class="bottom-sheet">
-        <div class="status-bar" id="fishing-status">조이스틱으로 부둣가 끝이나 바위치기 갯바위로 걸어가 보세요!</div>
-        <div class="card-mini">
-          <b>🧺 내 어망 (최대 5마리)</b>
-          <div id="basket-list"><div class="empty-msg">어망이 비어 있습니다.</div></div>
-        </div>
-        <div class="card-mini">
-          <b>💬 서해안 한마디</b>
-          <div class="chat-box" id="chat-messages"></div>
-          <div class="chat-form">
-            <input type="text" id="chat-input" placeholder="함께 낚시하는 분들에게 한마디..." maxlength="40">
-            <button id="btn-send-chat">전송</button>
-          </div>
-        </div>
+      <div class="sub-bar">
+        <span id="sanity-bar" class="pill">이성(SAN): 100%</span>
+        <span id="online-pill" class="pill">접속자: <b id="online-count">1</b></span>
       </div>
-    </main>
+    </div>
+
+    <div id="tension-box" class="hidden">
+      <div id="tension-label">장력 임계점!</div>
+      <div class="bar-bg"><div id="tension-fill"></div></div>
+    </div>
+
+    <div id="joystick-base"><div id="joystick-stick"></div></div>
+
+    <div id="action-dock">
+      <button id="btn-cast" class="chaos-btn primary">🎣 차원 투척</button>
+      <button id="btn-alchemy" class="chaos-btn">⚗️ 혼돈 연금</button>
+      <button id="btn-upgrade" class="chaos-btn">⚡ 초월 강화</button>
+    </div>
+
+    <div id="drawer-panel">
+      <div id="log-feed">우주의 심연이 당신의 찌를 기다립니다...</div>
+      <div id="inventory-grid"></div>
+      <div class="chat-strip">
+        <input id="chat-input" placeholder="차원을 넘어 메시지 전송..." maxlength="40">
+        <button id="btn-chat">전송</button>
+      </div>
+    </div>
   </div>
-
-  <script type="module">
-    import { loginOrRegister } from "./auth-rank.js";
-    import { initWorld2D } from "./world-2d.js";
-    import { getSeaEnvironment } from "./environment.js";
-    import { initAvatarAndJoystick } from "./avatar-multi.js";
-    import { initFishingAction } from "./fishing-action.js";
-    import { getRodUpgradeCost } from "./fish-data.js";
-
-    let currentUser = null;
-    const refreshEnv = () => {
-      const env = getSeaEnvironment();
-      document.getElementById("env-badge").textContent = `${env.dateText}(${env.season}) · ${env.tideName}`;
-    };
-    const updateHud = () => {
-      if (!currentUser) return;
-      document.getElementById("gold-display").textContent = `${currentUser.gold.toLocaleString()} G`;
-      const lv = currentUser.rodLevel || 1;
-      document.getElementById("btn-upgrade-rod").textContent = `낚싯대 Lv.${lv} (${getRodUpgradeCost(lv).toLocaleString()}G)`;
-    };
-
-    document.getElementById("btn-login").addEventListener("click", async () => {
-      const nick = document.getElementById("input-nickname").value;
-      const pw = document.getElementById("input-password").value;
-      const btn = document.getElementById("btn-login");
-      btn.disabled = true; btn.textContent = "입장 중...";
-      try {
-        const res = await loginOrRegister(nick, pw);
-        currentUser = res.user;
-        document.getElementById("auth-section").classList.add("hidden");
-        document.getElementById("play-section").classList.remove("hidden");
-        initWorld2D(document.getElementById("world-canvas"));
-        refreshEnv(); setInterval(refreshEnv, 60000); updateHud();
-        initAvatarAndJoystick(currentUser, (zone) => { document.getElementById("zone-badge").textContent = zone.name; });
-        initFishingAction(currentUser, updateHud);
-      } catch (err) { alert(err.message); }
-      finally { btn.disabled = false; btn.textContent = "부둣가로 입장하기"; }
-    });
-  </script>
+  <script type="module" src="./main-chaos.js"></script>
 </body>
 </html>
