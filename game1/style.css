@@ -1,13 +1,9 @@
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
+* { box-sizing: border-box; margin: 0; padding: 0; }
 
 body {
-  background-color: #0b0f19;
+  background: #070b14;
   color: #f8fafc;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", sans-serif;
   display: flex;
   justify-content: center;
   min-height: 100dvh;
@@ -17,121 +13,336 @@ body {
   width: 100%;
   max-width: 480px;
   min-height: 100dvh;
-  background-color: #111827;
-  border-left: 1px solid #1f2937;
-  border-right: 1px solid #1f2937;
-  padding: 16px;
+  background: #0f172a;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  position: relative;
+  overflow-x: hidden;
 }
 
+/* 상단 슬림 내비게이션 */
 .top-nav {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding-bottom: 12px;
-  border-bottom: 1px solid #1f2937;
+  padding: 10px 14px;
+  background: rgba(15, 23, 42, 0.85);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  z-index: 10;
 }
 
 .btn-back {
-  background: #1f2937;
-  color: #9ca3af;
-  border: 1px solid #374151;
-  padding: 6px 12px;
-  border-radius: 8px;
-  font-size: 13px;
+  color: #cbd5e1;
   text-decoration: none;
-}
-
-.game-title {
-  font-size: 14px;
-  font-weight: 800;
-  color: #38bdf8;
-  text-align: right;
-}
-
-.card {
-  background-color: #1f2937;
-  border: 1px solid #374151;
-  border-radius: 14px;
-  padding: 18px;
-}
-
-.card h2 {
-  font-size: 17px;
-  margin-bottom: 8px;
-  color: #f9fafb;
-}
-
-.desc {
   font-size: 13px;
-  color: #9ca3af;
-  margin-bottom: 14px;
-  line-height: 1.4;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
 }
 
-.input-group {
+.gold-badge {
+  font-size: 14px;
+  font-weight: 700;
+  color: #fde047;
+}
+
+/* 해역 선택 탭 (서해안 / 동해안🔒 / 남해안🔒) */
+.region-bar {
+  display: flex;
+  gap: 6px;
+  padding: 8px 14px;
+  background: rgba(15, 23, 42, 0.9);
+}
+
+.region-tab {
+  flex: 1;
+  padding: 7px 4px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.region-tab.active {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: #38bdf8;
+  color: #f0f9ff;
+}
+
+/* 가로 스크롤 서해안 파노라마 뷰 */
+.sea-viewport {
+  position: relative;
+  width: 100%;
+  height: 230px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+}
+.sea-viewport::-webkit-scrollbar { display: none; }
+
+.sea-panorama {
+  position: relative;
+  width: 820px; /* 가로로 넓게 펼쳐진 서해안 해변 */
+  height: 100%;
+  transition: background 1.5s ease;
+}
+
+.env-badge {
+  position: sticky;
+  left: 12px;
+  top: 10px;
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(6px);
+  font-size: 11px;
+  color: #f1f5f9;
+  z-index: 5;
+}
+
+.scroll-hint {
+  position: absolute;
+  right: 16px;
+  top: 12px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.75);
+  background: rgba(0, 0, 0, 0.3);
+  padding: 3px 8px;
+  border-radius: 10px;
+}
+
+/* 해안 지형물 (등대 방파제 & 갯바위) */
+.landmark-pier {
+  position: absolute;
+  left: 24px;
+  bottom: 42px;
+  font-size: 12px;
+  color: rgba(255,255,255,0.9);
+  background: rgba(30, 41, 59, 0.75);
+  padding: 6px 12px;
+  border-radius: 8px 8px 0 0;
+  border-bottom: 3px solid #64748b;
+  z-index: 3;
+}
+
+.landmark-rocks {
+  position: absolute;
+  right: 40px;
+  bottom: 36px;
+  font-size: 12px;
+  color: rgba(255,255,255,0.9);
+  background: rgba(51, 65, 85, 0.8);
+  padding: 8px 14px;
+  border-radius: 16px 22px 4px 4px;
+  z-index: 3;
+}
+
+/* 실시간 밀물/썰물 수위 바닷물 */
+.ocean-water {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 45%; /* JS에서 물때(tideLevel)에 따라 동적 조절 */
+  background: linear-gradient(180deg, rgba(14, 165, 233, 0.72) 0%, rgba(3, 105, 161, 0.92) 100%);
+  border-top: 2px solid rgba(255, 255, 255, 0.45);
+  transition: height 1.2s ease;
+  z-index: 2;
+}
+
+/* 둥둥 떠 있는 찌 */
+.bobber {
+  position: sticky;
+  left: 50%;
+  top: -12px;
+  width: 14px;
+  height: 22px;
+  background: linear-gradient(180deg, #ef4444 50%, #ffffff 50%);
+  border-radius: 50%;
+  transform: translateX(-50%);
+  opacity: 0.35;
+  transition: opacity 0.3s;
+}
+
+.bobber.active {
+  opacity: 1;
+  animation: floatBobber 2.2s ease-in-out infinite;
+}
+
+.bobber.golden {
+  box-shadow: 0 0 16px 6px #fde047;
+  animation: shakeBobber 0.35s infinite;
+}
+
+@keyframes floatBobber {
+  0%, 100% { transform: translate(-50%, 0px); }
+  50% { transform: translate(-50%, 5px); }
+}
+
+@keyframes shakeBobber {
+  0%, 100% { transform: translate(-50%, -4px) rotate(-10deg); }
+  50% { transform: translate(-50%, 4px) rotate(10deg); }
+}
+
+/* 차등 속도 실시간 어획 티커 */
+.catch-ticker {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%) translateY(10px);
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 11px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.35s ease;
+  z-index: 6;
+}
+.catch-ticker.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.catch-ticker.common { background: rgba(15, 23, 42, 0.65); color: #cbd5e1; }
+.catch-ticker.rare { background: rgba(2, 132, 199, 0.88); color: #fff; border: 1px solid #7dd3fc; font-weight: 600; }
+.catch-ticker.legend { background: rgba(180, 83, 9, 0.92); color: #fef08a; border: 1px solid #fde047; font-weight: 700; box-shadow: 0 0 12px rgba(250, 204, 21, 0.5); }
+
+/* 하단 컨트롤 & 어망 & 채팅 영역 */
+.panel-area {
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  flex: 1;
 }
 
-input {
-  width: 100%;
+.status-line {
+  font-size: 12px;
+  color: #94a3b8;
+  text-align: center;
+}
+
+.action-row {
+  display: flex;
+  gap: 8px;
+}
+
+.btn-primary {
+  flex: 2;
   padding: 12px;
-  border-radius: 10px;
-  border: 1px solid #4b5563;
-  background-color: #111827;
-  color: #fff;
-  font-size: 15px;
-}
-
-button {
-  width: 100%;
-  padding: 13px;
-  border-radius: 10px;
+  border-radius: 12px;
   border: none;
-  background: linear-gradient(135deg, #0284c7, #0d9488);
+  background: linear-gradient(135deg, #0284c7, #0ea5e9);
   color: #fff;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
   cursor: pointer;
 }
 
-button:active {
-  opacity: 0.85;
+.btn-sub {
+  flex: 1;
+  padding: 12px 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
-.hidden {
-  display: none !important;
+/* 어망(판매/방생) */
+.glass-box {
+  background: rgba(30, 41, 59, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 10px;
 }
 
-.rank-list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 10px;
+.box-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+  margin-bottom: 6px;
 }
 
-.rank-item {
+.empty-basket { font-size: 12px; color: #64748b; text-align: center; padding: 8px 0; }
+
+.fish-card {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #111827;
-  padding: 10px 12px;
+  padding: 6px 8px;
+  background: rgba(15, 23, 42, 0.6);
   border-radius: 8px;
+  margin-bottom: 5px;
+  font-size: 12px;
+}
+.fish-card.rare { border-left: 3px solid #38bdf8; }
+.fish-card.legend { border-left: 3px solid #facc15; background: rgba(113, 63, 18, 0.25); }
+
+.fish-actions { display: flex; gap: 4px; }
+.btn-sell, .btn-release {
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: none;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-sell { background: #eab308; color: #0f172a; }
+.btn-release { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; }
+
+/* 실시간 한마디 채팅 */
+.chat-messages {
+  height: 92px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+.chat-nick { color: #38bdf8; font-weight: 600; margin-right: 6px; }
+.chat-text { color: #e2e8f0; }
+
+.chat-input-row { display: flex; gap: 6px; }
+.chat-input-row input {
+  flex: 1;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(15, 23, 42, 0.8);
+  color: #fff;
+  font-size: 12px;
+}
+.chat-input-row button {
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: none;
+  background: #334155;
+  color: #f8fafc;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* 초기 로그인 카드 */
+.auth-overlay {
+  padding: 24px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.auth-overlay input {
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid #334155;
+  background: #1e293b;
+  color: #fff;
   font-size: 14px;
 }
-
-.rank-num {
-  font-weight: 800;
-  color: #fbbf24;
-  margin-right: 8px;
-}
-
-.rank-score {
-  color: #38bdf8;
-  font-weight: 700;
-}
+.hidden { display: none !important; }
