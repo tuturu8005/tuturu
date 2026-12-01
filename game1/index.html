@@ -18,9 +18,11 @@
       <button id="btn-login" class="btn-float" style="padding:13px;">부둣가로 입장하기</button>
     </section>
 
-    <!-- 3D 쿼터뷰 멀티 낚시 월드 -->
+    <!-- 2.5D 쿼터뷰 멀티 낚시 월드 -->
     <main id="play-section" class="hidden" style="display:flex; flex-direction:column; height:100%;">
       <div id="world-container">
+        <canvas id="world-canvas" style="width:100%; height:100%; display:block;"></canvas>
+
         <div class="hud-top">
           <div class="hud-row">
             <a href="../index.html" class="glass-pill">← 로비</a>
@@ -68,7 +70,8 @@
 
   <script type="module">
     import { loginOrRegister } from "./auth-rank.js";
-    import { initWorld3D, applyEnvironmentTo3D } from "./world-3d.js";
+    import { initWorld2D } from "./world-2d.js";
+    import { getSeaEnvironment } from "./environment.js";
     import { initAvatarAndJoystick } from "./avatar-multi.js";
     import { initFishingAction } from "./fishing-action.js";
     import { getRodUpgradeCost } from "./fish-data.js";
@@ -76,7 +79,7 @@
     let currentUser = null;
 
     function refreshEnv() {
-      const env = applyEnvironmentTo3D();
+      const env = getSeaEnvironment();
       document.getElementById("env-badge").textContent = `${env.dateText}(${env.season}) · ${env.tideName}`;
     }
 
@@ -100,7 +103,7 @@
         document.getElementById("auth-section").classList.add("hidden");
         document.getElementById("play-section").classList.remove("hidden");
 
-        initWorld3D(document.getElementById("world-container"));
+        initWorld2D(document.getElementById("world-canvas"));
         refreshEnv();
         setInterval(refreshEnv, 60000);
         updateHud();
