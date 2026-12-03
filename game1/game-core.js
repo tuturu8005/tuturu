@@ -1,6 +1,7 @@
 import { db } from "./firebase-config.js";
-import { doc, setDoc, deleteDoc, updateDoc, collection, addDoc, onSnapshot, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { doc, updateDoc, collection, addDoc, onSnapshot, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { loginOrRegister } from "./auth-rank.js";
+import { getSeaEnvironment } from "./environment.js";
 import { rollCatchFish, getRodUpgradeCost } from "./fish-data.js";
 import { DIMENSIONS, rollChaosCatch } from "./chaos-db.js";
 import { initChaosShader } from "./chaos-shader.js";
@@ -10,6 +11,7 @@ import { triggerShapeQuiz } from "./chaos-quiz.js";
 import { SEA_WORLD, getSeaZone, renderSeaWorld } from "./scene-sea.js";
 import { renderChaosWorld, spawnChaosBurst, triggerBossHitFlash } from "./scene-chaos.js";
 import { runSuctionSequence, runBanishSequence } from "./fever-fx.js";
+import { createRealtimeSync } from "./rtdb-sync.js";
 
 const $ = (id) => document.getElementById(id);
 const bgC = $("shader-bg"), wC = $("world-canvas"), fxC = $("fx-overlay");
@@ -18,7 +20,7 @@ const ctx = wC.getContext("2d"), fxCtx = fxC.getContext("2d");
 let mode = "normal", transitioning = false, isGuest = false;
 let user = { nickname: "서해낚시꾼", gold: 1000, rodLevel: 1 };
 let fever = 0, luckBuff = 0, joyX = 0, quizPending = false, chaosCatchStreak = 0;
-let seaBasket = [], biteTimer = null, goldenTimer = null;
+let seaBasket = [], biteTimer = null, goldenTimer = null, rtSync = null;
 
 const player = { nick: "서해낚시꾼", x: 260, nx: 0.5, dir: 1, walkPhase: 0 };
 const seaBobber = { active: false, x: 310, golden: false, sink: 0 };
@@ -36,7 +38,6 @@ function resizeAll() {
 }
 resizeAll(); window.addEventListener("resize", resizeAll); initChaosShader(bgC);
 
-// 로그인 처리 (localStorage 자동채움 + 게스트 지원)
 $("inp-nick").value = localStorage.getItem("tuturu_nick") || "";
 $("btn-login").onclick = async () => {
   try {
@@ -80,27 +81,12 @@ function showTicker(text, type = "common") {
   el._t = setTimeout(() => el.classList.remove("show"), type === "horror" || type === "legend" ? 5500 : 2600);
 }
 
-// 멀티플레이 동기화 (다른 유저의 피버 흡입 상태까지 실시간 공유)
+// 초저지연 RTDB 이동 동기화 + Firestore 채팅/어획 티커
 function initMultiplayer() {
-  const myRef = doc(db, "west_sea_presence", user.nickname);
-  const push = () => setDoc(myRef, { nickname: user.nickname, x: Math.round(player.x), dir: player.dir, fever: mode === "chaos" || transitioning, lastSeen: Date.now() }).catch(() => {});
-  push(); setInterval(push, 1500);
-  window.addEventListener("beforeunload", () => deleteDoc(myRef).catch(() => {}));
-
-  onSnapshot(collection(db, "west_sea_presence"), (snap) => {
-    const now = Date.now(), alive = new Set();
-    snap.forEach((d) => {
-      const v = d.data();
-      if (now - (v.lastSeen || 0) > 45000) return;
-      alive.add(v.nickname);
-      if (v.nickname === user.nickname) return;
-      const p = others.get(v.nickname) || { x: v.x || 260, tx: v.x || 260, dir: 1, fever: false };
-      p.tx = v.x || 260; p.dir = v.dir || 1; p.fever = !!v.fever;
-      others.set(v.nickname, p);
-    });
-    for (const k of others.keys()) if (!alive.has(k)) others.delete(k);
-    $("online-count").textContent = Math.max(1, alive.size);
+  rtSync = createRealtimeSync("game1", user.nickname, others, (cnt, ping) => {
+    $("online-count").textContent = ping > 0 ? `${cnt} (${ping}ms)` : `${cnt}`;
   });
+  rtSync.send({ x: player.x, y: 0, vx: 0, vy: 0, dir: player.dir, state: "normal" }, true);
 
   let lastFeed = null;
   onSnapshot(query(collection(db, "west_sea_feed"), orderBy("createdAt", "desc"), limit(1)), (snap) => {
@@ -108,7 +94,7 @@ function initMultiplayer() {
       if (d.id === lastFeed) return; lastFeed = d.id;
       const it = d.data();
       if (Date.now() - (it.createdAt || 0) > 10000) return;
-      if (it.type === "fever") showTicker(`⚠️ [${it.nickname}]이(가) 혼돈의 심연에 삼켜졌습니다!`, "horror");
+      if (it.type === "fever") showTicker(`⚠️ [${it.nickname}]이(가) 심연 아래로 끌려 내려갔습니다!`, "horror");
       else showTicker(`${it.emoji} [${it.nickname}] ${it.fishName} (${it.sizeCm}cm)`, it.grade === "전설" ? "legend" : it.grade === "고급" ? "rare" : "common");
     });
   });
@@ -118,14 +104,13 @@ function initMultiplayer() {
   });
 }
 
-// 모드 전환: 일반 -> 혼돈 피버 (복합형 발동)
 function triggerChaosFever(isAmbush = false) {
   if (mode === "chaos" || transitioning) return;
   transitioning = true;
   clearTimeout(biteTimer); clearTimeout(goldenTimer);
   seaBobber.active = false; seaBobber.golden = false;
   addDoc(collection(db, "west_sea_feed"), { type: "fever", nickname: user.nickname, createdAt: Date.now() }).catch(() => {});
-  setDoc(doc(db, "west_sea_presence", user.nickname), { nickname: user.nickname, x: Math.round(player.x), dir: player.dir, fever: true, lastSeen: Date.now() }).catch(() => {});
+  if (rtSync) rtSync.send({ x: player.x, y: 0, vx: 0, vy: 0, dir: player.dir, state: "fever" }, true);
 
   runSuctionSequence(isAmbush, () => {
     mode = "chaos"; transitioning = false; fever = 100; quizPending = false; chaosCatchStreak = 0;
@@ -133,12 +118,11 @@ function triggerChaosFever(isAmbush = false) {
     document.body.className = "mode-chaos";
     $("sanity-bar").classList.remove("hidden"); $("btn-alchemy").classList.remove("hidden"); $("fever-wrap").classList.add("hidden");
     $("btn-cast").className = "act-btn primary"; $("btn-cast").textContent = "🎣 차원 투척";
-    triggerAiSpeak("👁️ 관측자: 혼돈의 피버에 온 걸 환영한다. 단 한 번이라도 시험에 틀리면 끝이다!");
+    triggerAiSpeak("👁️ 관측자: 심연에 온 걸 환영한다. 시험에서 단 한 번이라도 틀리면 끝이다!");
     refreshUI();
   });
 }
 
-// 원스트라이크 즉시 종료: 퀴즈 1회 오답 시 즉시 서해로 추방
 function exitChaosFever() {
   if (mode !== "chaos" || transitioning) return;
   transitioning = true;
@@ -151,12 +135,12 @@ function exitChaosFever() {
     document.body.className = "mode-normal";
     $("sanity-bar").classList.add("hidden"); $("btn-alchemy").classList.add("hidden"); $("fever-wrap").classList.remove("hidden");
     $("btn-cast").className = "act-btn primary"; $("btn-cast").textContent = "🎣 찌 던지기";
-    logFeed("🌊 잔잔한 서해로 돌아왔습니다. (혼돈에서 번 골드는 유지됩니다!)");
+    if (rtSync) rtSync.send({ x: player.x, y: 0, vx: 0, vy: 0, dir: player.dir, state: "normal" }, true);
+    logFeed("🌊 잔잔한 서해로 돌아왔습니다. (획득 골드는 유지됩니다!)");
     refreshUI();
   });
 }
 
-// 퀴즈 콜백 래퍼 (chaos-quiz.js 수정 없이 오답 시 즉시 피버 종료 감지)
 function onQuizComplete() {
   user.gold = chaosState.gold; saveUser(); refreshUI();
   if (!quizPending) return;
@@ -165,7 +149,6 @@ function onQuizComplete() {
   if (mono.includes("오답(")) setTimeout(exitChaosFever, 900);
 }
 
-// 입력 바인딩
 function bindInputs() {
   const jBase = $("joystick-base"), jStick = $("joystick-stick");
   let drag = false;
@@ -224,7 +207,6 @@ function scheduleSeaBite() {
   const wait = Math.max(4000, 7500 - user.rodLevel * 280 + Math.random() * 2500);
   biteTimer = setTimeout(() => {
     if (!seaBobber.active || mode !== "normal") return;
-    // 복합형: 낮은 확률로 예고 없이 심연 돌발 납치!
     if (Math.random() < (fever >= 25 ? 0.14 : 0.05)) return triggerChaosFever(true);
     if (Math.random() < 0.35) {
       seaBobber.golden = true; $("btn-cast").className = "act-btn primary golden"; $("btn-cast").textContent = "⚡ 지금 낚아채기!";
@@ -235,15 +217,16 @@ function scheduleSeaBite() {
 }
 
 function completeSeaCatch(isGolden) {
+  const env = getSeaEnvironment();
   const zone = getSeaZone(player.x);
   const rod = user.rodLevel + (luckBuff > 0 ? 1 : 0) + (zone.name === "바위치기 갯바위" ? 1 : 0);
   if (luckBuff > 0) luckBuff--;
-  const fish = rollCatchFish("봄", true, rod, isGolden);
+  const fish = rollCatchFish(env.season, env.isHighTide, rod, isGolden);
   if (seaBasket.length >= 5) seaBasket.shift();
   seaBasket.unshift(fish);
   fever = Math.min(100, fever + (fish.grade === "전설" ? 100 : fish.grade === "고급" || isGolden ? 38 : 25));
   $("btn-cast").className = "act-btn primary"; $("btn-cast").textContent = "⏸ 거두기";
-  logFeed(`${fish.emoji} ${fish.name} (${fish.sizeCm}cm) 낚음! (피버 ${fever}%)`);
+  logFeed(`${fish.emoji} ${fish.name} (${fish.sizeCm}cm) 낚음!`);
   addDoc(collection(db, "west_sea_feed"), { nickname: user.nickname, fishName: fish.name, grade: fish.grade, emoji: fish.emoji, sizeCm: fish.sizeCm, createdAt: Date.now() }).catch(() => {});
   refreshUI();
   if (fever >= 100) return setTimeout(() => triggerChaosFever(false), 650);
@@ -314,7 +297,7 @@ function refreshUI() {
 window._actSea = (type, i) => {
   const f = seaBasket.splice(i, 1)[0]; if (!f) return;
   if (type === "sell") { user.gold += f.price; saveUser(); logFeed(`💰 ${f.name} 판매 +${f.price}G`); }
-  else { luckBuff = Math.min(3, luckBuff + 1); fever = Math.min(100, fever + 10); logFeed(`🌊 방생! 행운+${luckBuff}, 피버+10%`); }
+  else { luckBuff = Math.min(3, luckBuff + 1); fever = Math.min(100, fever + 10); logFeed(`🌊 방생! 행운+${luckBuff}`); }
   refreshUI();
 };
 window._actChaos = (i) => {
@@ -325,21 +308,28 @@ window._actChaos = (i) => {
 
 function tickAndRender(t, dt) {
   const vw = window.innerWidth, vh = window.innerHeight;
+  if (rtSync) rtSync.tick(dt);
+
   if (mode === "normal") {
-    if (Math.abs(joyX) > 0.08) {
-      player.x = Math.max(60, Math.min(SEA_WORLD.width - 60, player.x + joyX * 210 * dt));
-      player.dir = joyX >= 0 ? 1 : -1; player.walkPhase += dt * 11;
+    const vx = Math.abs(joyX) > 0.08 ? joyX * 210 : 0;
+    if (vx !== 0) {
+      player.x = Math.max(60, Math.min(SEA_WORLD.width - 60, player.x + vx * dt));
+      player.dir = vx >= 0 ? 1 : -1; player.walkPhase += dt * 11;
       $("zone-badge").textContent = `📍 ${getSeaZone(player.x).name}`;
     } else player.walkPhase = 0;
+
+    if (rtSync) rtSync.send({ x: player.x, y: 0, vx, vy: 0, dir: player.dir, state: transitioning ? "fever" : "normal" });
     const env = renderSeaWorld(ctx, vw, vh, t, dt, player, seaBobber, others);
     $("env-pill").textContent = `${env.season}·${env.timeLabel}·${env.tideName}`;
   } else {
-    if (Math.abs(joyX) > 0.08) { player.nx = Math.max(0.12, Math.min(0.88, player.nx + joyX * 0.48 * dt)); player.dir = joyX >= 0 ? 1 : -1; }
+    const vnx = Math.abs(joyX) > 0.08 ? joyX * 0.48 : 0;
+    if (vnx !== 0) { player.nx = Math.max(0.12, Math.min(0.88, player.nx + vnx * dt)); player.dir = vnx >= 0 ? 1 : -1; }
     if (chaosBobber.biting) {
       chaosBobber.tension = Math.max(0, chaosBobber.tension - 24 * dt);
       $("tension-fill").style.width = `${Math.min(100, chaosBobber.tension)}%`;
     }
     chaosState.chaos = Math.max(0.25, chaosState.chaos - 0.015 * dt);
+    if (rtSync) rtSync.send({ x: player.x, y: 0, vx: 0, vy: 0, dir: player.dir, state: "fever" });
     renderChaosWorld(ctx, fxCtx, vw, vh, t, dt, chaosState, player, chaosBobber);
   }
 }
