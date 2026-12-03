@@ -3,51 +3,82 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>OMEGA ANGLER: 카오스의 낚시꾼</title>
+  <title>서해 낚시터 : 심연의 피버</title>
   <link rel="stylesheet" href="style.css">
-  <script>window.onerror = (m, s, l) => console.error(s, l, m);</script>
 </head>
-<body>
+<body class="mode-normal">
   <div id="chaos-root">
-    <div id="ai-monologue" class="ai-banner hidden"></div>
     <canvas id="shader-bg"></canvas>
     <canvas id="world-canvas"></canvas>
     <canvas id="fx-overlay"></canvas>
 
+    <!-- 혼돈 흡입 / 추방 공포 연출 오버레이 -->
+    <div id="suction-overlay" class="hidden">
+      <div class="suction-vortex"></div>
+      <div id="suction-text">바다가... 멈췄다</div>
+    </div>
+
+    <!-- 관측자 대사 & 실시간 어획/납치 경보 티커 -->
+    <div id="ai-monologue" class="ai-banner hidden"></div>
+    <div id="catch-ticker" class="catch-ticker"></div>
+
+    <!-- 상단 HUD -->
     <div id="hud-layer">
       <div class="top-bar">
         <a href="../index.html" class="pill">← 로비</a>
-        <span id="dimension-badge" class="pill pulse">차원: 01. 서해안 균열</span>
+        <span id="zone-badge" class="pill">📍 부둣가 선착장</span>
         <span id="gold-pill" class="pill gold">1,000 G</span>
       </div>
       <div class="sub-bar">
-        <span id="sanity-bar" class="pill">이성(SAN): 100%</span>
-        <span id="online-pill" class="pill">접속자: <b id="online-count">1</b></span>
+        <span id="env-pill" class="pill">🌊 서해안</span>
+        <span id="sanity-bar" class="pill hidden">이성: 100%</span>
+        <span id="online-pill" class="pill">접속 <b id="online-count">1</b></span>
+        <button id="btn-test-fever" class="pill fever-test">⚡피버</button>
+      </div>
+      <div id="fever-wrap">
+        <span id="fever-label">FEVER 0%</span>
+        <div class="fever-track"><div id="fever-fill"></div></div>
       </div>
     </div>
 
+    <!-- 카오스 장력 게이지 -->
     <div id="tension-box" class="hidden">
-      <div id="tension-label">장력 임계점!</div>
+      <div id="tension-label">⚡ 심연 장력! 연타하라!</div>
       <div class="bar-bg"><div id="tension-fill"></div></div>
     </div>
 
+    <!-- 조이스틱 & 액션 버튼 -->
     <div id="joystick-base"><div id="joystick-stick"></div></div>
-
     <div id="action-dock">
-      <button id="btn-cast" class="chaos-btn primary">🎣 차원 투척</button>
-      <button id="btn-alchemy" class="chaos-btn">⚗️ 혼돈 연금</button>
-      <button id="btn-upgrade" class="chaos-btn">⚡ 초월 강화</button>
+      <button id="btn-cast" class="act-btn primary">🎣 찌 던지기</button>
+      <button id="btn-sub" class="act-btn">⚡ 강화 Lv.1</button>
+      <button id="btn-alchemy" class="act-btn hidden">🌀 차원 도약</button>
     </div>
 
+    <!-- 하단 어망 / 인벤토리 & 채팅 패널 -->
     <div id="drawer-panel">
-      <div id="log-feed">우주의 심연이 당신의 찌를 기다립니다...</div>
+      <div id="log-feed">잔잔한 서해 파도가 당신을 기다립니다...</div>
       <div id="inventory-grid"></div>
       <div class="chat-strip">
-        <input id="chat-input" placeholder="차원을 넘어 메시지 전송..." maxlength="40">
+        <input id="chat-input" placeholder="서해안 한마디 입력..." maxlength="40">
         <button id="btn-chat">전송</button>
       </div>
     </div>
   </div>
-  <script type="module" src="./main-chaos.js"></script>
+
+  <!-- 로그인 모달 -->
+  <div id="login-modal">
+    <div class="login-card">
+      <h2>🎣 서해안 낚시터</h2>
+      <p class="login-desc">평화로운 낚시... 단, 심연을 오래 보지 마세요.</p>
+      <input id="inp-nick" placeholder="닉네임 (2~10자)" maxlength="10">
+      <input id="inp-pw" type="password" placeholder="비밀번호 (4자 이상)" maxlength="16">
+      <div id="login-err"></div>
+      <button id="btn-login" class="act-btn primary">입장 / 자동가입</button>
+      <button id="btn-guest" class="act-btn">게스트로 바로 시작</button>
+    </div>
+  </div>
+
+  <script type="module" src="./game-core.js"></script>
 </body>
 </html>
