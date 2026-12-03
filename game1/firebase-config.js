@@ -1,10 +1,12 @@
-// Firebase SDK (v10 모듈 방식) 불러오기
+// Firebase SDK (v10 모듈 방식) - Firestore + 초저지연 Realtime DB 공용
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getDatabase } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDKJKRZqFVxFUdyPN2cQYi4Y1TdjIC0rL4",
   authDomain: "fisherman-8005.firebaseapp.com",
+  databaseURL: "https://fisherman-8005-default-rtdb.asia-southeast1.firebasedatabase.app",
   projectId: "fisherman-8005",
   storageBucket: "fisherman-8005.firebasestorage.app",
   messagingSenderId: "887736941850",
@@ -14,3 +16,4 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app);
+export const rtdb = getDatabase(app);
