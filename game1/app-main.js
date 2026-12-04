@@ -12,8 +12,8 @@ const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const viewer = createStageViewer();
 
-let isGuest = false, isFirstAvatar = false, rankTab = "max", busy = false;
-let user = { nickname: "용사", gold: 1500, rodLevel: 1, swordLevel: 0, maxSword: 0, sword: null, avatar: null };
+let isFirstAvatar = false, rankTab = "max", busy = false;
+let user = { nickname: "용사", gold: 100000, rodLevel: 1, swordLevel: 0, maxSword: 0, sword: null, avatar: null };
 let draftAvatar = { ...DEFAULT_AVATAR };
 
 const actx = new (window.AudioContext || window.webkitAudioContext)();
@@ -50,32 +50,22 @@ function showScreen(id) {
   if (id === "screen-avatar") viewer.mountTo($("avatar-stage"));
 }
 
-async function saveUser() { if (!isGuest) try { await saveUserData(user); } catch (_) {} }
+async function saveUser() { try { await saveUserData(user); } catch (_) {} }
 
-// 1. 로그인
-$("inp-nick").value = localStorage.getItem("tuturu_nick_v2") || "";
+// 1. 로그인 (game1_users_v4 올 리셋 · 게스트 없음)
+$("inp-nick").value = localStorage.getItem("tuturu_nick_v4") || "";
 $("btn-login").onclick = async () => {
   $("login-err").textContent = "";
   try {
     const res = await loginOrRegister($("inp-nick").value, $("inp-pw").value);
-    isGuest = false;
     user = { swordLevel: 0, maxSword: 0, rodLevel: 1, sword: null, ...res.user };
     if (!user.sword) user.sword = rollNewSword();
-    localStorage.setItem("tuturu_nick_v2", user.nickname);
-    onLoggedIn();
+    localStorage.setItem("tuturu_nick_v4", user.nickname);
+    startGlobalSocial();
+    if (!user.avatar) { draftAvatar = { ...DEFAULT_AVATAR }; openAvatarEditor(true); }
+    else openHome();
   } catch (e) { $("login-err").textContent = e.message; }
 };
-$("btn-guest").onclick = () => {
-  isGuest = true;
-  user = { nickname: "용사" + Math.floor(10 + Math.random() * 89), gold: 5000, rodLevel: 1, swordLevel: 0, maxSword: 0, sword: rollNewSword(), avatar: null };
-  onLoggedIn();
-};
-
-function onLoggedIn() {
-  startGlobalSocial();
-  if (!user.avatar) { draftAvatar = { ...DEFAULT_AVATAR }; openAvatarEditor(true); }
-  else openHome();
-}
 
 // 2. 아바타 설정 (최초 무료 / 재변경 50,000 G)
 function buildAvatarUI() {
@@ -132,7 +122,7 @@ function refreshHomeUI() {
   $("btn-sell-sword").innerHTML = sw.lv === 0 ? `🔄 0G 판매<small>새 검 뽑기</small>` : `💰 검 판매<small>${sw.sell.toLocaleString()} G</small>`;
 }
 
-// ⚒️ 강화 모션 + 딜레이 (3~4연타 망치질)
+// ⚒️ 강화 모션 + 딜레이
 $("btn-enhance").onclick = async () => {
   if (busy) return;
   const sw = getSwordInfo(user.swordLevel, user.sword);
@@ -144,8 +134,7 @@ $("btn-enhance").onclick = async () => {
   refreshHomeUI();
 
   const stage = $("sword-stage");
-  const highTension = sw.lv >= 15;
-  const beats = highTension ? 4 : 3;
+  const highTension = sw.lv >= 15, beats = highTension ? 4 : 3;
   stage.classList.add("fx-forging");
   setLog(highTension ? "🔥 운명의 망치질 중... 제발!!" : "⚒️ 깡! 깡! 검을 두드리는 중...");
 
@@ -191,9 +180,7 @@ $("btn-enhance").onclick = async () => {
     setLog(`😅 강화 실패... 천만다행으로 +${user.swordLevel}강 유지!`);
   }
 
-  refreshHomeUI();
-  await saveUser();
-  setBusy(false);
+  refreshHomeUI(); await saveUser(); setBusy(false);
 };
 
 // 💰 판매 & 🔄 0강 교체 모션 + 딜레이
@@ -210,38 +197,24 @@ $("btn-sell-sword").onclick = async () => {
   if (isReroll) {
     stage.classList.add("fx-reroll");
     setLog("🎲 0강 무기 처분 중... 새 계열·속성 감정!");
-    for (let i = 1; i <= 3; i++) {
-      showFxOverlay(true, "🎲", "새 0강 무기 뽑는 중...", i * 33);
-      beep(340 + i * 70, 0.06, "sine");
-      await wait(210);
-    }
+    for (let i = 1; i <= 3; i++) { showFxOverlay(true, "🎲", "새 0강 무기 뽑는 중...", i * 33); beep(340 + i * 70, 0.06, "sine"); await wait(210); }
   } else {
     stage.classList.add("fx-selling");
     setLog(`💰 [+${sw.lv} ${sw.fullName}] 판매 정산 중...`);
-    for (let i = 1; i <= 3; i++) {
-      showFxOverlay(true, "💰", `+${sw.sell.toLocaleString()} G 정산 중...`, i * 33);
-      beep(580 + i * 110, 0.08, "triangle");
-      await wait(240);
-    }
+    for (let i = 1; i <= 3; i++) { showFxOverlay(true, "💰", `+${sw.sell.toLocaleString()} G 정산 중...`, i * 33); beep(580 + i * 110, 0.08, "triangle"); await wait(240); }
   }
 
   showFxOverlay(false);
   stage.classList.remove("fx-selling", "fx-reroll");
-  user.gold += sw.sell;
-  user.swordLevel = 0;
-  user.sword = rollNewSword();
+  user.gold += sw.sell; user.swordLevel = 0; user.sword = rollNewSword();
   const fresh = getSwordInfo(0, user.sword);
 
   renderSwordStage(stage, 0, user.sword);
   stage.classList.add("fx-pop");
   if (fresh.element === "sun") { beep(784, 0.12); setTimeout(() => beep(1046, 0.25), 100); flashSwordStage(stage, "ok"); }
 
-  setLog(isReroll
-    ? `🎲 새 무기 [${fresh.fullName}] 획득! (${fresh.elDesc})`
-    : `💰 +${sw.sell.toLocaleString()}G 획득! 새 무기 [${fresh.fullName}]`, fresh.element === "sun" ? "ok" : "");
-  refreshHomeUI();
-  await saveUser();
-  setBusy(false);
+  setLog(isReroll ? `🎲 새 무기 [${fresh.fullName}] 획득! (${fresh.elDesc})` : `💰 +${sw.sell.toLocaleString()}G 획득! 새 무기 [${fresh.fullName}]`, fresh.element === "sun" ? "ok" : "");
+  refreshHomeUI(); await saveUser(); setBusy(false);
 };
 
 // 4. 🏆 랭킹
@@ -273,12 +246,7 @@ $("btn-close-rank").onclick = () => $("rank-modal").classList.add("hidden");
 $("tab-rank-max").onclick = () => { rankTab = "max"; $("tab-rank-max").classList.add("on"); $("tab-rank-cur").classList.remove("on"); loadRanking(); };
 $("tab-rank-cur").onclick = () => { rankTab = "cur"; $("tab-rank-cur").classList.add("on"); $("tab-rank-max").classList.remove("on"); loadRanking(); };
 
-// 홈 채팅 전송 (단일 전체 채팅 서버)
-const sendHomeChat = () => {
-  const t = $("home-chat-inp").value.trim(); if (!t) return;
-  $("home-chat-inp").value = "";
-  sendGlobalChat(user.nickname, t);
-};
+const sendHomeChat = () => { const t = $("home-chat-inp").value.trim(); if (!t) return; $("home-chat-inp").value = ""; sendGlobalChat(user.nickname, t); };
 $("btn-home-chat").onclick = sendHomeChat;
 $("home-chat-inp").onkeydown = (e) => { if (e.key === "Enter") sendHomeChat(); };
 
@@ -289,5 +257,5 @@ $("btn-map-back").onclick = () => openHome();
 buildAvatarUI();
 initKoreaMap(() => {
   showScreen("screen-sea");
-  enterWestSea(user, isGuest, () => openHome());
+  enterWestSea(user, () => openHome());
 });
