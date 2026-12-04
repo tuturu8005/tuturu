@@ -1,8 +1,8 @@
-// 계정 로그인/자동가입 & 안전 저장 (game1_users_v2로 완전 리셋)
+// 계정 로그인/자동가입 & 안전 저장 (game1_users_v4 올 리셋 · 초기자본 100,000G)
 import { db } from "./firebase-config.js";
 import { doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-export const USER_COLLECTION = "game1_users_v2";
+export const USER_COLLECTION = "game1_users_v4";
 
 export async function loginOrRegister(rawNick, rawPw) {
   const nickname = String(rawNick || "").trim();
@@ -32,7 +32,7 @@ export async function loginOrRegister(rawNick, rawPw) {
   const newUser = {
     nickname,
     password,
-    gold: 1500,
+    gold: 100000,
     rodLevel: 1,
     swordLevel: 0,
     maxSword: 0,
