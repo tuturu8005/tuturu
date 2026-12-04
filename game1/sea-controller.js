@@ -6,6 +6,8 @@ import { getSeaEnvironment } from "./environment.js";
 import { rollCatchFish, getRodUpgradeCost } from "./fish-data.js";
 import { DEFAULT_AVATAR } from "./avatar-3d.js";
 import { createSea3D, PIER_BOUNDS } from "./sea-3d.js";
+import { sendGlobalChat, showSeaNotice } from "./global-social.js";
+import { runSuctionSequence, runBanishSequence, rollAbyssLoot, openChaosQuiz } from "./chaos-fever.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -14,17 +16,16 @@ let curUser = null, curIsGuest = false, onExitCb = null;
 let basket = [], biteTimer = null, goldenTimer = null, chatClearTimer = null;
 let myRef = null, unsubList = [], lastSendAt = 0, pingMs = 0, timeOffset = 0;
 
+// 혼돈 피버 상태
+let chaosMode = false, transitioning = false, fever = 0, chaosStreak = 0, quizOpen = false;
+const chaosState = { biting: false, tension: 0 };
+
 const joy = { x: 0, y: 0 }, keys = {};
 const me = { nick: "", x: 0, z: 0.5, rot: Math.PI, walk: 0, swordLv: 0, chat: "" };
 const bobber = { active: false, x: 0, golden: false };
 const remotes = new Map();
 
 function logSea(msg) { $("sea-log").textContent = msg; }
-function showSeaTicker(msg) {
-  const el = $("sea-ticker");
-  el.textContent = msg; el.classList.remove("hidden");
-  clearTimeout(el._t); el._t = setTimeout(() => el.classList.add("hidden"), 4000);
-}
 
 function refreshSeaUI() {
   if (!curUser) return;
@@ -32,18 +33,20 @@ function refreshSeaUI() {
   const rCost = getRodUpgradeCost(curUser.rodLevel || 1);
   $("btn-sea-rod").textContent = `⚡ 낚싯대 Lv.${curUser.rodLevel || 1} (${rCost.toLocaleString()}G)`;
   const env = getSeaEnvironment();
-  $("sea-env").textContent = `🌊 ${env.season} · ${env.timeLabel} · ${env.tideName}`;
+  $("sea-env").textContent = chaosMode ? "👁️ 혼돈 심연 피버" : `🌊 ${env.season}·${env.timeLabel}·${env.tideName}`;
   $("sea-online").textContent = pingMs > 0 ? `접속 ${remotes.size + 1}명 (${pingMs}ms)` : `접속 ${remotes.size + 1}명`;
+  $("sea-fever-label").textContent = chaosMode ? "🔥 CHAOS FEVER!" : `FEVER ${fever}%`;
+  $("sea-fever-fill").style.width = `${chaosMode ? 100 : fever}%`;
 
   const box = $("sea-basket");
   if (!basket.length) {
-    box.innerHTML = `<span style="font-size:11px;color:#94a3b8;padding:0 6px;">어망이 비었습니다. 난간(위쪽)으로 가서 찌를 던져보세요!</span>`;
+    box.innerHTML = `<span style="font-size:11px;color:#94a3b8;padding:0 6px;">${chaosMode ? "심연 전리품이 여기 쌓입니다 (터치 판매)" : "어망이 비었습니다. 난간에서 찌를 던져보세요!"}</span>`;
     return;
   }
   const total = basket.reduce((s, f) => s + f.price, 0);
   box.innerHTML = `<button id="btn-sell-all" class="sell-all-btn">💰 전체판매 +${total.toLocaleString()}G</button>` +
     basket.map((f, i) => `<button class="fish-chip ${f.grade === "전설" ? "legend" : f.grade === "고급" ? "rare" : ""}" data-idx="${i}">
-      <span>${f.emoji} ${f.name}</span><b>+${f.price}G</b></button>`).join("");
+      <span>${f.emoji} ${f.name}</span><b>+${f.price.toLocaleString()}G</b></button>`).join("");
 
   $("btn-sell-all").onclick = async () => {
     curUser.gold += total; basket = [];
@@ -66,13 +69,11 @@ function sendPacket(vx, vz, force = false) {
   if (!force && now - lastSendAt < 50) return;
   lastSendAt = now;
   const pkt = {
-    n: curUser.nickname,
-    x: +me.x.toFixed(2), z: +me.z.toFixed(2),
-    vx: +vx.toFixed(2), vz: +vz.toFixed(2),
-    r: +me.rot.toFixed(2), cast: bobber.active ? 1 : 0,
+    n: curUser.nickname, x: +me.x.toFixed(2), z: +me.z.toFixed(2),
+    vx: +vx.toFixed(2), vz: +vz.toFixed(2), r: +me.rot.toFixed(2),
+    cast: bobber.active ? 1 : 0, fever: chaosMode ? 1 : 0,
     lv: curUser.swordLevel || 0, sw: curUser.sword || null,
-    av: curUser.avatar || DEFAULT_AVATAR,
-    chat: me.chat || "", t: Date.now() + timeOffset
+    av: curUser.avatar || DEFAULT_AVATAR, chat: me.chat || "", t: Date.now() + timeOffset
   };
   const t0 = performance.now();
   set(myRef, pkt).then(() => { if (!pingMs) { pingMs = Math.round(performance.now() - t0); refreshSeaUI(); } }).catch(() => {});
@@ -94,9 +95,9 @@ function connectMultiplayer() {
     const d = snap.val(); if (!d) return;
     const prev = remotes.get(k);
     if (!prev) {
-      remotes.set(k, { n: d.n || k, x: d.x || 0, z: d.z || 0, rx: d.x || 0, rz: d.z || 0, vx: d.vx || 0, vz: d.vz || 0, rot: d.r || 0, cast: !!d.cast, lv: d.lv || 0, sw: d.sw, av: d.av, chat: d.chat || "", walk: 0, t: d.t || Date.now() });
+      remotes.set(k, { n: d.n || k, x: d.x || 0, z: d.z || 0, rx: d.x || 0, rz: d.z || 0, vx: d.vx || 0, vz: d.vz || 0, rot: d.r || 0, cast: !!d.cast, fever: !!d.fever, lv: d.lv || 0, sw: d.sw, av: d.av, chat: d.chat || "", walk: 0, t: d.t || Date.now() });
     } else {
-      Object.assign(prev, { rx: d.x || 0, rz: d.z || 0, vx: d.vx || 0, vz: d.vz || 0, rot: d.r || 0, cast: !!d.cast, lv: d.lv || 0, sw: d.sw, av: d.av, chat: d.chat || "", t: d.t || Date.now() });
+      Object.assign(prev, { rx: d.x || 0, rz: d.z || 0, vx: d.vx || 0, vz: d.vz || 0, rot: d.r || 0, cast: !!d.cast, fever: !!d.fever, lv: d.lv || 0, sw: d.sw, av: d.av, chat: d.chat || "", t: d.t || Date.now() });
     }
     refreshSeaUI();
   };
@@ -104,28 +105,66 @@ function connectMultiplayer() {
   unsubList.push(onChildChanged(roomRef, upsert));
   unsubList.push(onChildRemoved(roomRef, (s) => { remotes.delete(s.key); refreshSeaUI(); }));
 
-  let lastCatchId = null;
+  let lastFeedId = null;
   unsubList.push(onSnapshot(query(collection(db, "west_sea_feed"), orderBy("createdAt", "desc"), limit(1)), (snap) => {
     snap.forEach((d) => {
-      if (d.id === lastCatchId) return; lastCatchId = d.id;
+      if (d.id === lastFeedId) return; lastFeedId = d.id;
       const it = d.data();
-      if (Date.now() - (it.createdAt || 0) < 9000 && it.fishName) {
-        showSeaTicker(`${it.emoji} [${it.nickname}] ${it.fishName} (${it.sizeCm}cm) 낚음!`);
-      }
+      if (Date.now() - (it.createdAt || 0) > 9000) return;
+      if (it.type === "fever") showSeaNotice(`⚠️ [${it.nickname}]이(가) 심연 아래로 끌려 내려갔습니다!`, "brk", 4500);
+      else if (it.fishName) showSeaNotice(`${it.emoji} [${it.nickname}] ${it.fishName} (${it.sizeCm}cm)`, it.grade === "전설" ? "t3" : "t2", 3000);
     });
   }));
 }
 
+// ── 혼돈 피버 진입 / 추방 ──
+function triggerChaosFever(isAmbush = false) {
+  if (chaosMode || transitioning || !active) return;
+  transitioning = true;
+  clearTimeout(biteTimer); clearTimeout(goldenTimer);
+  bobber.active = false; bobber.golden = false;
+  addDoc(collection(db, "west_sea_feed"), { type: "fever", nickname: curUser.nickname, createdAt: Date.now() }).catch(() => {});
+
+  runSuctionSequence(isAmbush, () => {
+    chaosMode = true; transitioning = false; fever = 100; chaosStreak = 0; quizOpen = false;
+    chaosState.biting = false; chaosState.tension = 0;
+    sea3d.setChaosMode(true);
+    $("btn-sea-cast").className = "btn chaos-btn cast-btn";
+    $("btn-sea-cast").textContent = "🌀 차원 투척";
+    logSea("👁️ 관측자: 심연에 온 걸 환영한다. 시험에서 틀리면 즉시 추방!");
+    sendPacket(0, 0, true);
+    refreshSeaUI();
+  });
+}
+
+function exitChaosFever() {
+  if (!chaosMode || transitioning) return;
+  transitioning = true;
+  bobber.active = false; chaosState.biting = false; quizOpen = false;
+  $("sea-tension-box").classList.add("hidden");
+
+  runBanishSequence(() => {
+    chaosMode = false; transitioning = false; fever = 0;
+    sea3d.setChaosMode(false);
+    $("btn-sea-cast").className = "btn sea cast-btn";
+    $("btn-sea-cast").textContent = "🎣 찌 던지기";
+    logSea("🌊 현실 서해안으로 복귀했습니다! (심연에서 번 골드는 모두 유지)");
+    sendPacket(0, 0, true);
+    refreshSeaUI();
+  });
+}
+
 function handleCast() {
+  if (transitioning || quizOpen) return;
+  if (chaosMode) return handleChaosCast();
   if (bobber.golden) { clearTimeout(goldenTimer); bobber.golden = false; return completeCatch(true); }
   if (bobber.active) {
     bobber.active = false; clearTimeout(biteTimer);
     $("btn-sea-cast").className = "btn sea cast-btn"; $("btn-sea-cast").textContent = "🎣 찌 던지기";
     logSea("낚싯대를 거두었습니다."); sendPacket(0, 0, true); return;
   }
-  if (me.z > -1.4) {
-    me.z = -3.4; me.rot = Math.PI; // 난간 쪽으로 자동 이동해 바로 낚시 가능
-  } else me.rot = Math.PI;
+  if (me.z > -1.4) me.z = -3.4;
+  me.rot = Math.PI;
   bobber.active = true; bobber.x = me.x; bobber.golden = false;
   $("btn-sea-cast").textContent = "⏸ 거두기";
   logSea("🌊 서해 바다에 찌를 던졌습니다! 입질을 기다리는 중...");
@@ -136,11 +175,11 @@ function handleCast() {
 function scheduleBite() {
   const wait = Math.max(3200, 6800 - (curUser.rodLevel || 1) * 260 + Math.random() * 2200);
   biteTimer = setTimeout(() => {
-    if (!active || !bobber.active) return;
+    if (!active || !bobber.active || chaosMode) return;
+    if (Math.random() < (fever >= 25 ? 0.14 : 0.05)) return triggerChaosFever(true);
     if (Math.random() < 0.38) {
       bobber.golden = true;
-      $("btn-sea-cast").className = "btn cast-btn golden";
-      $("btn-sea-cast").textContent = "⚡ 지금 낚아채기!";
+      $("btn-sea-cast").className = "btn cast-btn golden"; $("btn-sea-cast").textContent = "⚡ 지금 낚아채기!";
       logSea("✨ 황금 입질! 지금 버튼을 누르세요!");
       goldenTimer = setTimeout(() => { if (bobber.golden) { bobber.golden = false; completeCatch(false); } }, 3400);
     } else completeCatch(false);
@@ -152,14 +191,53 @@ function completeCatch(isGolden) {
   const fish = rollCatchFish(env.season, env.isHighTide, curUser.rodLevel || 1, isGolden);
   if (basket.length >= 6) basket.shift();
   basket.unshift(fish);
-  $("btn-sea-cast").className = "btn sea cast-btn";
-  $("btn-sea-cast").textContent = "⏸ 거두기";
+  fever = Math.min(100, fever + (fish.grade === "전설" ? 100 : fish.grade === "고급" || isGolden ? 38 : 25));
+  $("btn-sea-cast").className = "btn sea cast-btn"; $("btn-sea-cast").textContent = "⏸ 거두기";
   logSea(`${fish.emoji} ${fish.name} (${fish.sizeCm}cm · ${fish.price.toLocaleString()}G) 낚음!`);
-  addDoc(collection(db, "west_sea_feed"), {
-    nickname: curUser.nickname, fishName: fish.name, grade: fish.grade, emoji: fish.emoji, sizeCm: fish.sizeCm, createdAt: Date.now()
-  }).catch(() => {});
+  addDoc(collection(db, "west_sea_feed"), { nickname: curUser.nickname, fishName: fish.name, grade: fish.grade, emoji: fish.emoji, sizeCm: fish.sizeCm, createdAt: Date.now() }).catch(() => {});
   refreshSeaUI();
+  if (fever >= 100) return setTimeout(() => triggerChaosFever(false), 600);
   if (bobber.active) setTimeout(scheduleBite, 1100);
+}
+
+function handleChaosCast() {
+  if (!bobber.active) {
+    if (me.z > -1.4) me.z = -3.4;
+    me.rot = Math.PI;
+    bobber.active = true; bobber.x = me.x; chaosState.biting = false; chaosState.tension = 20;
+    $("btn-sea-cast").textContent = "🔥 당기기!";
+    logSea("🌀 심연의 균열로 찌를 던졌습니다...");
+    biteTimer = setTimeout(() => {
+      if (!active || !chaosMode || !bobber.active) return;
+      chaosState.biting = true;
+      $("sea-tension-box").classList.remove("hidden");
+      logSea("⚡ 심연의 입질! 버튼을 미친 듯이 연타하세요!");
+    }, 850 + Math.random() * 850);
+  } else if (chaosState.biting) {
+    chaosState.tension += 26 + (curUser.rodLevel || 1) * 3;
+    if (chaosState.tension >= 100) {
+      bobber.active = false; chaosState.biting = false;
+      $("sea-tension-box").classList.add("hidden");
+      $("btn-sea-cast").textContent = "🌀 차원 투척";
+      const loot = rollAbyssLoot(curUser.rodLevel || 1);
+      if (basket.length >= 6) basket.shift();
+      basket.unshift({ emoji: loot.icon, name: loot.name, price: loot.val, grade: "전설" });
+      chaosStreak++;
+      logSea(`🌀 심연 포획! ${loot.icon} [${loot.name}] (+${loot.val.toLocaleString()}G)`);
+      refreshSeaUI();
+      if (chaosStreak >= 2 || Math.random() < 0.45) {
+        chaosStreak = 0; quizOpen = true;
+        setTimeout(() => {
+          if (!active || !chaosMode) return;
+          openChaosQuiz(async (bonus) => {
+            quizOpen = false; curUser.gold += bonus;
+            logSea(`👁️ 관측자 시험 통과! 보너스 +${bonus.toLocaleString()}G (심연 유지)`);
+            refreshSeaUI(); if (!curIsGuest) await saveUserData(curUser).catch(() => {});
+          }, () => { quizOpen = false; exitChaosFever(); });
+        }, 700);
+      }
+    }
+  } else { bobber.active = false; $("btn-sea-cast").textContent = "🌀 차원 투척"; }
 }
 
 function bindSeaControls() {
@@ -170,10 +248,9 @@ function bindSeaControls() {
   const moveJ = (cx, cy) => {
     const r = jb.getBoundingClientRect();
     let dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
-    const d = Math.hypot(dx, dy), max = 30;
+    const d = Math.hypot(dx, dy), max = 28;
     if (d > max) { dx = (dx / d) * max; dy = (dy / d) * max; }
-    js.style.transform = `translate(${dx}px, ${dy}px)`;
-    joy.x = dx / max; joy.y = dy / max;
+    js.style.transform = `translate(${dx}px, ${dy}px)`; joy.x = dx / max; joy.y = dy / max;
   };
   jb.addEventListener("pointerdown", (e) => { drag = true; jb.setPointerCapture(e.pointerId); moveJ(e.clientX, e.clientY); });
   jb.addEventListener("pointermove", (e) => { if (drag) moveJ(e.clientX, e.clientY); });
@@ -184,18 +261,18 @@ function bindSeaControls() {
   window.addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
 
   $("btn-sea-cast").onclick = handleCast;
+  $("btn-sea-fever").onclick = () => triggerChaosFever(false);
   $("btn-sea-rod").onclick = async () => {
     const cost = getRodUpgradeCost(curUser.rodLevel || 1);
     if (curUser.gold < cost) return logSea(`💸 골드 부족! 낚싯대 강화에 ${cost.toLocaleString()}G 필요`);
     curUser.gold -= cost; curUser.rodLevel = (curUser.rodLevel || 1) + 1;
-    logSea(`⚡ 낚싯대 Lv.${curUser.rodLevel} 강화 성공! 입질 속도 & 희귀 확률 UP!`);
+    logSea(`⚡ 낚싯대 Lv.${curUser.rodLevel} 강화 성공!`);
     refreshSeaUI(); if (!curIsGuest) await saveUserData(curUser).catch(() => {});
   };
   $("btn-sunrise-demo").onclick = () => {
     const on = sea3d.toggleSunriseDemo();
     $("btn-sunrise-demo").classList.toggle("on", on);
-    $("btn-sunrise-demo").textContent = on ? "🌅 해돋이 체험 ON" : "🌅 해돋이 체험";
-    logSea(on ? "🌅 1월 1일 해돋이 미리보기 모드! (다시 누르면 실시간 복귀)" : "🕒 실제 서해안 현재 시각 하늘로 돌아왔습니다.");
+    $("btn-sunrise-demo").textContent = on ? "🌅 체험 ON" : "🌅 해돋이";
   };
   const sendChat = () => {
     const t = $("sea-chat-inp").value.trim(); if (!t) return;
@@ -204,7 +281,7 @@ function bindSeaControls() {
     clearTimeout(chatClearTimer);
     chatClearTimer = setTimeout(() => { me.chat = ""; sendPacket(0, 0, true); }, 6500);
     sendPacket(0, 0, true);
-    addDoc(collection(db, "west_sea_chat"), { nickname: curUser.nickname, text: me.chat, createdAt: Date.now() }).catch(() => {});
+    sendGlobalChat(curUser.nickname, me.chat);
   };
   $("btn-sea-chat").onclick = sendChat;
   $("sea-chat-inp").onkeydown = (e) => { if (e.key === "Enter") sendChat(); };
@@ -213,38 +290,40 @@ function bindSeaControls() {
 
 export function enterWestSea(user, isGuest, onExit) {
   curUser = user; curIsGuest = isGuest; onExitCb = onExit;
-  active = true; pingMs = 0; bobber.active = false; bobber.golden = false;
+  active = true; pingMs = 0; chaosMode = false; transitioning = false; quizOpen = false;
+  bobber.active = false; bobber.golden = false;
   me.nick = user.nickname; me.swordLv = user.swordLevel || 0; me.x = (Math.random() - 0.5) * 6; me.z = 0.6; me.rot = Math.PI; me.chat = "";
   if (!sea3d) sea3d = createSea3D($("sea-canvas-wrap"), $("sea-labels"));
+  sea3d.setChaosMode(false);
   sea3d.setMyVisual(user.avatar || DEFAULT_AVATAR, user.swordLevel || 0, user.sword || null);
   sea3d.resize();
-  bindSeaControls();
-  connectMultiplayer();
-  refreshSeaUI();
+  $("btn-sea-cast").className = "btn sea cast-btn"; $("btn-sea-cast").textContent = "🎣 찌 던지기";
+  $("sea-tension-box").classList.add("hidden");
+  bindSeaControls(); connectMultiplayer(); refreshSeaUI();
 
   let last = performance.now();
   const loop = (now) => {
     if (!active) return;
     rafId = requestAnimationFrame(loop);
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (chaosMode && chaosState.biting) {
+      chaosState.tension = Math.max(0, chaosState.tension - 24 * dt);
+      $("sea-tension-fill").style.width = `${Math.min(100, chaosState.tension)}%`;
+    }
     const kx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
     const ky = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
-    const ix = Math.abs(joy.x) > 0.08 ? joy.x : kx;
-    const iy = Math.abs(joy.y) > 0.08 ? joy.y : ky;
+    const ix = Math.abs(joy.x) > 0.08 ? joy.x : kx, iy = Math.abs(joy.y) > 0.08 ? joy.y : ky;
     const vx = ix * 4.4, vz = iy * 4.4;
 
-    if (Math.hypot(vx, vz) > 0.15) {
-      if (bobber.active) { bobber.active = false; clearTimeout(biteTimer); clearTimeout(goldenTimer); $("btn-sea-cast").className = "btn sea cast-btn"; $("btn-sea-cast").textContent = "🎣 찌 던지기"; }
+    if (Math.hypot(vx, vz) > 0.15 && !quizOpen) {
+      if (bobber.active && !chaosMode) { bobber.active = false; clearTimeout(biteTimer); clearTimeout(goldenTimer); $("btn-sea-cast").className = "btn sea cast-btn"; $("btn-sea-cast").textContent = "🎣 찌 던지기"; }
       me.x = Math.max(PIER_BOUNDS.minX, Math.min(PIER_BOUNDS.maxX, me.x + vx * dt));
       me.z = Math.max(PIER_BOUNDS.minZ, Math.min(PIER_BOUNDS.maxZ, me.z + vz * dt));
-      me.rot = Math.atan2(vx, vz);
-      me.walk += dt * 13;
+      me.rot = Math.atan2(vx, vz); me.walk += dt * 13;
       sendPacket(vx, vz);
     } else me.walk = 0;
 
-    // 원격 유저 60fps 예측 보간
-    const alpha = 1 - Math.exp(-16 * dt);
-    const sNow = Date.now() + timeOffset;
+    const alpha = 1 - Math.exp(-16 * dt), sNow = Date.now() + timeOffset;
     remotes.forEach((p) => {
       const age = Math.max(0, Math.min(0.2, (sNow - p.t) / 1000));
       const tx = p.rx + p.vx * age, tz = p.rz + p.vz * age;
@@ -257,13 +336,12 @@ export function enterWestSea(user, isGuest, onExit) {
 }
 
 export function leaveWestSea() {
-  active = false;
-  cancelAnimationFrame(rafId);
-  clearTimeout(biteTimer); clearTimeout(goldenTimer);
+  active = false; chaosMode = false; transitioning = false; quizOpen = false;
+  cancelAnimationFrame(rafId); clearTimeout(biteTimer); clearTimeout(goldenTimer);
   bobber.active = false; bobber.golden = false;
-  unsubList.forEach((u) => { try { u(); } catch (_) {} });
-  unsubList = [];
+  $("chaos-quiz-modal").classList.add("hidden");
+  $("suction-overlay").classList.add("hidden");
+  unsubList.forEach((u) => { try { u(); } catch (_) {} }); unsubList = [];
   if (myRef) { remove(myRef).catch(() => {}); myRef = null; }
-  remotes.clear();
-  $("sea-labels").innerHTML = "";
+  remotes.clear(); $("sea-labels").innerHTML = "";
 }
