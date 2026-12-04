@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- 1. 로그인 화면 (비번 노출 · 게스트 삭제) -->
+  <!-- 1. 로그인 화면 -->
   <section id="screen-login" class="screen active">
     <div class="card login-card">
       <div class="badge-top">🌅 1월 1일 해돋이 에디션</div>
@@ -76,8 +76,8 @@
         <button id="btn-sell-sword" class="btn ghost">🔄 0G 판매<small>새 검 뽑기</small></button>
       </div>
       <button id="btn-open-map" class="btn sea-hero">
-        <span>🗺️ 대한민국 낚시터 가기</span>
-        <small>🌊 3D 서해안 방파제 · 골드 수급 · 혼돈 피버 · 실시간 하늘</small>
+        <span>🗺️ 낚시터 가기</span>
+        <small>🌊 서해안 부둣가 · 갯벌 · 갯바위 · 혼돈 피버</small>
       </button>
     </div>
 
@@ -103,11 +103,11 @@
     </div>
   </div>
 
-  <!-- 4. 대한민국 지도 -->
+  <!-- 4. 지도 (서버 선택) -->
   <section id="screen-map" class="screen">
     <header class="top-bar">
       <button id="btn-map-back" class="pill">← 검 키우기</button>
-      <span class="pill title-pill">🗺️ 대한민국 낚시터</span>
+      <span class="pill title-pill">🗺️ 낚시터 선택</span>
       <span id="map-gold" class="pill gold">100,000 G</span>
     </header>
     <div id="korea-map-box" class="map-wrap"></div>
@@ -132,7 +132,7 @@
     </div>
   </div>
 
-  <!-- 5. 3D 로우폴리 서해안 방파제 광장 (+ 혼돈 피버) -->
+  <!-- 5. 3D 로우폴리 서해안 낚시터 (부둣가 · 갯벌 · 갯바위 + 혼돈 피버) -->
   <section id="screen-sea" class="screen sea-screen">
     <div id="sea-canvas-wrap" class="sea-canvas-wrap"></div>
     <div id="sea-labels" class="sea-labels"></div>
@@ -149,7 +149,7 @@
         <span id="sea-gold" class="pill gold">100,000 G</span>
       </div>
       <div class="sea-sub-bar">
-        <span id="sea-env" class="pill sm">🌊 서해안</span>
+        <span id="sea-env" class="pill sm">⚓ 부둣가 선착장</span>
         <button id="btn-sea-fever" class="pill sm fever-btn">⚡피버</button>
       </div>
       <div id="sea-fever-wrap" class="fever-wrap">
@@ -172,7 +172,7 @@
     </div>
 
     <div class="sea-bottom">
-      <div id="sea-log" class="sea-log">난간 앞으로 걸어가 찌를 던지거나 동료들과 채팅하세요!</div>
+      <div id="sea-log" class="sea-log">부둣가 · 갯벌(슬로우) · 갯바위(+행운)를 자유롭게 걸어보세요!</div>
       <div id="sea-basket" class="sea-basket"></div>
       <div id="sea-chat-log" class="chat-log sea-chat-log"></div>
       <div class="chat-form">
