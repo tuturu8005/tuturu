@@ -67,25 +67,35 @@ export function rollAbyssLoot(rodLv = 1) {
   return { name: it.name, icon: it.icon, val };
 }
 
-// 원스트라이크 5초 돌발 퀴즈 (맞히면 보너스, 틀리면 즉시 추방)
+// 안전한 4지선다 생성 (무한루프 원천 차단)
+function pickChoices(ans, minVal, maxVal) {
+  const offsets = [-3, -2, -1, 1, 2, 3].sort(() => Math.random() - 0.5);
+  const res = [ans];
+  for (const d of offsets) {
+    if (res.length >= 4) break;
+    const v = ans + d;
+    if (v >= minVal && v <= maxVal && !res.includes(v)) res.push(v);
+  }
+  return res.sort(() => Math.random() - 0.5);
+}
+
+// 원스트라이크 5.5초 돌발 퀴즈
 export function openChaosQuiz(onPass, onFail) {
   const modal = $("chaos-quiz-modal"), qTitle = $("quiz-question"), qSub = $("quiz-visual"), qOpts = $("quiz-options"), qBar = $("quiz-bar");
+  if (!modal || !qTitle || !qSub || !qOpts || !qBar) { onPass(0); return; }
+
   const mode = Math.floor(Math.random() * 3);
   let answer = "", options = [];
 
   if (mode === 0) {
-    // 도형 개수 세기
     const shapes = ["🔴", "🔺", "🔷"], target = shapes[Math.floor(Math.random() * 3)];
     const pool = Array.from({ length: 10 }, () => shapes[Math.floor(Math.random() * 3)]);
     const cnt = pool.filter((s) => s === target).length;
     answer = `${cnt}개`;
-    const set = new Set([cnt]);
-    while (set.size < 4) set.add(Math.max(0, cnt + Math.floor(Math.random() * 5) - 2));
-    options = [...set].sort(() => Math.random() - 0.5).map((n) => `${n}개`);
+    options = pickChoices(cnt, 0, 10).map((n) => `${n}개`);
     qTitle.textContent = `👁️ 관측자 시험: ${target} 는 몇 개인가?`;
     qSub.innerHTML = `<div class="quiz-icons">${pool.join(" ")}</div>`;
   } else if (mode === 1) {
-    // 글자 색깔 함정 (스트룹)
     const cols = [{ n: "빨강", c: "#ef4444" }, { n: "파랑", c: "#38bdf8" }, { n: "노랑", c: "#fde047" }, { n: "초록", c: "#4ade80" }];
     const word = cols[Math.floor(Math.random() * 4)], ink = cols[Math.floor(Math.random() * 4)];
     answer = ink.n;
@@ -93,25 +103,26 @@ export function openChaosQuiz(onPass, onFail) {
     qTitle.textContent = "👁️ 관측자 시험: 글자의 [색깔]을 골라라!";
     qSub.innerHTML = `<div class="quiz-stroop" style="color:${ink.c}">${word.n}</div>`;
   } else {
-    // 심연 빠른 암산
     const a = 7 + Math.floor(Math.random() * 14), b = 4 + Math.floor(Math.random() * 12);
     const ans = a + b;
     answer = `${ans}`;
-    const set = new Set([ans]);
-    while (set.size < 4) set.add(ans + Math.floor(Math.random() * 7) - 3);
-    options = [...set].sort(() => Math.random() - 0.5).map(String);
+    options = pickChoices(ans, 1, 99).map(String);
     qTitle.textContent = "👁️ 관측자 시험: 이성을 유지하라!";
     qSub.innerHTML = `<div class="quiz-stroop" style="color:#f472b6">${a} + ${b} = ?</div>`;
   }
 
   qOpts.innerHTML = options.map((opt) => `<button class="btn ghost quiz-opt" data-v="${opt}">${opt}</button>`).join("");
+  qBar.style.width = "100%";
   modal.classList.remove("hidden");
 
   let done = false;
   const limitMs = 5500, startAt = performance.now();
+  const guardTimer = setTimeout(() => finish(false), limitMs + 400);
+
   const finish = (ok) => {
     if (done) return;
     done = true;
+    clearTimeout(guardTimer);
     modal.classList.add("hidden");
     if (ok) onPass(1200);
     else onFail();
