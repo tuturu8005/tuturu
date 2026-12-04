@@ -1,6 +1,6 @@
 import { db } from "./firebase-config.js";
-import { doc, setDoc, collection, addDoc, onSnapshot, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { loginOrRegister } from "./auth-rank.js";
+import { collection, addDoc, onSnapshot, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { loginOrRegister, saveUserData } from "./auth-rank.js";
 import { MAX_SWORD_LV, AVATAR_CHANGE_COST, rollNewSword, getSwordInfo, getSwordTier, rollSwordEnhance } from "./sword-data.js";
 import { renderSwordStage, flashSwordStage } from "./sword-art.js";
 import { SPECIES_LIST, COLOR_PALETTE, HAT_LIST, DEFAULT_AVATAR, createStageViewer } from "./avatar-3d.js";
@@ -10,7 +10,7 @@ const $ = (id) => document.getElementById(id);
 const viewer = createStageViewer();
 
 let isGuest = false, isFirstAvatar = false, socialStarted = false, tickerTimer = null;
-let user = { nickname: "용사", gold: 1000, rodLevel: 1, swordLevel: 0, maxSword: 0, sword: null, avatar: null };
+let user = { nickname: "용사", gold: 1500, rodLevel: 1, swordLevel: 0, maxSword: 0, sword: null, avatar: null };
 let draftAvatar = { ...DEFAULT_AVATAR };
 
 const actx = new (window.AudioContext || window.webkitAudioContext)();
@@ -33,26 +33,19 @@ function showScreen(id) {
 
 async function saveUser() {
   if (isGuest) return;
-  try {
-    await setDoc(doc(db, "game1_users", user.nickname), {
-      gold: user.gold, rodLevel: user.rodLevel || 1,
-      swordLevel: user.swordLevel || 0, maxSword: user.maxSword || 0,
-      sword: user.sword, avatar: user.avatar
-    }, { merge: true });
-  } catch (_) {}
+  try { await saveUserData(user); } catch (_) {}
 }
 
-// 1. 로그인 (입력 공백 자동 제거)
-$("inp-nick").value = localStorage.getItem("tuturu_nick") || "";
+// 1. 로그인 (game1_users_v2 리셋 완료)
+$("inp-nick").value = localStorage.getItem("tuturu_nick_v2") || "";
 $("btn-login").onclick = async () => {
+  $("login-err").textContent = "";
   try {
-    const nick = $("inp-nick").value.trim();
-    const pw = $("inp-pw").value.trim();
-    const res = await loginOrRegister(nick, pw);
+    const res = await loginOrRegister($("inp-nick").value, $("inp-pw").value);
     isGuest = false;
     user = { swordLevel: 0, maxSword: 0, rodLevel: 1, sword: null, ...res.user };
     if (!user.sword) user.sword = rollNewSword();
-    localStorage.setItem("tuturu_nick", user.nickname);
+    localStorage.setItem("tuturu_nick_v2", user.nickname);
     onLoggedIn();
   } catch (e) { $("login-err").textContent = e.message; }
 };
@@ -68,7 +61,7 @@ function onLoggedIn() {
   else openHome();
 }
 
-// 2. 아바타 설정 (최초 무료 / 재변경 50,000 G — 상단 닉네임 눌러 진입)
+// 2. 아바타 설정 (최초 무료 / 이후 50,000 G)
 function buildAvatarUI() {
   $("species-grid").innerHTML = SPECIES_LIST.map((s) =>
     `<button class="sp-btn" data-id="${s.id}"><span>${s.emoji}</span>${s.name}</button>`
@@ -176,7 +169,7 @@ $("btn-enhance").onclick = async () => {
     user.maxSword = Math.max(user.maxSword || 0, user.swordLevel);
     beep(523, 0.11); setTimeout(() => beep(user.swordLevel >= 20 ? 1046 : 784, 0.22), 85);
     flashSwordStage($("sword-stage"), "ok");
-    setLog(`✨ 강화 성공! [+${next.lv} ${next.fullName}]`, "ok");
+    setLog(`✨ +${next.lv}강 성공! [${next.visualTag}] 외형 진화!`, "ok");
     broadcastSword("ok", next.lv, next.fullName);
   } else if (res.result === "break") {
     user.gold += res.bonus;
@@ -188,14 +181,13 @@ $("btn-enhance").onclick = async () => {
     if (prevLv >= 12) broadcastSword("break", prevLv, prevFull);
   } else {
     beep(250, 0.12, "sine");
-    setLog(`😅 강화 실패... 다행히 +${user.swordLevel}강 유지!`);
+    setLog(`😅 강화 실패... 천만다행으로 +${user.swordLevel}강 유지!`);
   }
   renderSwordStage($("sword-stage"), user.swordLevel, user.sword);
   refreshHomeUI();
   await saveUser();
 };
 
-// 0강은 0G 즉시 판매 후 새 랜덤 계열·속성 뽑기 / 1강 이상은 골드 판매 후 새 뽑기
 $("btn-sell-sword").onclick = async () => {
   const sw = getSwordInfo(user.swordLevel, user.sword);
   if (sw.lv > 0 && !confirm(`[+${sw.lv} ${sw.fullName}]을(를) ${sw.sell.toLocaleString()}G에 판매하고 새 0강 검을 뽑을까요?`)) return;
