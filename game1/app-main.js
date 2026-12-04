@@ -1,7 +1,7 @@
 import { db } from "./firebase-config.js";
 import { doc, setDoc, collection, addDoc, onSnapshot, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { loginOrRegister } from "./auth-rank.js";
-import { MAX_SWORD_LV, AVATAR_CHANGE_COST, getSwordInfo, getSwordTier, rollSwordEnhance } from "./sword-data.js";
+import { MAX_SWORD_LV, AVATAR_CHANGE_COST, rollNewSword, getSwordInfo, getSwordTier, rollSwordEnhance } from "./sword-data.js";
 import { renderSwordStage, flashSwordStage } from "./sword-art.js";
 import { SPECIES_LIST, COLOR_PALETTE, HAT_LIST, DEFAULT_AVATAR, createStageViewer } from "./avatar-3d.js";
 import { initKoreaMap } from "./korea-map.js";
@@ -10,7 +10,7 @@ const $ = (id) => document.getElementById(id);
 const viewer = createStageViewer();
 
 let isGuest = false, isFirstAvatar = false, socialStarted = false, tickerTimer = null;
-let user = { nickname: "용사", gold: 1000, rodLevel: 1, swordLevel: 0, maxSword: 0, avatar: null };
+let user = { nickname: "용사", gold: 1000, rodLevel: 1, swordLevel: 0, maxSword: 0, sword: null, avatar: null };
 let draftAvatar = { ...DEFAULT_AVATAR };
 
 const actx = new (window.AudioContext || window.webkitAudioContext)();
@@ -37,25 +37,28 @@ async function saveUser() {
     await setDoc(doc(db, "game1_users", user.nickname), {
       gold: user.gold, rodLevel: user.rodLevel || 1,
       swordLevel: user.swordLevel || 0, maxSword: user.maxSword || 0,
-      avatar: user.avatar
+      sword: user.sword, avatar: user.avatar
     }, { merge: true });
   } catch (_) {}
 }
 
-// 1. 로그인
+// 1. 로그인 (입력 공백 자동 제거)
 $("inp-nick").value = localStorage.getItem("tuturu_nick") || "";
 $("btn-login").onclick = async () => {
   try {
-    const res = await loginOrRegister($("inp-nick").value, $("inp-pw").value);
+    const nick = $("inp-nick").value.trim();
+    const pw = $("inp-pw").value.trim();
+    const res = await loginOrRegister(nick, pw);
     isGuest = false;
-    user = { swordLevel: 0, maxSword: 0, rodLevel: 1, ...res.user };
+    user = { swordLevel: 0, maxSword: 0, rodLevel: 1, sword: null, ...res.user };
+    if (!user.sword) user.sword = rollNewSword();
     localStorage.setItem("tuturu_nick", user.nickname);
     onLoggedIn();
   } catch (e) { $("login-err").textContent = e.message; }
 };
 $("btn-guest").onclick = () => {
   isGuest = true;
-  user = { nickname: "용사" + Math.floor(10 + Math.random() * 89), gold: 5000, rodLevel: 1, swordLevel: 0, maxSword: 0, avatar: null };
+  user = { nickname: "용사" + Math.floor(10 + Math.random() * 89), gold: 5000, rodLevel: 1, swordLevel: 0, maxSword: 0, sword: rollNewSword(), avatar: null };
   onLoggedIn();
 };
 
@@ -65,7 +68,7 @@ function onLoggedIn() {
   else openHome();
 }
 
-// 2. 아바타 커스터마이저 (최초 1회 무료, 이후 50,000 G)
+// 2. 아바타 설정 (최초 무료 / 재변경 50,000 G — 상단 닉네임 눌러 진입)
 function buildAvatarUI() {
   $("species-grid").innerHTML = SPECIES_LIST.map((s) =>
     `<button class="sp-btn" data-id="${s.id}"><span>${s.emoji}</span>${s.name}</button>`
@@ -109,7 +112,7 @@ $("btn-save-avatar").onclick = async () => {
   if (!isFirstAvatar) {
     if (user.gold < AVATAR_CHANGE_COST) {
       beep(180, 0.15, "sawtooth");
-      $("avatar-err").textContent = `골드 부족! 아바타 변경에는 ${AVATAR_CHANGE_COST.toLocaleString()}G가 필요합니다.`;
+      $("avatar-err").textContent = `골드 부족! 변경에 ${AVATAR_CHANGE_COST.toLocaleString()}G 필요`;
       return;
     }
     if (!confirm(`${AVATAR_CHANGE_COST.toLocaleString()}G를 사용해 아바타를 변경할까요?`)) return;
@@ -123,8 +126,9 @@ $("btn-cancel-avatar").onclick = () => openHome();
 
 // 3. 검 키우기 홈
 function openHome() {
+  if (!user.sword) user.sword = rollNewSword();
   showScreen("screen-home");
-  renderSwordStage($("sword-stage"), user.swordLevel || 0);
+  renderSwordStage($("sword-stage"), user.swordLevel || 0, user.sword);
   refreshHomeUI();
 }
 
@@ -134,71 +138,81 @@ function setLog(msg, cls = "") {
 }
 
 function refreshHomeUI() {
-  const sw = getSwordInfo(user.swordLevel);
-  const keep = Math.max(0, +(100 - sw.ok - sw.brk).toFixed(1));
+  const sw = getSwordInfo(user.swordLevel, user.sword);
   $("home-nick").textContent = user.nickname;
   $("home-gold").textContent = `${user.gold.toLocaleString()} G`;
   $("map-gold").textContent = `${user.gold.toLocaleString()} G`;
-  $("sword-badge").textContent = `+${sw.lv} ${sw.name}`;
+  $("sword-badge").textContent = `+${sw.lv} ${sw.fullName}`;
+  $("sword-sub").textContent = `${sw.familyName} 계열 · ${sw.elEmoji} ${sw.elName} (${sw.elDesc})`;
   $("sword-stats").textContent = sw.lv >= MAX_SWORD_LV
-    ? `공격력 ${sw.atk.toLocaleString()} · 최강 +30강 달성! (최고 +${user.maxSword})`
-    : `공격력 ${sw.atk.toLocaleString()} · 성공 ${sw.ok}% · 유지 ${keep}% · 파괴 ${sw.brk}%`;
+    ? `공격력 ${sw.atk.toLocaleString()} · 최강 +30강! (최고 +${user.maxSword})`
+    : `공격력 ${sw.atk.toLocaleString()} · 성공 ${sw.ok}% · 유지 ${sw.keep}% · 파괴 ${sw.brk}%`;
   $("enh-cost").textContent = sw.lv >= MAX_SWORD_LV ? "MAX" : `${sw.cost.toLocaleString()} G`;
-  $("sell-val").textContent = `${sw.sell.toLocaleString()} G`;
+  $("btn-sell-sword").innerHTML = sw.lv === 0
+    ? `🔄 0G 판매<small>새 검 랜덤뽑기</small>`
+    : `💰 검 판매<small>${sw.sell.toLocaleString()} G</small>`;
 }
 
-function broadcastSword(type, lv, name) {
+function broadcastSword(type, lv, fullName) {
   addDoc(collection(db, "sword_feed"), {
-    nickname: user.nickname, type, lv, name, createdAt: Date.now()
+    nickname: user.nickname, type, lv, name: fullName, createdAt: Date.now()
   }).catch(() => {});
 }
 
 $("btn-enhance").onclick = async () => {
-  const sw = getSwordInfo(user.swordLevel);
-  if (sw.lv >= MAX_SWORD_LV) return setLog("👑 이미 우주 최강 [+30 지구 수호 신검]입니다!", "ok");
+  const sw = getSwordInfo(user.swordLevel, user.sword);
+  if (sw.lv >= MAX_SWORD_LV) return setLog("👑 이미 우주 최강 +30강 신검입니다!", "ok");
   if (user.gold < sw.cost) {
     beep(180, 0.15, "sawtooth");
-    return setLog(`💸 골드 부족! (${sw.cost.toLocaleString()}G 필요) → 낚시터에서 벌어오세요!`, "fail");
+    return setLog(`💸 골드 부족! (${sw.cost.toLocaleString()}G 필요) → 아래 낚시터로!`, "fail");
   }
   user.gold -= sw.cost;
-  const prevLv = user.swordLevel, prevName = sw.name;
-  const res = rollSwordEnhance(prevLv);
+  const prevLv = user.swordLevel, prevFull = sw.fullName;
+  const res = rollSwordEnhance(prevLv, user.sword);
   user.swordLevel = res.nextLv;
 
   if (res.result === "success") {
-    const next = getSwordInfo(user.swordLevel);
+    const next = getSwordInfo(user.swordLevel, user.sword);
     user.maxSword = Math.max(user.maxSword || 0, user.swordLevel);
     beep(523, 0.11); setTimeout(() => beep(user.swordLevel >= 20 ? 1046 : 784, 0.22), 85);
     flashSwordStage($("sword-stage"), "ok");
-    setLog(`✨ 강화 성공! [+${next.lv} ${next.name}] 달성!`, "ok");
-    broadcastSword("ok", next.lv, next.name);
+    setLog(`✨ 강화 성공! [+${next.lv} ${next.fullName}]`, "ok");
+    broadcastSword("ok", next.lv, next.fullName);
   } else if (res.result === "break") {
     user.gold += res.bonus;
+    user.sword = rollNewSword();
+    const fresh = getSwordInfo(0, user.sword);
     beep(135, 0.38, "sawtooth");
     flashSwordStage($("sword-stage"), "fail");
-    setLog(`💥 콰직! [+${prevLv} ${prevName}] 파괴... (고철값 +${res.bonus.toLocaleString()}G)`, "fail");
-    if (prevLv >= 12) broadcastSword("break", prevLv, prevName);
+    setLog(`💥 [+${prevLv} ${prevFull}] 파괴 (+${res.bonus.toLocaleString()}G) → 새 0강: ${fresh.fullName}`, "fail");
+    if (prevLv >= 12) broadcastSword("break", prevLv, prevFull);
   } else {
     beep(250, 0.12, "sine");
-    setLog(`😅 강화 실패... 천만다행으로 +${user.swordLevel}강 유지!`);
+    setLog(`😅 강화 실패... 다행히 +${user.swordLevel}강 유지!`);
   }
-  renderSwordStage($("sword-stage"), user.swordLevel);
+  renderSwordStage($("sword-stage"), user.swordLevel, user.sword);
   refreshHomeUI();
   await saveUser();
 };
 
+// 0강은 0G 즉시 판매 후 새 랜덤 계열·속성 뽑기 / 1강 이상은 골드 판매 후 새 뽑기
 $("btn-sell-sword").onclick = async () => {
-  const sw = getSwordInfo(user.swordLevel);
-  if (sw.sell <= 0) return setLog("나무 몽둥이는 팔 수 없습니다! +1강부터 판매 가능");
-  if (!confirm(`[+${sw.lv} ${sw.name}]을(를) ${sw.sell.toLocaleString()}G에 판매하고 +0강으로 돌아갈까요?`)) return;
-  user.gold += sw.sell; user.swordLevel = 0; beep(660, 0.18);
-  setLog(`💰 검 판매 완료! +${sw.sell.toLocaleString()}G 획득!`, "ok");
-  renderSwordStage($("sword-stage"), 0);
+  const sw = getSwordInfo(user.swordLevel, user.sword);
+  if (sw.lv > 0 && !confirm(`[+${sw.lv} ${sw.fullName}]을(를) ${sw.sell.toLocaleString()}G에 판매하고 새 0강 검을 뽑을까요?`)) return;
+  user.gold += sw.sell;
+  user.swordLevel = 0;
+  user.sword = rollNewSword();
+  const fresh = getSwordInfo(0, user.sword);
+  beep(sw.lv === 0 ? 440 : 660, 0.14);
+  setLog(sw.lv === 0
+    ? `🎲 0G 처분! 새 무기 [${fresh.fullName}] 획득! (${fresh.elDesc})`
+    : `💰 +${sw.sell.toLocaleString()}G 판매! 새 무기 [${fresh.fullName}] 획득!`, fresh.element === "sun" ? "ok" : "");
+  renderSwordStage($("sword-stage"), 0, user.sword);
   refreshHomeUI();
   await saveUser();
 };
 
-// 4. 실시간 강화 전광판 (등급별 지속시간 차등) + 홈 채팅 (낚시터 공용)
+// 4. 실시간 강화 전광판 + 홈 채팅
 function showSwordTicker(item) {
   const el = $("sword-ticker");
   clearTimeout(tickerTimer);
@@ -232,9 +246,7 @@ function startHomeSocial() {
   });
 
   onSnapshot(query(collection(db, "west_sea_chat"), orderBy("createdAt", "desc"), limit(18)), (snap) => {
-    const rows = [];
-    snap.forEach((d) => rows.push(d.data()));
-    rows.reverse();
+    const rows = []; snap.forEach((d) => rows.push(d.data())); rows.reverse();
     const box = $("home-chat-log");
     box.innerHTML = rows.map((m) => `<div class="chat-line"><b>${m.nickname}</b>${String(m.text || "").replace(/</g, "&lt;")}</div>`).join("");
     box.scrollTop = box.scrollHeight;
