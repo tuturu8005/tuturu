@@ -43,7 +43,7 @@ function makeMoonTex() {
   const c = document.createElement("canvas"); c.width = c.height = 256;
   const ctx = c.getContext("2d");
   const g = ctx.createRadialGradient(112, 108, 18, 128, 128, 114);
-  g.addColorStop(0, "#ffffff"); g.addColorStop(0.65, "#e2e8f0"); g.addColorStop(0.92, "#94a3b8"); g.addColorStop(1, "rgba(148,163,184,0)");
+  g.addColorStop(0, "#fff"); g.addColorStop(0.65, "#e2e8f0"); g.addColorStop(0.92, "#94a3b8"); g.addColorStop(1, "rgba(148,163,184,0)");
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(128, 128, 114, 0, Math.PI * 2); ctx.fill();
   [[96, 102, 22], [156, 94, 15], [146, 152, 26], [94, 156, 13], [124, 124, 11]].forEach(([x, y, r]) => {
     ctx.fillStyle = "rgba(100,116,139,0.22)"; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
@@ -58,12 +58,18 @@ function makePlayerVisual(avatarCfg, swordLv, swordMeta) {
   sw.position.set(0.04, 0.52, -0.28); sw.rotation.set(0.08, 0, -0.58);
   root.userData.body.add(sw); root.userData.sword = sw;
 
-  const rod = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.02, 0.04, 2.3, 5),
+  // 손잡이 피벗 낚싯대 + 끝점(낚싯줄 연결용)
+  const rodPivot = new THREE.Group();
+  rodPivot.position.set(0.36, 0.54, 0.22);
+  const rodMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.018, 0.042, 2.55, 5),
     new THREE.MeshStandardMaterial({ color: 0x78350f, flatShading: true })
   );
-  rod.position.set(0.35, 1.35, 0.95); rod.rotation.x = 0.85; rod.visible = false;
-  root.userData.body.add(rod); root.userData.rod = rod;
+  rodMesh.position.y = 1.27;
+  const rodTip = new THREE.Object3D(); rodTip.position.set(0, 2.55, 0);
+  rodPivot.add(rodMesh, rodTip); rodPivot.visible = false;
+  root.userData.body.add(rodPivot);
+  root.userData.rodPivot = rodPivot; root.userData.rodTip = rodTip;
 
   const vortex = new THREE.Mesh(
     new THREE.RingGeometry(0.55, 0.95, 14),
@@ -94,15 +100,14 @@ export function createSea3D(container, labelsEl) {
   sunLight.shadow.camera.top = 14; sunLight.shadow.camera.bottom = -14;
   scene.add(sunLight, sunLight.target);
 
-  // 태양(코어 + 회전 광선 + 코로나 + 수평선 글로우) & 달 + 별
+  // 태양 · 달 · 별 · 관측자의 눈
   const sunGroup = new THREE.Group();
   const sunCore = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeRadialTex(256, [[0, "#fff"], [0.32, "#fef3c7"], [0.58, "#fbbf24"], [0.82, "rgba(249,115,22,0.45)"], [1, "rgba(249,115,22,0)"]]), transparent: true, fog: false, depthWrite: false }));
   sunCore.scale.set(22, 22, 1);
   const sunRaysMat = new THREE.SpriteMaterial({ map: makeSunRaysTex(), transparent: true, blending: THREE.AdditiveBlending, fog: false, depthWrite: false, opacity: 0.85 });
   const sunRays = new THREE.Sprite(sunRaysMat); sunRays.scale.set(46, 46, 1);
   const sunAura = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeRadialTex(256, [[0, "rgba(253,186,116,0.55)"], [0.45, "rgba(249,115,22,0.22)"], [1, "rgba(234,88,12,0)"]]), transparent: true, blending: THREE.AdditiveBlending, fog: false, depthWrite: false }));
-  sunAura.scale.set(68, 68, 1);
-  sunGroup.add(sunAura, sunRays, sunCore); scene.add(sunGroup);
+  sunAura.scale.set(68, 68, 1); sunGroup.add(sunAura, sunRays, sunCore); scene.add(sunGroup);
 
   const horizonGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeRadialTex(256, [[0, "rgba(254,215,170,0.48)"], [0.5, "rgba(251,146,60,0.18)"], [1, "rgba(251,146,60,0)"]]), transparent: true, blending: THREE.AdditiveBlending, fog: false, depthWrite: false }));
   horizonGlow.scale.set(170, 34, 1); scene.add(horizonGlow);
@@ -118,7 +123,6 @@ export function createSea3D(container, labelsEl) {
   const starMat = new THREE.PointsMaterial({ color: 0xf8fafc, size: 0.75, transparent: true, opacity: 0.85, fog: false });
   const stars = new THREE.Points(starGeo, starMat); scene.add(stars);
 
-  // 혼돈 피버 관측자의 눈
   const chaosEye = new THREE.Group();
   const sclera = new THREE.Mesh(new THREE.SphereGeometry(7.2, 12, 10), new THREE.MeshBasicMaterial({ color: 0x1e0620, fog: false }));
   const iris = new THREE.Mesh(new THREE.CircleGeometry(4.4, 18), new THREE.MeshBasicMaterial({ color: 0xe11d48, fog: false })); iris.position.z = 6.9;
@@ -126,7 +130,7 @@ export function createSea3D(container, labelsEl) {
   const eyeRing = new THREE.Mesh(new THREE.TorusGeometry(9.6, 0.32, 6, 20), new THREE.MeshBasicMaterial({ color: 0xc084fc, fog: false }));
   chaosEye.add(sclera, iris, pupil, eyeRing); chaosEye.visible = false; scene.add(chaosEye);
 
-  // 구름 & 각진 로우폴리 바다
+  // 구름 & 바다
   const clouds = [], cloudMat = new THREE.MeshStandardMaterial({ color: 0xfff1e6, flatShading: true, roughness: 0.95 });
   for (let i = 0; i < 7; i++) {
     const cg = new THREE.Group();
@@ -140,79 +144,78 @@ export function createSea3D(container, labelsEl) {
   const seaMat = new THREE.MeshStandardMaterial({ color: 0x0c5b82, roughness: 0.48, metalness: 0.16, flatShading: true });
   const seaMesh = new THREE.Mesh(seaGeo, seaMat); seaMesh.position.set(0, -0.95, -64); scene.add(seaMesh);
 
-  // ── 1구역(좌측): 부둣가 선착장 + 방파제 + 출렁이는 목선 + 등대 ──
+  // ── 3구역 지형: 좌측 부둣가 · 중앙 갯벌 · 우측 갯바위 ──
   const coast = new THREE.Group();
   const deckMat = new THREE.MeshStandardMaterial({ color: 0xb47746, flatShading: true, roughness: 0.88 });
   const railMat = new THREE.MeshStandardMaterial({ color: 0x7c4620, flatShading: true });
   const pierDeck = new THREE.Mesh(new THREE.BoxGeometry(10.2, 1.3, 9.4), deckMat);
   pierDeck.position.set(-9.5, -0.65, 0.2); pierDeck.receiveShadow = true; coast.add(pierDeck);
-  for (let x = -14; x <= -5; x += 1.8) {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.03, 9.3), railMat);
-    p.position.set(x, 0.01, 0.2); p.receiveShadow = true; coast.add(p);
-  }
+  for (let x = -14; x <= -5; x += 1.8) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.03, 9.3), railMat); p.position.set(x, 0.01, 0.2); coast.add(p); }
   const topRail = new THREE.Mesh(new THREE.BoxGeometry(10.0, 0.14, 0.16), railMat); topRail.position.set(-9.5, 0.9, -4.35); topRail.castShadow = true; coast.add(topRail);
   const midRail = new THREE.Mesh(new THREE.BoxGeometry(10.0, 0.1, 0.12), railMat); midRail.position.set(-9.5, 0.48, -4.35); coast.add(midRail);
-  for (let x = -14.2; x <= -4.6; x += 2.4) {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.0, 0.18), railMat); post.position.set(x, 0.5, -4.35); post.castShadow = true; coast.add(post);
-  }
-  const bench = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.16, 0.75), railMat); bench.position.set(-7.6, 0.48, 2.4); bench.castShadow = true; coast.add(bench);
-  // 빨간 등대 (좌측 끝)
+  for (let x = -14.2; x <= -4.6; x += 2.4) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.0, 0.18), railMat); post.position.set(x, 0.5, -4.35); coast.add(post); }
+  const bench = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.16, 0.75), railMat); bench.position.set(-7.6, 0.48, 2.4); coast.add(bench);
   [0xdc2626, 0xf8fafc, 0xdc2626, 0xf8fafc].forEach((c, i) => {
     const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.62 - i * 0.08, 0.7 - i * 0.08, 0.95, 7), new THREE.MeshStandardMaterial({ color: c, flatShading: true }));
-    seg.position.set(-13.7, 0.48 + i * 0.95, -3.5); seg.castShadow = true; coast.add(seg);
+    seg.position.set(-13.7, 0.48 + i * 0.95, -3.5); coast.add(seg);
   });
   const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
   beacon.position.set(-13.7, 4.15, -3.5); coast.add(beacon);
-  // 부두 앞 출렁이는 목선
+
   const boat = new THREE.Group();
   const hull = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.65, 1.45), new THREE.MeshStandardMaterial({ color: 0x7c2d12, flatShading: true }));
   const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.7, 1.0), new THREE.MeshStandardMaterial({ color: 0xf8fafc, flatShading: true })); cabin.position.set(-0.3, 0.6, 0);
   boat.add(hull, cabin); boat.position.set(-10.8, -0.78, -6.5); scene.add(boat);
-  // 부두→갯벌 경사로
   const rampL = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.25, 9.2), railMat); rampL.position.set(-4.35, -0.22, 0.2); rampL.rotation.z = -0.28; coast.add(rampL);
 
-  // ── 2구역(중앙): 촉촉한 서해 갯벌 (밟으면 살짝 슬로우) ──
   const mudMat = new THREE.MeshStandardMaterial({ color: 0x4b4239, roughness: 0.36, metalness: 0.14, flatShading: true });
-  const mudDeck = new THREE.Mesh(new THREE.BoxGeometry(9.6, 1.2, 9.8), mudMat);
-  mudDeck.position.set(0, -0.82, 0.2); mudDeck.receiveShadow = true; coast.add(mudDeck);
+  const mudDeck = new THREE.Mesh(new THREE.BoxGeometry(9.6, 1.2, 9.8), mudMat); mudDeck.position.set(0, -0.82, 0.2); mudDeck.receiveShadow = true; coast.add(mudDeck);
   const puddleMat = new THREE.MeshStandardMaterial({ color: 0x1e4e68, roughness: 0.18, metalness: 0.35 });
   [[-2.1, -1.6, 1.3], [1.4, 0.8, 1.5], [-0.4, 2.2, 1.0], [2.4, -2.2, 1.1]].forEach(([px, pz, r]) => {
-    const pud = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.04, 8), puddleMat);
-    pud.position.set(px, -0.21, pz); coast.add(pud);
+    const pud = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.04, 8), puddleMat); pud.position.set(px, -0.21, pz); coast.add(pud);
   });
-  [-3.2, -1.0, 1.2, 3.2].forEach((sx) => {
-    const stake = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.1, 5), railMat);
-    stake.position.set(sx, 0.2, -4.3); stake.rotation.z = (sx % 2) * 0.08; coast.add(stake);
-  });
-  // 갯벌 작은 바위 & 게장식
+  [-3.2, -1.0, 1.2, 3.2].forEach((sx) => { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.1, 5), railMat); st.position.set(sx, 0.2, -4.3); coast.add(st); });
   [[-2.6, 1.4], [0.6, -1.1], [2.8, 1.9]].forEach(([cx, cz]) => {
     const crab = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.12, 0.2), new THREE.MeshStandardMaterial({ color: 0xe11d48, flatShading: true }));
     crab.position.set(cx, -0.15, cz); coast.add(crab);
   });
 
-  // ── 3구역(우측): 바위치기 갯바위 (+행운 보너스) ──
   const rockMat = new THREE.MeshStandardMaterial({ color: 0x475569, flatShading: true, roughness: 0.92 });
   const rockDark = new THREE.MeshStandardMaterial({ color: 0x334155, flatShading: true, roughness: 0.95 });
-  const rockDeck = new THREE.Mesh(new THREE.BoxGeometry(10.2, 1.6, 9.4), rockMat);
-  rockDeck.position.set(9.5, -0.54, 0.2); rockDeck.receiveShadow = true; coast.add(rockDeck);
+  const rockDeck = new THREE.Mesh(new THREE.BoxGeometry(10.2, 1.6, 9.4), rockMat); rockDeck.position.set(9.5, -0.54, 0.2); rockDeck.receiveShadow = true; coast.add(rockDeck);
   const rampR = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.4, 9.2), rockDark); rampR.position.set(4.35, -0.12, 0.2); rampR.rotation.z = 0.45; coast.add(rampR);
-  // 갯바위 입체 바위 덩어리들 (가장자리 & 바다 쪽 돌출 암반)
   [[6.4, -4.8, 1.1], [9.8, -5.0, 1.35], [13.2, -4.4, 1.25], [14.3, -1.2, 1.5], [14.2, 2.6, 1.6], [8.5, 4.4, 1.3], [11.8, 4.3, 1.4]].forEach(([rx, rz, s]) => {
     const b = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), rx > 10 ? rockDark : rockMat);
-    b.position.set(rx, 0.1 + s * 0.35, rz); b.scale.set(1.2, 0.72, 1.0); b.castShadow = true; b.receiveShadow = true; coast.add(b);
+    b.position.set(rx, 0.1 + s * 0.35, rz); b.scale.set(1.2, 0.72, 1.0); b.castShadow = true; coast.add(b);
   });
-  // 가로등 2개 (부두 + 갯바위 입구)
   [-11.2, 5.2].forEach((lx) => {
     const pole = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.8, 0.16), rockDark); pole.position.set(lx, 1.4, 3.6); coast.add(pole);
     const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.45, 0.42), new THREE.MeshBasicMaterial({ color: 0xfef08a })); lamp.position.set(lx, 2.85, 3.6); coast.add(lamp);
   });
   scene.add(coast);
 
+  // ── 찌 · 3D 낚싯줄 · 물보라 링 · 튀어 오르는 3D 물고기 ──
   const bobberMesh = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 0.35, flatShading: true }));
   bobberMesh.visible = false; scene.add(bobberMesh);
 
+  const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+  const lineMat = new THREE.LineBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.78 });
+  const fishingLine = new THREE.Line(lineGeo, lineMat); fishingLine.visible = false; scene.add(fishingLine);
+
+  const splashMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, side: THREE.DoubleSide, transparent: true, opacity: 0 });
+  const splashRing = new THREE.Mesh(new THREE.RingGeometry(0.25, 0.55, 16), splashMat);
+  splashRing.rotation.x = -Math.PI / 2; splashRing.visible = false; scene.add(splashRing);
+
+  const fishMesh = new THREE.Group();
+  const fishMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.3, metalness: 0.4, flatShading: true });
+  const fBody = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.85, 5), fishMat); fBody.rotation.x = Math.PI / 2;
+  const fTail = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.38, 4), fishMat); fTail.rotation.x = -Math.PI / 2; fTail.position.z = -0.5;
+  fishMesh.add(fBody, fTail); fishMesh.visible = false; scene.add(fishMesh);
+
   const remoteMeshes = new Map(), labelEls = new Map();
-  let myMesh = null, chaosMode = false;
+  let myMesh = null, chaosMode = false, splashT = 1, splashX = 0;
+
+  function triggerSplash(x) { splashX = x; splashT = 0; }
 
   function ensureLabel(key, isMe) {
     if (labelEls.has(key)) return labelEls.get(key);
@@ -234,9 +237,7 @@ export function createSea3D(container, labelsEl) {
     }
     chaosEye.visible = false;
     deckMat.color.setHex(0xb47746); mudMat.color.setHex(0x4b4239); rockMat.color.setHex(0x475569);
-
-    const now = new Date(), elev = getSunInfo(now).elevDeg;
-    const isNight = elev < -2, isGolden = elev >= -2 && elev < 16;
+    const now = new Date(), elev = getSunInfo(now).elevDeg, isNight = elev < -2, isGolden = elev >= -2 && elev < 16;
     const sunY = 4.2 + Math.max(-4, Math.min(45, elev)) * 0.38;
     const sunX = camX * 0.75 + Math.max(-14, Math.min(14, ((now.getHours() + now.getMinutes() / 60 - 12) / 6) * 10));
     sunGroup.position.set(sunX, sunY, -98); sunGroup.visible = elev > -5; sunRaysMat.rotation = t * 0.08;
@@ -270,17 +271,56 @@ export function createSea3D(container, labelsEl) {
   };
   window.addEventListener("resize", resize); resize();
 
-  function animateAvatar(mesh, walk, casting, isFever, t) {
+  // 캐릭터 + 낚싯대 던지기(cast) / 챔질(yank) / 입질 떨림 애니메이션
+  function animateAvatar(mesh, walk, casting, isFever, anim, animT, biting, t) {
     const u = mesh.userData;
-    u.body.position.y = walk > 0 ? Math.abs(Math.sin(walk)) * 0.22 : Math.sin(t * 2.5) * 0.025;
     const sw = walk > 0 ? Math.sin(walk) * 0.5 : 0;
     u.leftLeg.rotation.x = sw; u.rightLeg.rotation.x = -sw;
-    u.leftArm.rotation.x = -sw * 0.7; u.rightArm.rotation.x = casting ? -0.9 : sw * 0.7;
-    if (u.rod) u.rod.visible = !!casting;
+    u.leftArm.rotation.x = -sw * 0.7;
+    u.body.rotation.x = 0;
+
+    let hop = walk > 0 ? Math.abs(Math.sin(walk)) * 0.22 : Math.sin(t * 2.5) * 0.025;
+    let showRod = !!casting || anim === "cast" || anim === "yank";
+
+    if (anim === "cast") {
+      if (animT < 0.35) {
+        const k = animT / 0.35;
+        u.rodPivot.rotation.x = 0.35 - k * 1.15; // 뒤로 힘껏 젖힘
+        u.rightArm.rotation.x = -1.2 - k * 1.1;
+        u.body.rotation.x = -0.18 * k;
+      } else {
+        const k = Math.min(1, (animT - 0.35) / 0.35);
+        u.rodPivot.rotation.x = -0.8 + k * 1.95; // 앞으로 휙 투척!
+        u.rightArm.rotation.x = -2.3 + k * 1.45;
+        u.body.rotation.x = -0.18 + k * 0.28;
+      }
+    } else if (anim === "yank") {
+      if (animT < 0.25) {
+        const k = animT / 0.25;
+        u.rodPivot.rotation.x = 1.05 - k * 1.95; // 강하게 챔질!
+        u.rightArm.rotation.x = -0.9 - k * 1.4;
+        u.body.rotation.x = -0.26 * k;
+        hop = Math.sin(k * Math.PI) * 0.22;
+      } else {
+        const k = Math.min(1, (animT - 0.25) / 0.75);
+        u.rodPivot.rotation.x = -0.9 + k * 1.3;
+        u.rightArm.rotation.x = -2.3 + k * 1.2;
+        u.body.rotation.x = -0.26 * (1 - k);
+      }
+    } else if (casting) {
+      const twitch = biting ? Math.sin(t * 28) * 0.16 : Math.sin(t * 2.2) * 0.03;
+      u.rodPivot.rotation.x = 1.05 + twitch;
+      u.rightArm.rotation.x = -0.92 + twitch * 0.6;
+    } else {
+      u.rightArm.rotation.x = sw * 0.7;
+    }
+
+    u.body.position.y = hop;
+    if (u.rodPivot) u.rodPivot.visible = showRod;
     if (u.vortex) { u.vortex.visible = !!isFever; u.vortex.rotation.z = t * 4; }
   }
 
-  const projVec = new THREE.Vector3();
+  const projVec = new THREE.Vector3(), tipVec = new THREE.Vector3();
   function projectLabel(key, mesh, nick, swordLv, chatText, isMe, isFever) {
     const el = ensureLabel(key, isMe);
     projVec.set(mesh.position.x, mesh.position.y + 1.85, mesh.position.z).project(camera);
@@ -297,9 +337,9 @@ export function createSea3D(container, labelsEl) {
   return {
     setMyVisual(av, lv, sw) { if (myMesh) scene.remove(myMesh); myMesh = makePlayerVisual(av, lv, sw); scene.add(myMesh); },
     setChaosMode(on) { chaosMode = !!on; },
+    triggerSplash,
     resize,
     render(t, dt, me, bobber, remotes) {
-      // 1:1 정중앙 카메라 추적 (맨 좌·우 끝에서도 절대 안 사라짐!)
       camera.position.x += (me.x - camera.position.x) * Math.min(1, dt * 8);
       camera.lookAt(camera.position.x, 2.0, -5.5);
 
@@ -312,16 +352,68 @@ export function createSea3D(container, labelsEl) {
       seaPos.needsUpdate = true;
       clouds.forEach((c, i) => { c.visible = !chaosMode; c.position.x += dt * (0.4 + (i % 3) * 0.15); if (c.position.x > 52) c.position.x = -52; });
 
+      const myGroundY = getGroundY(me.x);
       if (myMesh) {
-        myMesh.position.set(me.x, getGroundY(me.x), me.z); myMesh.rotation.y = me.rot;
-        animateAvatar(myMesh, me.walk, bobber.active, chaosMode, t);
+        myMesh.position.set(me.x, myGroundY, me.z); myMesh.rotation.y = me.rot;
+        animateAvatar(myMesh, me.walk, bobber.active, chaosMode, me.anim, me.animT || 0, bobber.golden || bobber.biting, t);
+        myMesh.updateMatrixWorld(true);
         projectLabel("__me__", myMesh, me.nick, me.swordLv, me.chat, true, chaosMode);
       }
-      bobberMesh.visible = bobber.active;
-      if (bobber.active) {
-        bobberMesh.position.set(bobber.x, -0.75 + Math.sin(t * (bobber.golden || chaosMode ? 18 : 4)) * 0.18, -7.4);
+
+      // 찌 · 포물선 투척 · 튀어 오르는 3D 물고기 · 3D 낚싯줄
+      let lineEnd = null;
+      fishMesh.visible = false;
+      bobberMesh.visible = false;
+
+      if (me.anim === "cast" && myMesh) {
+        myMesh.userData.rodTip.getWorldPosition(tipVec);
+        const f = Math.max(0, Math.min(1, ((me.animT || 0) - 0.35) / 0.65));
+        bobberMesh.visible = true;
+        if (f <= 0) bobberMesh.position.copy(tipVec);
+        else {
+          const bx = THREE.MathUtils.lerp(tipVec.x, bobber.x, f);
+          const bz = THREE.MathUtils.lerp(tipVec.z, -7.4, f);
+          const by = THREE.MathUtils.lerp(tipVec.y, -0.75, f) + Math.sin(f * Math.PI) * 2.5;
+          bobberMesh.position.set(bx, by, bz);
+        }
+        bobberMesh.material.color.setHex(chaosMode ? 0xe879f9 : 0xef4444);
+        lineEnd = bobberMesh.position;
+      } else if (me.anim === "yank" && myMesh) {
+        const k = Math.min(1, (me.animT || 0) / 0.85);
+        fishMesh.visible = true;
+        fishMat.color.setHex(me.catchCol || 0x38bdf8);
+        const fx = THREE.MathUtils.lerp(bobber.x, me.x, k);
+        const fz = THREE.MathUtils.lerp(-7.4, me.z, k);
+        const fy = THREE.MathUtils.lerp(-0.7, myGroundY + 1.15, k) + Math.sin(k * Math.PI) * 3.1;
+        fishMesh.position.set(fx, fy, fz);
+        fishMesh.rotation.set(k * 9, t * 8, Math.sin(t * 25) * 0.5);
+        lineEnd = fishMesh.position;
+      } else if (bobber.active) {
+        bobberMesh.visible = true;
+        const bobAmp = bobber.golden || bobber.biting ? 0.24 : 0.08;
+        bobberMesh.position.set(bobber.x, -0.75 + Math.sin(t * (bobber.golden || bobber.biting ? 20 : 4)) * bobAmp, -7.4);
         bobberMesh.material.color.setHex(chaosMode ? 0xe879f9 : bobber.golden ? 0xfde047 : 0xef4444);
+        lineEnd = bobberMesh.position;
       }
+
+      if (lineEnd && myMesh && myMesh.userData.rodPivot.visible) {
+        myMesh.userData.rodTip.getWorldPosition(tipVec);
+        const pos = lineGeo.attributes.position;
+        pos.setXYZ(0, tipVec.x, tipVec.y, tipVec.z);
+        pos.setXYZ(1, lineEnd.x, lineEnd.y, lineEnd.z);
+        pos.needsUpdate = true;
+        fishingLine.visible = true;
+      } else fishingLine.visible = false;
+
+      // 물보라 링 애니메이션
+      if (splashT < 1) {
+        splashT = Math.min(1, splashT + dt * 2.2);
+        splashRing.visible = true;
+        splashRing.position.set(splashX, -0.78, -7.4);
+        const sc = 0.6 + splashT * 3.4;
+        splashRing.scale.set(sc, sc, 1);
+        splashMat.opacity = (1 - splashT) * 0.85;
+      } else splashRing.visible = false;
 
       const alive = new Set();
       remotes.forEach((p, key) => {
@@ -334,7 +426,7 @@ export function createSea3D(container, labelsEl) {
           scene.add(rm); remoteMeshes.set(key, rm);
         }
         rm.position.set(p.x, getGroundY(p.x), p.z); rm.rotation.y = p.rot || 0;
-        animateAvatar(rm, p.walk || 0, p.cast, p.fever, t);
+        animateAvatar(rm, p.walk || 0, p.cast, p.fever, p.anim || "", p.animT || 0, false, t);
         projectLabel(key, rm, p.n, p.lv || 0, p.chat, false, p.fever);
       });
       remoteMeshes.forEach((rm, key) => {
