@@ -12,7 +12,7 @@
     <div class="card login-card">
       <div class="badge-top">🌅 1월 1일 해돋이 에디션</div>
       <h1 class="game-title">평범한 낚시꾼이<br><span>지구를 지키는 용사</span>가 된 건에 대하여</h1>
-      <p class="sub-desc">낚시로 골드를 모아 +30강 전설의 검에 도전하세요</p>
+      <p class="sub-desc">낚시로 골드를 모아 +30강 전설의 무기에 도전하세요</p>
       <input id="inp-nick" placeholder="닉네임 (2~10자)" maxlength="10">
       <input id="inp-pw" type="password" placeholder="비밀번호 (4자 이상)" maxlength="16">
       <div id="login-err" class="err-msg"></div>
@@ -45,7 +45,7 @@
   <section id="screen-home" class="screen">
     <header class="top-bar">
       <a href="../index.html" class="pill">← 로비</a>
-      <span id="home-nick" class="pill">용사</span>
+      <button id="btn-open-avatar" class="pill nick-pill" title="아바타 변경 (50,000G)">🎭 <span id="home-nick">용사</span></button>
       <span id="home-gold" class="pill gold">1,000 G</span>
     </header>
 
@@ -54,20 +54,23 @@
 
     <div class="sword-header">
       <div id="sword-badge" class="sword-badge">+0 나무 몽둥이</div>
+      <div id="sword-sub" class="sword-sub">몽둥이 계열 · 무속성</div>
       <div id="sword-stats" class="sword-stats">공격력 10 · 성공 95% · 파괴 0%</div>
     </div>
 
-    <!-- 검 전용 일러스트 스테이지 -->
+    <!-- 계열·속성별 검 일러스트 스테이지 -->
     <div id="sword-stage" class="sword-stage"></div>
-    <div id="enhance-log" class="log-bar">강화 버튼을 눌러 지구를 지킬 검을 키우세요!</div>
+    <div id="enhance-log" class="log-bar">0강도 0G 판매로 새 계열·속성을 다시 뽑을 수 있어요!</div>
 
     <div class="home-actions">
-      <button id="btn-enhance" class="btn enhance">⚒️ 검 강화하기<small id="enh-cost">100 G</small></button>
-      <div class="action-row">
-        <button id="btn-sell-sword" class="btn ghost">💰 검 판매<small id="sell-val">0 G</small></button>
-        <button id="btn-open-avatar" class="btn ghost">🎭 아바타<small>50,000G</small></button>
-        <button id="btn-open-map" class="btn sea">🗺️ 낚시터<small>골드 벌기</small></button>
+      <div class="main-row">
+        <button id="btn-enhance" class="btn enhance">⚒️ 검 강화하기<small id="enh-cost">100 G</small></button>
+        <button id="btn-sell-sword" class="btn ghost">🔄 0G 재뽑기<small id="sell-val">0 G</small></button>
       </div>
+      <button id="btn-open-map" class="btn sea-hero">
+        <span>🗺️ 대한민국 낚시터 가기</span>
+        <small>🌊 서해안 실시간 낚시 · 골드 수급 · 1월 1일 해돋이</small>
+      </button>
     </div>
 
     <!-- 홈 실시간 채팅창 -->
@@ -109,9 +112,7 @@
     </div>
   </div>
 
-  <!-- 2단계 3D 서해안 낚시터 영역 -->
   <section id="screen-sea" class="screen"></section>
-
   <script type="module" src="./app-main.js"></script>
 </body>
 </html>
