@@ -60,7 +60,15 @@
       <div id="sword-stats" class="sword-stats">공격력 10 · 성공 95% · 파괴 0%</div>
     </div>
 
-    <div id="sword-stage" class="sword-stage"></div>
+    <div class="sword-stage-wrap">
+      <div id="sword-stage" class="sword-stage"></div>
+      <div id="sword-fx-ov" class="sword-fx-ov hidden">
+        <div id="sword-fx-icon" class="fx-icon">🔨</div>
+        <div id="sword-fx-text" class="fx-text">강화 중...</div>
+        <div class="fx-bar-bg"><div id="sword-fx-bar" class="fx-bar-fill"></div></div>
+      </div>
+    </div>
+
     <div id="enhance-log" class="log-bar">0강도 0G 판매로 12종 무기·속성을 다시 뽑을 수 있어요!</div>
 
     <div class="home-actions">
@@ -70,14 +78,14 @@
       </div>
       <button id="btn-open-map" class="btn sea-hero">
         <span>🗺️ 대한민국 낚시터 가기</span>
-        <small>🌊 3D 서해안 방파제 · 골드 수급 · 1월 1일 해돋이</small>
+        <small>🌊 3D 서해안 방파제 · 골드 수급 · 혼돈 피버 · 해돋이</small>
       </button>
     </div>
 
     <div class="home-chat">
       <div id="home-chat-log" class="chat-log"></div>
       <div class="chat-form">
-        <input id="home-chat-inp" placeholder="채팅 입력 (서해안 낚시터와 실시간 연동)" maxlength="45">
+        <input id="home-chat-inp" placeholder="전체 채팅 (낚시터와 실시간 연동)" maxlength="45">
         <button id="btn-home-chat" class="btn sea mini">전송</button>
       </div>
     </div>
@@ -85,7 +93,7 @@
 
   <!-- 검 강화 유저 랭킹 모달 -->
   <div id="rank-modal" class="modal hidden">
-    <div class="card modal-card rank-card">
+    <div class="card modal-card">
       <h2>🏆 검 강화 용사 랭킹</h2>
       <div class="rank-tabs">
         <button id="tab-rank-max" class="tab-btn on">최고 강화 기록</button>
@@ -96,7 +104,7 @@
     </div>
   </div>
 
-  <!-- 4. 대한민국 지도 (서버 선택) -->
+  <!-- 4. 대한민국 지도 -->
   <section id="screen-map" class="screen">
     <header class="top-bar">
       <button id="btn-map-back" class="pill">← 검 키우기</button>
@@ -125,10 +133,16 @@
     </div>
   </div>
 
-  <!-- 5. 2단계: 3D 로우폴리 서해안 해돋이 방파제 광장 -->
+  <!-- 5. 3D 로우폴리 서해안 해돋이 방파제 광장 (+ 혼돈 피버) -->
   <section id="screen-sea" class="screen sea-screen">
     <div id="sea-canvas-wrap" class="sea-canvas-wrap"></div>
     <div id="sea-labels" class="sea-labels"></div>
+
+    <!-- 혼돈 흡입 / 추방 공포 연출 오버레이 -->
+    <div id="suction-overlay" class="suction-overlay hidden">
+      <div class="suction-vortex"></div>
+      <div id="suction-text" class="suction-text">바다가 멈췄다...</div>
+    </div>
 
     <div class="sea-hud-top">
       <div class="top-bar">
@@ -138,9 +152,22 @@
       </div>
       <div class="sea-sub-bar">
         <span id="sea-env" class="pill sm">🌊 서해안</span>
-        <button id="btn-sunrise-demo" class="pill sm sunrise-btn">🌅 해돋이 체험</button>
+        <div class="bar-group">
+          <button id="btn-sunrise-demo" class="pill sm sunrise-btn">🌅 해돋이</button>
+          <button id="btn-sea-fever" class="pill sm fever-btn">⚡피버</button>
+        </div>
+      </div>
+      <div id="sea-fever-wrap" class="fever-wrap">
+        <span id="sea-fever-label">FEVER 0%</span>
+        <div class="fever-track"><div id="sea-fever-fill"></div></div>
       </div>
       <div id="sea-ticker" class="sea-ticker hidden"></div>
+    </div>
+
+    <!-- 혼돈 피버 장력 게이지 -->
+    <div id="sea-tension-box" class="tension-box hidden">
+      <div class="tension-label">⚡ 심연 장력! 버튼 연타!</div>
+      <div class="tension-bg"><div id="sea-tension-fill" class="tension-fill"></div></div>
     </div>
 
     <div id="sea-joy-base" class="joy-base"><div id="sea-joy-stick" class="joy-stick"></div></div>
@@ -153,12 +180,23 @@
     <div class="sea-bottom">
       <div id="sea-log" class="sea-log">난간 앞으로 걸어가 찌를 던지거나 동료들과 채팅하세요!</div>
       <div id="sea-basket" class="sea-basket"></div>
+      <div id="sea-chat-log" class="chat-log sea-chat-log"></div>
       <div class="chat-form">
-        <input id="sea-chat-inp" placeholder="말풍선 채팅 입력..." maxlength="36">
+        <input id="sea-chat-inp" placeholder="전체 채팅 + 말풍선 입력..." maxlength="36">
         <button id="btn-sea-chat" class="btn primary mini">전송</button>
       </div>
     </div>
   </section>
+
+  <!-- 혼돈 피버 원스트라이크 돌발 퀴즈 모달 -->
+  <div id="chaos-quiz-modal" class="modal hidden">
+    <div class="card modal-card quiz-card">
+      <div id="quiz-question" class="quiz-q">👁️ 관측자 시험</div>
+      <div class="fx-bar-bg"><div id="quiz-bar" class="fx-bar-fill quiz-bar"></div></div>
+      <div id="quiz-visual" class="quiz-visual"></div>
+      <div id="quiz-options" class="quiz-options"></div>
+    </div>
+  </div>
 
   <script type="module" src="./app-main.js"></script>
 </body>
