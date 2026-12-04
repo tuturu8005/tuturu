@@ -1,4 +1,4 @@
-// 계정 로그인/자동가입 & 안전 저장 (game1_users_v4 · 초기자본 100,000G · 기본 어망 5칸)
+// 계정 로그인/자동가입 & 안전 저장 (game1_users_v4 · 초기자본 100,000G · 기본 어망 50칸)
 import { db } from "./firebase-config.js";
 import { doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -26,7 +26,7 @@ export async function loginOrRegister(rawNick, rawPw) {
     if (String(data.password || "") !== password) {
       throw new Error("이미 있는 닉네임입니다. 비밀번호를 확인해 주세요.");
     }
-    return { isNew: false, user: { nickname, bagCap: 5, ...data } };
+    return { isNew: false, user: { nickname, ...data, bagCap: Math.max(50, data.bagCap || 50) } };
   }
 
   const newUser = {
@@ -34,7 +34,7 @@ export async function loginOrRegister(rawNick, rawPw) {
     password,
     gold: 100000,
     rodLevel: 1,
-    bagCap: 5,
+    bagCap: 50,
     swordLevel: 0,
     maxSword: 0,
     sword: null,
@@ -51,7 +51,7 @@ export async function saveUserData(user) {
   await setDoc(ref, {
     gold: user.gold,
     rodLevel: user.rodLevel || 1,
-    bagCap: Math.max(5, Math.min(50, user.bagCap || 5)),
+    bagCap: Math.max(50, Math.min(100, user.bagCap || 50)),
     swordLevel: user.swordLevel || 0,
     maxSword: user.maxSword || 0,
     sword: user.sword || null,
