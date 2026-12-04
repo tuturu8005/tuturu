@@ -8,20 +8,23 @@ import { DEFAULT_AVATAR } from "./avatar-3d.js";
 import { createSea3D, PIER_BOUNDS, getSeaZone } from "./sea-3d.js";
 import { sendGlobalChat, showSeaNotice } from "./global-social.js";
 import { runSuctionSequence, runBanishSequence, rollAbyssLoot, openChaosQuiz } from "./chaos-fever.js";
+import { playSeaSfx, startSeaBgm, stopSeaBgm } from "./sound-engine.js";
 
 const $ = (id) => document.getElementById(id);
 
 const BASE_BAG_CAP = 50, MAX_BAG_CAP = 100;
 const BAG_UPGRADE_COSTS = [300000, 600000, 1200000, 2500000, 5000000, 9000000, 15000000, 25000000, 40000000, 60000000];
 const CAST_MS = 600, YANK_MS = 950;
+const CHAOS_IDLE_LIMIT = 7.0, CHAOS_BITE_LIMIT = 6.5;
 
 let sea3d = null, active = false, rafId = 0, initialized = false;
 let curUser = null, onExitCb = null, lastZoneId = "";
-let basket = [], biteTimer = null, goldenTimer = null, recastTimer = null, splashTimer = null, quizTimer = null, chatClearTimer = null;
+let biteTimer = null, goldenTimer = null, recastTimer = null, splashTimer = null, quizTimer = null, chatClearTimer = null;
 let myRef = null, groupFeverRef = null, unsubList = [], lastSendAt = 0, pingMs = 0, timeOffset = 0;
 
 let chaosMode = false, transitioning = false, personalFever = 0, lastWaveId = null;
-let chaosStreak = 0, quizOpen = false;
+let chaosStreak = 0, chaosQuizRound = 0, quizOpen = false;
+let chaosIdleSec = 0, chaosBiteSec = 0;
 const chaosState = { biting: false, tension: 0 };
 
 const joy = { x: 0, y: 0 }, keys = {};
@@ -29,24 +32,31 @@ const me = { nick: "", x: -8.5, z: 0.5, rot: Math.PI, walk: 0, swordLv: 0, chat:
 const bobber = { active: false, x: -8.5, golden: false, biting: false };
 const remotes = new Map();
 
-let sfxCtx = null;
-function playSeaSfx(type) {
-  try {
-    if (!sfxCtx) sfxCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (sfxCtx.state === "suspended") sfxCtx.resume();
-    const t = sfxCtx.currentTime, o = sfxCtx.createOscillator(), g = sfxCtx.createGain();
-    o.type = type === "splash" ? "sine" : "triangle";
-    o.frequency.setValueAtTime(type === "cast" ? 220 : type === "splash" ? 340 : 440, t);
-    o.frequency.exponentialRampToValueAtTime(type === "cast" ? 520 : type === "splash" ? 110 : 880, t + 0.15);
-    g.gain.setValueAtTime(0.1, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
-    o.connect(g); g.connect(sfxCtx.destination); o.start(t); o.stop(t + 0.18);
-  } catch (_) {}
+function getBasket() {
+  if (!curUser) return [];
+  if (!Array.isArray(curUser.basket)) curUser.basket = [];
+  return curUser.basket;
 }
-
 function getBagCap() { return Math.max(BASE_BAG_CAP, Math.min(MAX_BAG_CAP, (curUser && curUser.bagCap) || BASE_BAG_CAP)); }
 function getBagCost(cap) { return cap >= MAX_BAG_CAP ? 0 : (BAG_UPGRADE_COSTS[Math.floor((cap - BASE_BAG_CAP) / 5)] || 60000000); }
 function logSea(msg) { $("sea-log").textContent = msg; }
 function clearFishTimers() { clearTimeout(biteTimer); clearTimeout(goldenTimer); clearTimeout(recastTimer); clearTimeout(splashTimer); clearTimeout(quizTimer); }
+
+function recordFishCodex(item) {
+  if (!curUser || !item || !item.name) return;
+  if (!curUser.fishCodex) curUser.fishCodex = {};
+  const prev = curUser.fishCodex[item.name] || { count: 0, maxCm: 0, emoji: item.emoji, grade: item.grade };
+  const sz = Number(item.sizeCm || 0);
+  curUser.fishCodex[item.name] = {
+    count: (prev.count || 0) + 1,
+    maxCm: Math.max(prev.maxCm || 0, sz),
+    emoji: item.emoji || prev.emoji || "🐟",
+    grade: item.grade || prev.grade || "일반"
+  };
+  if (sz > ((curUser.bigFish && curUser.bigFish.sizeCm) || 0)) {
+    curUser.bigFish = { name: item.name, emoji: item.emoji || "🐟", sizeCm: sz, grade: item.grade || "일반" };
+  }
+}
 
 function startAnim(type, dur, catchCol = 0x38bdf8) {
   me.anim = type; me.animStart = performance.now(); me.animDur = dur; me.animT = 0; me.catchCol = catchCol;
@@ -65,9 +75,17 @@ function updateZonePill() {
   $("sea-env").textContent = chaosMode ? "👁️ 혼돈 심연 낚시터" : `${z.icon} ${z.name} · ${env.tideName}`;
 }
 
+function setChaosWarn(text = "") {
+  const el = $("sea-chaos-warn");
+  if (!el) return;
+  if (!text) { el.classList.add("hidden"); return; }
+  el.textContent = text;
+  el.classList.remove("hidden");
+}
+
 function refreshSeaUI() {
   if (!curUser) return;
-  const cap = getBagCap(), bagCost = getBagCost(cap);
+  const basket = getBasket(), cap = getBagCap(), bagCost = getBagCost(cap);
   const chaosUsers = getChaosMembers();
   const sameCount = chaosMode ? chaosUsers.length : (remotes.size + 1 - chaosUsers.length);
 
@@ -93,24 +111,24 @@ function refreshSeaUI() {
 
   const box = $("sea-basket");
   if (!basket.length) {
-    box.innerHTML = `<span style="font-size:11px;color:#94a3b8;padding:0 6px;">${chaosMode ? "심연 전리품이 여기 쌓입니다" : `어망 (0/${cap}) · 바다 쪽에서 찌를 던져보세요!`}</span>`;
+    box.innerHTML = `<span style="font-size:11px;color:#94a3b8;padding:0 6px;">${chaosMode ? "심연 전리품이 여기 쌓입니다" : `어망 (0/${cap}) · 구역마다 장단점이 다릅니다!`}</span>`;
     return;
   }
-  const total = basket.reduce((s, f) => s + f.price, 0);
+  const total = basket.reduce((s, f) => s + (f.price || 0), 0);
   box.innerHTML = `<button id="btn-sell-all" class="sell-all-btn">💰 전체판매 (${basket.length}/${cap}) +${total.toLocaleString()}G</button>` +
-    basket.map((f, i) => `<button class="fish-chip ${f.grade === "전설" ? "legend" : f.grade === "고급" ? "rare" : ""}" data-idx="${i}">
-      <span>${f.emoji} ${f.name}</span><b>+${f.price.toLocaleString()}G</b></button>`).join("");
+    basket.map((f, i) => `<button class="fish-chip ${f.grade === "전설" || f.grade === "심연" ? "legend" : f.grade === "고급" ? "rare" : ""}" data-idx="${i}">
+      <span>${f.emoji} ${f.name}</span><b>+${(f.price || 0).toLocaleString()}G</b></button>`).join("");
 
   $("btn-sell-all").onclick = async () => {
-    curUser.gold += total; basket = [];
+    curUser.gold += total; curUser.basket = [];
     logSea(`💰 어망 일괄 판매 완료! +${total.toLocaleString()}G 획득!`);
     refreshSeaUI(); await saveUserData(curUser).catch(() => {});
   };
   box.querySelectorAll(".fish-chip").forEach((btn) => {
     btn.onclick = async () => {
-      const f = basket.splice(Number(btn.dataset.idx), 1)[0]; if (!f) return;
-      curUser.gold += f.price;
-      logSea(`💰 ${f.emoji} ${f.name} 판매 (+${f.price.toLocaleString()}G)`);
+      const f = getBasket().splice(Number(btn.dataset.idx), 1)[0]; if (!f) return;
+      curUser.gold += (f.price || 0);
+      logSea(`💰 ${f.emoji} ${f.name} 판매 (+${(f.price || 0).toLocaleString()}G)`);
       refreshSeaUI(); await saveUserData(curUser).catch(() => {});
     };
   });
@@ -120,7 +138,7 @@ function addGroupFever(amount) {
   if (!groupFeverRef || amount <= 0) return;
   runTransaction(groupFeverRef, (cur) => {
     const d = cur || { val: 0, waveId: 0 };
-    const next = +(Number(d.val || 0) + amount).toFixed(2);
+    const next = +(Number(d.val || 0) + amount).toFixed(3);
     if (next >= 100) return { val: 0, waveId: Date.now() };
     return { val: next, waveId: d.waveId || 0 };
   }).catch(() => {});
@@ -206,36 +224,38 @@ function triggerChaosFever(isAmbush = false, isGroupWave = false) {
   }
 
   runSuctionSequence(isAmbush, () => {
-    chaosMode = true; transitioning = false; chaosStreak = 0; quizOpen = false;
-    chaosState.biting = false; chaosState.tension = 0;
-    sea3d.setChaosMode(true);
+    chaosMode = true; transitioning = false; chaosStreak = 0; chaosQuizRound = 0; quizOpen = false;
+    chaosIdleSec = 0; chaosBiteSec = 0; chaosState.biting = false; chaosState.tension = 0;
+    sea3d.setChaosMode(true); startSeaBgm("chaos"); setChaosWarn("");
     $("btn-sea-cast").className = "btn chaos-btn cast-btn"; $("btn-sea-cast").textContent = "🌀 차원 투척";
-    logSea(isGroupWave ? "🌌 단체 심연 공명 발동! 혼돈에 들어온 동료들과 함께 버티세요!" : "👁️ 관측자: 심연에 온 걸 환영한다. 시험에서 틀리면 즉시 추방!");
+    logSea(isGroupWave ? "🌌 단체 심연 공명! 꾸물대거나 시험 틀리면 즉시 추방!" : "👁️ 심연 진입! 7초 이상 안 던지거나 장력·시험 실패 시 즉시 추방!");
     sendPacket(0, 0, true); refreshSeaUI();
   });
 }
 
-function exitChaosFever() {
+function exitChaosFever(reason) {
   if (!chaosMode || transitioning) return;
   transitioning = true; clearFishTimers();
   bobber.active = false; bobber.biting = false; chaosState.biting = false; quizOpen = false; me.anim = "";
+  chaosIdleSec = 0; chaosBiteSec = 0; setChaosWarn("");
   $("sea-tension-box").classList.add("hidden");
 
   runBanishSequence(() => {
     chaosMode = false; transitioning = false;
-    sea3d.setChaosMode(false);
+    sea3d.setChaosMode(false); if (active) startSeaBgm("normal");
     $("btn-sea-cast").className = "btn sea cast-btn"; $("btn-sea-cast").textContent = "🎣 찌 던지기";
-    logSea("🌊 현실 서해안으로 복귀했습니다! (심연 전리품·골드 모두 유지)");
+    logSea("🌊 현실 서해안으로 복귀했습니다! (전리품·골드 모두 유지)");
     sendPacket(0, 0, true); refreshSeaUI();
-  });
+  }, reason);
 }
 
 function throwSeaLine(isRecast = false) {
   if (!active || chaosMode) return;
-  if (basket.length >= getBagCap()) {
+  const basket = getBasket(), cap = getBagCap();
+  if (basket.length >= cap) {
     bobber.active = false;
     $("btn-sea-cast").className = "btn sea cast-btn"; $("btn-sea-cast").textContent = "🎣 찌 던지기";
-    logSea(`🎒 어망 가득 참 (${basket.length}/${getBagCap()})! 판매하거나 +5 확장 후 다시 던지세요.`);
+    logSea(`🎒 어망 가득 참 (${basket.length}/${cap})! 판매하거나 +5 확장 후 다시 던지세요.`);
     sendPacket(0, 0, true); return;
   }
   if (me.z > -1.5) me.z = -3.2;
@@ -244,7 +264,8 @@ function throwSeaLine(isRecast = false) {
   $("btn-sea-cast").className = "btn sea cast-btn"; $("btn-sea-cast").textContent = "⏸ 거두기";
   playSeaSfx("cast"); startAnim("cast", CAST_MS);
   splashTimer = setTimeout(() => { if (active && bobber.active) { sea3d.triggerSplash(bobber.x); playSeaSfx("splash"); } }, 460);
-  logSea(isRecast ? `🎣 휙! [${getSeaZone(me.x).name}] 바다로 다시 찌를 던졌습니다!` : `🌊 휙! [${getSeaZone(me.x).name}]에서 찌를 던졌습니다!`);
+  const z = getSeaZone(me.x);
+  logSea(isRecast ? `🎣 휙! [${z.name}] 다시 투척 (${z.desc})` : `🌊 휙! [${z.name}] 투척 (${z.desc})`);
   scheduleBite();
 }
 
@@ -261,11 +282,14 @@ function handleCast() {
 }
 
 function scheduleBite() {
-  const wait = Math.max(3200, 6600 - (curUser.rodLevel || 1) * 260 + Math.random() * 2100);
+  const z = getSeaZone(me.x);
+  const baseWait = Math.max(3000, 6500 - (curUser.rodLevel || 1) * 250 + Math.random() * 2000);
+  const wait = Math.max(2200, Math.round(baseWait * z.waitMult));
   biteTimer = setTimeout(() => {
     if (!active || !bobber.active || chaosMode) return;
-    if (Math.random() < (personalFever >= 50 ? 0.04 : 0.015)) return triggerChaosFever(true, false);
-    if (Math.random() < 0.38) {
+    // 희귀 돌발 납치: 평소 0.5% / 개인 히든 50% 이상일 때 1.5%
+    if (Math.random() < (personalFever >= 50 ? 0.015 : 0.005)) return triggerChaosFever(true, false);
+    if (Math.random() < z.goldenP) {
       bobber.golden = true; bobber.biting = true;
       $("btn-sea-cast").className = "btn cast-btn golden"; $("btn-sea-cast").textContent = "⚡ 지금 낚아채기!";
       logSea("✨ 황금 입질! 지금 버튼을 누르세요!");
@@ -275,22 +299,26 @@ function scheduleBite() {
 }
 
 function completeCatch(isGolden) {
-  const env = getSeaEnvironment(), zone = getSeaZone(me.x), cap = getBagCap();
-  const fish = rollCatchFish(env.season, env.isHighTide, (curUser.rodLevel || 1) + zone.rodBonus, isGolden);
+  const env = getSeaEnvironment(), zone = getSeaZone(me.x), cap = getBagCap(), basket = getBasket();
+  const fish = rollCatchFish(env.season, env.isHighTide, curUser.rodLevel || 1, isGolden, zone.id);
   const catchCol = fish.grade === "전설" ? 0xfde047 : fish.grade === "고급" ? 0x38bdf8 : 0x94a3b8;
   bobber.biting = false;
 
   sea3d.triggerSplash(bobber.x); playSeaSfx("catch"); startAnim("yank", YANK_MS, catchCol);
   if (basket.length < cap) basket.unshift(fish);
+  recordFishCodex(fish);
 
-  const gain = fish.grade === "전설" ? 15 : (fish.grade === "고급" || isGolden) ? 5 : 2;
+  // 낮춘 히든 게이지 (일반 +1 / 고급·황금 +2.5 / 전설 +8) × 구역 배수(갯벌 1.5x) | 공용은 1/4
+  const baseGain = fish.grade === "전설" ? 8 : (fish.grade === "고급" || isGolden) ? 2.5 : 1;
+  const gain = baseGain * zone.feverMult;
   personalFever = Math.min(100, personalFever + gain);
   addGroupFever(gain / 4);
 
   $("btn-sea-cast").className = "btn sea cast-btn"; $("btn-sea-cast").textContent = "⏸ 거두기";
-  logSea(`🎣 낚아챘다! ${fish.emoji} ${fish.name} (${fish.sizeCm}cm · +${fish.price.toLocaleString()}G)`);
+  logSea(`🎣 ${fish.emoji} ${fish.name} (${fish.sizeCm}cm · +${fish.price.toLocaleString()}G)`);
   addDoc(collection(db, "west_sea_feed"), { nickname: curUser.nickname, fishName: fish.name, grade: fish.grade, emoji: fish.emoji, sizeCm: fish.sizeCm, createdAt: Date.now() }).catch(() => {});
   refreshSeaUI();
+  saveUserData(curUser).catch(() => {});
 
   if (personalFever >= 100) { recastTimer = setTimeout(() => triggerChaosFever(false, false), YANK_MS + 100); return; }
   if (basket.length >= cap) {
@@ -311,42 +339,48 @@ function handleChaosCast() {
   if (!bobber.active) {
     if (me.z > -1.5) me.z = -3.2;
     me.rot = Math.PI;
-    bobber.active = true; bobber.x = me.x; bobber.biting = false; chaosState.biting = false; chaosState.tension = 20;
+    chaosIdleSec = 0; chaosBiteSec = 0; setChaosWarn("");
+    bobber.active = true; bobber.x = me.x; bobber.biting = false; chaosState.biting = false; chaosState.tension = 28;
     $("btn-sea-cast").textContent = "🔥 당기기!";
     playSeaSfx("cast"); startAnim("cast", CAST_MS);
     splashTimer = setTimeout(() => { if (active && bobber.active) sea3d.triggerSplash(bobber.x); }, 450);
     logSea("🌀 심연의 균열로 찌를 던졌습니다...");
     biteTimer = setTimeout(() => {
       if (!active || !chaosMode || !bobber.active) return;
-      chaosState.biting = true; bobber.biting = true; $("sea-tension-box").classList.remove("hidden");
-      logSea("⚡ 심연의 입질! 버튼을 미친 듯이 연타하세요!");
-    }, 850 + Math.random() * 850);
+      chaosState.biting = true; chaosState.tension = 36; chaosBiteSec = 0; bobber.biting = true;
+      $("sea-tension-box").classList.remove("hidden");
+      logSea("⚡ 심연의 입질! 안 당기면 튕겨 나갑니다 — 연타!");
+    }, 800 + Math.random() * 800);
   } else if (chaosState.biting) {
     chaosState.tension += 26 + (curUser.rodLevel || 1) * 3;
     if (chaosState.tension >= 100) {
       bobber.active = false; bobber.biting = false; chaosState.biting = false;
+      chaosIdleSec = 0; chaosBiteSec = 0; setChaosWarn("");
       $("sea-tension-box").classList.add("hidden"); $("btn-sea-cast").textContent = "🌀 차원 투척";
       const loot = rollAbyssLoot(curUser.rodLevel || 1);
+      const item = { emoji: loot.icon, name: loot.name, price: loot.val, grade: "심연", sizeCm: loot.sizeCm };
       sea3d.triggerSplash(bobber.x); playSeaSfx("catch"); startAnim("yank", YANK_MS, 0xe879f9);
-      if (basket.length < getBagCap()) {
-        basket.unshift({ emoji: loot.icon, name: loot.name, price: loot.val, grade: "전설" });
-        logSea(`🌀 심연 포획! ${loot.icon} [${loot.name}] (+${loot.val.toLocaleString()}G)`);
+      recordFishCodex(item);
+      if (getBasket().length < getBagCap()) {
+        getBasket().unshift(item);
+        logSea(`🌀 심연 포획! ${item.emoji} [${item.name}] (${item.sizeCm}cm · +${item.price.toLocaleString()}G)`);
       } else {
-        curUser.gold += loot.val;
-        logSea(`🌀 어망 가득 참 → [${loot.name}] 즉시 정산 (+${loot.val.toLocaleString()}G)`);
-        saveUserData(curUser).catch(() => {});
+        curUser.gold += item.price;
+        logSea(`🌀 어망 가득 참 → [${item.name}] 즉시 정산 (+${item.price.toLocaleString()}G)`);
       }
+      saveUserData(curUser).catch(() => {});
       chaosStreak++; refreshSeaUI();
-      if (chaosStreak >= 2 || Math.random() < 0.45) {
+      if (chaosStreak >= 2 || Math.random() < 0.48) {
         chaosStreak = 0; quizOpen = true;
         quizTimer = setTimeout(() => {
           if (!active || !chaosMode) { quizOpen = false; return; }
           try {
             openChaosQuiz(async (bonus) => {
-              quizOpen = false; curUser.gold += bonus;
-              logSea(`👁️ 관측자 시험 통과! 보너스 +${bonus.toLocaleString()}G`);
+              quizOpen = false; chaosQuizRound++; chaosIdleSec = 0;
+              curUser.gold += bonus;
+              logSea(`👁️ 관측자 시험 ${chaosQuizRound}연승 통과! +${bonus.toLocaleString()}G (다음 시험 더 빨라짐)`);
               refreshSeaUI(); await saveUserData(curUser).catch(() => {});
-            }, () => { quizOpen = false; exitChaosFever(); });
+            }, () => { quizOpen = false; exitChaosFever("💀 심연 시험 탈락 — 현실 서해안으로 추방!"); }, chaosQuizRound);
           } catch (_) { quizOpen = false; }
         }, YANK_MS + 50);
       }
@@ -408,20 +442,26 @@ function bindSeaControls() {
 }
 
 export function enterWestSea(user, onExit) {
-  curUser = user; curUser.bagCap = Math.max(BASE_BAG_CAP, Math.min(MAX_BAG_CAP, curUser.bagCap || BASE_BAG_CAP));
+  curUser = user;
+  curUser.bagCap = Math.max(BASE_BAG_CAP, Math.min(MAX_BAG_CAP, curUser.bagCap || BASE_BAG_CAP));
+  if (!Array.isArray(curUser.basket)) curUser.basket = [];
   onExitCb = onExit; active = true; pingMs = 0; chaosMode = false; transitioning = false; quizOpen = false;
+  chaosIdleSec = 0; chaosBiteSec = 0; chaosQuizRound = 0;
   bobber.active = false; bobber.golden = false; bobber.biting = false;
   me.nick = user.nickname; me.swordLv = user.swordLevel || 0; me.anim = ""; me.chat = "";
   me.x = -8.5 + (Math.random() - 0.5) * 3; me.z = 0.6; me.rot = Math.PI;
   lastZoneId = getSeaZone(me.x).id;
 
   if (!sea3d) sea3d = createSea3D($("sea-canvas-wrap"), $("sea-labels"));
+  sea3d.clearLabels();
   sea3d.setChaosMode(false);
   sea3d.setMyVisual(user.avatar || DEFAULT_AVATAR, user.swordLevel || 0, user.sword || null);
   sea3d.resize();
+  startSeaBgm("normal"); setChaosWarn("");
   $("btn-sea-cast").className = "btn sea cast-btn"; $("btn-sea-cast").textContent = "🎣 찌 던지기";
   $("sea-tension-box").classList.add("hidden");
   bindSeaControls(); connectMultiplayer(); refreshSeaUI();
+  logSea(`🌊 [${getSeaZone(me.x).name}] ${getSeaZone(me.x).desc}`);
 
   let last = performance.now();
   const loop = (now) => {
@@ -429,10 +469,30 @@ export function enterWestSea(user, onExit) {
     rafId = requestAnimationFrame(loop);
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (me.anim) { me.animT = (now - me.animStart) / me.animDur; if (me.animT >= 1) { me.anim = ""; me.animT = 0; } }
-    if (chaosMode && chaosState.biting) {
-      chaosState.tension = Math.max(0, chaosState.tension - 24 * dt);
-      $("sea-tension-fill").style.width = `${Math.min(100, chaosState.tension)}%`;
+
+    // 혼돈 심연 꼼수(숨 고르기) 방지: 미투척 7초 또는 장력 방치 시 현실로 추방
+    if (chaosMode && !transitioning && !quizOpen) {
+      if (chaosState.biting) {
+        chaosBiteSec += dt;
+        chaosState.tension = Math.max(0, chaosState.tension - 24 * dt);
+        $("sea-tension-fill").style.width = `${Math.min(100, chaosState.tension)}%`;
+        const left = Math.max(0, CHAOS_BITE_LIMIT - chaosBiteSec);
+        if (left <= 3) setChaosWarn(`⚡ 빨리 당기세요! ${left.toFixed(1)}초 후 심연 붕괴!`);
+        if (chaosState.tension <= 0 || chaosBiteSec >= CHAOS_BITE_LIMIT) {
+          exitChaosFever("⏳ 장력을 놓쳐 현실 서해안으로 튕겨 나갔습니다!");
+          return;
+        }
+      } else if (!bobber.active) {
+        chaosIdleSec += dt;
+        const left = Math.max(0, CHAOS_IDLE_LIMIT - chaosIdleSec);
+        if (chaosIdleSec >= 2.5) setChaosWarn(`⏳ 심연이 닫히는 중! ${left.toFixed(1)}초 안에 투척!`);
+        if (chaosIdleSec >= CHAOS_IDLE_LIMIT) {
+          exitChaosFever("⏳ 망설이다 심연이 닫혀 현실로 복귀했습니다!");
+          return;
+        }
+      } else setChaosWarn("");
     }
+
     const kx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
     const ky = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
     const ix = Math.abs(joy.x) > 0.08 ? joy.x : kx, iy = Math.abs(joy.y) > 0.08 ? joy.y : ky;
@@ -451,9 +511,7 @@ export function enterWestSea(user, onExit) {
       const nextZone = getSeaZone(me.x);
       if (nextZone.id !== lastZoneId) {
         lastZoneId = nextZone.id; updateZonePill();
-        if (nextZone.id === "mud") logSea("🦀 서해 갯벌 진입! 질퍽해서 발걸음이 살짝 느려집니다.");
-        else if (nextZone.id === "rock") logSea("🪨 바위치기 갯바위 진입! 희귀 어종 확률 +1 보너스!");
-        else logSea("⚓ 부둣가 선착장에 도착했습니다.");
+        logSea(`${nextZone.icon} [${nextZone.name}] ${nextZone.desc}`);
       }
     } else me.walk = 0;
 
@@ -472,11 +530,11 @@ export function enterWestSea(user, onExit) {
 
 export function leaveWestSea() {
   active = false; chaosMode = false; transitioning = false; quizOpen = false;
-  cancelAnimationFrame(rafId); clearFishTimers();
-  bobber.active = false; bobber.golden = false; bobber.biting = false; me.anim = "";
+  cancelAnimationFrame(rafId); clearFishTimers(); stopSeaBgm(); setChaosWarn("");
+  bobber.active = false; bobber.golden = false; bobber.biting = false; me.anim = ""; me.chat = "";
   $("chaos-quiz-modal").classList.add("hidden"); $("suction-overlay").classList.add("hidden");
   unsubList.forEach((u) => { try { u(); } catch (_) {} }); unsubList = [];
   if (myRef) { remove(myRef).catch(() => {}); myRef = null; }
   remotes.clear();
-  Array.from($("sea-labels").children).forEach((el) => { el.style.display = "none"; });
+  if (sea3d) sea3d.clearLabels();
 }
