@@ -4,14 +4,51 @@ import { buildSwordMesh, getSunInfo } from "./sword-data.js";
 
 export const PIER_BOUNDS = { minX: -10.5, maxX: 10.5, minZ: -3.7, maxZ: 4.4 };
 
+// 절차적 캔버스 텍스처 (태양 코어 / 회전 광선 / 수평선 글로우 / 크레이터 달)
+function makeRadialTex(size, stops) {
+  const c = document.createElement("canvas"); c.width = c.height = size;
+  const ctx = c.getContext("2d"), half = size / 2;
+  const g = ctx.createRadialGradient(half, half, 0, half, half, half);
+  stops.forEach(([o, col]) => g.addColorStop(o, col));
+  ctx.fillStyle = g; ctx.fillRect(0, 0, size, size);
+  return new THREE.CanvasTexture(c);
+}
+
+function makeSunRaysTex() {
+  const c = document.createElement("canvas"); c.width = c.height = 256;
+  const ctx = c.getContext("2d"); ctx.translate(128, 128);
+  for (let i = 0; i < 16; i++) {
+    ctx.rotate(Math.PI / 8);
+    const g = ctx.createLinearGradient(0, 0, 0, -124);
+    g.addColorStop(0, "rgba(255,244,196,0.55)");
+    g.addColorStop(0.45, "rgba(253,186,116,0.18)");
+    g.addColorStop(1, "rgba(253,186,116,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(0, -124); ctx.lineTo(6, 0); ctx.closePath(); ctx.fill();
+  }
+  return new THREE.CanvasTexture(c);
+}
+
+function makeMoonTex() {
+  const c = document.createElement("canvas"); c.width = c.height = 256;
+  const ctx = c.getContext("2d");
+  const g = ctx.createRadialGradient(112, 108, 18, 128, 128, 114);
+  g.addColorStop(0, "#ffffff"); g.addColorStop(0.65, "#e2e8f0"); g.addColorStop(0.92, "#94a3b8"); g.addColorStop(1, "rgba(148,163,184,0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(128, 128, 114, 0, Math.PI * 2); ctx.fill();
+  // 은은한 달 크레이터
+  [[96, 102, 22], [156, 94, 15], [146, 152, 26], [94, 156, 13], [124, 124, 11], [166, 128, 10]].forEach(([x, y, r]) => {
+    ctx.fillStyle = "rgba(100,116,139,0.22)";
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  });
+  return new THREE.CanvasTexture(c);
+}
+
 function attachSword(mesh, lv, meta) {
   if (!mesh.userData.body) return;
   if (mesh.userData.sword) mesh.userData.body.remove(mesh.userData.sword);
   const sw = buildSwordMesh(THREE, lv || 0, meta || null);
-  sw.position.set(0.04, 0.52, -0.28);
-  sw.rotation.set(0.08, 0, -0.58);
-  mesh.userData.body.add(sw);
-  mesh.userData.sword = sw;
+  sw.position.set(0.04, 0.52, -0.28); sw.rotation.set(0.08, 0, -0.58);
+  mesh.userData.body.add(sw); mesh.userData.sword = sw;
 }
 
 function makePlayerVisual(avatarCfg, swordLv, swordMeta) {
@@ -24,7 +61,6 @@ function makePlayerVisual(avatarCfg, swordLv, swordMeta) {
   rod.position.set(0.35, 1.35, 0.95); rod.rotation.x = 0.85; rod.visible = false;
   root.userData.body.add(rod); root.userData.rod = rod;
 
-  // 혼돈 피버 납치 시 발밑에 열리는 검붉은 차원 균열 링
   const vortex = new THREE.Mesh(
     new THREE.RingGeometry(0.55, 0.95, 14),
     new THREE.MeshBasicMaterial({ color: 0xf43f5e, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
@@ -36,32 +72,78 @@ function makePlayerVisual(avatarCfg, swordLv, swordMeta) {
 
 export function createSea3D(container, labelsEl) {
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0xffb07c, 0.0085);
+  scene.fog = new THREE.FogExp2(0x1e293b, 0.0072);
 
-  const camera = new THREE.PerspectiveCamera(58, 1, 0.2, 220);
+  const camera = new THREE.PerspectiveCamera(58, 1, 0.2, 240);
   camera.position.set(0, 7.2, 11.4);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.9; // 눈부심 억제
   container.innerHTML = "";
   container.appendChild(renderer.domElement);
 
-  const hemi = new THREE.HemisphereLight(0xffe4c4, 0x1e3a5f, 0.9);
+  const hemi = new THREE.HemisphereLight(0xffe4c4, 0x1e3a5f, 0.8);
   scene.add(hemi);
-  const sunLight = new THREE.DirectionalLight(0xffd29d, 1.8);
+  const sunLight = new THREE.DirectionalLight(0xffd29d, 1.05);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(1024, 1024);
   sunLight.shadow.camera.left = -16; sunLight.shadow.camera.right = 16;
   sunLight.shadow.camera.top = 12; sunLight.shadow.camera.bottom = -12;
   scene.add(sunLight);
 
-  const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(6.8, 24), new THREE.MeshBasicMaterial({ color: 0xfff7cc, fog: false }));
-  const sunHalo = new THREE.Mesh(new THREE.CircleGeometry(14, 24), new THREE.MeshBasicMaterial({ color: 0xfdba74, transparent: true, opacity: 0.35, fog: false }));
-  scene.add(sunDisc, sunHalo);
+  // ── 웅장한 태양 (코어 + 회전 광선 + 외곽 코로나 + 수평선 글로우) ──
+  const sunGroup = new THREE.Group();
+  const sunCore = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: makeRadialTex(256, [[0, "#ffffff"], [0.32, "#fef3c7"], [0.58, "#fbbf24"], [0.82, "rgba(249,115,22,0.45)"], [1, "rgba(249,115,22,0)"]]),
+    transparent: true, fog: false, depthWrite: false
+  }));
+  sunCore.scale.set(22, 22, 1);
+  const sunRaysMat = new THREE.SpriteMaterial({ map: makeSunRaysTex(), transparent: true, blending: THREE.AdditiveBlending, fog: false, depthWrite: false, opacity: 0.85 });
+  const sunRays = new THREE.Sprite(sunRaysMat);
+  sunRays.scale.set(46, 46, 1);
+  const sunAura = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: makeRadialTex(256, [[0, "rgba(253,186,116,0.55)"], [0.45, "rgba(249,115,22,0.22)"], [1, "rgba(234,88,12,0)"]]),
+    transparent: true, blending: THREE.AdditiveBlending, fog: false, depthWrite: false
+  }));
+  sunAura.scale.set(68, 68, 1);
+  sunGroup.add(sunAura, sunRays, sunCore);
+  scene.add(sunGroup);
 
-  // 혼돈 피버 전용: 수평선 위 거대한 3D 관측자의 눈
+  const horizonGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: makeRadialTex(256, [[0, "rgba(254,215,170,0.48)"], [0.5, "rgba(251,146,60,0.18)"], [1, "rgba(251,146,60,0)"]]),
+    transparent: true, blending: THREE.AdditiveBlending, fog: false, depthWrite: false
+  }));
+  horizonGlow.scale.set(170, 34, 1);
+  horizonGlow.position.set(0, 3.5, -104);
+  scene.add(horizonGlow);
+
+  // ── 크레이터 보름달 + 은빛 후광 + 밤하늘 별빛 ──
+  const moonGroup = new THREE.Group();
+  const moonHalo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: makeRadialTex(256, [[0, "rgba(224,242,254,0.42)"], [0.45, "rgba(147,197,253,0.16)"], [1, "rgba(56,189,248,0)"]]),
+    transparent: true, blending: THREE.AdditiveBlending, fog: false, depthWrite: false
+  }));
+  moonHalo.scale.set(40, 40, 1);
+  const moonDisc = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeMoonTex(), transparent: true, fog: false, depthWrite: false }));
+  moonDisc.scale.set(14.5, 14.5, 1);
+  moonGroup.add(moonHalo, moonDisc);
+  scene.add(moonGroup);
+
+  const starPos = [];
+  for (let i = 0; i < 150; i++) {
+    starPos.push((Math.random() - 0.5) * 180, 6 + Math.random() * 34, -92 - Math.random() * 28);
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute("position", new THREE.Float32BufferAttribute(starPos, 3));
+  const starMat = new THREE.PointsMaterial({ color: 0xf8fafc, size: 0.75, transparent: true, opacity: 0.85, fog: false });
+  const stars = new THREE.Points(starGeo, starMat);
+  scene.add(stars);
+
+  // 혼돈 피버 전용 3D 관측자의 눈
   const chaosEye = new THREE.Group();
   chaosEye.position.set(0, 12, -52);
   const sclera = new THREE.Mesh(new THREE.SphereGeometry(7.2, 12, 10), new THREE.MeshBasicMaterial({ color: 0x1e0620, fog: false }));
@@ -70,35 +152,32 @@ export function createSea3D(container, labelsEl) {
   const pupil = new THREE.Mesh(new THREE.BoxGeometry(1.1, 5.2, 0.4), new THREE.MeshBasicMaterial({ color: 0x000000, fog: false }));
   pupil.position.z = 7.2;
   const eyeRing = new THREE.Mesh(new THREE.TorusGeometry(9.6, 0.32, 6, 20), new THREE.MeshBasicMaterial({ color: 0xc084fc, fog: false }));
-  chaosEye.add(sclera, iris, pupil, eyeRing);
-  chaosEye.visible = false;
-  scene.add(chaosEye);
+  chaosEye.add(sclera, iris, pupil, eyeRing); chaosEye.visible = false; scene.add(chaosEye);
 
   // 로우폴리 구름
   const clouds = [];
-  const cloudMat = new THREE.MeshStandardMaterial({ color: 0xfff1e6, flatShading: true, roughness: 0.9 });
+  const cloudMat = new THREE.MeshStandardMaterial({ color: 0xfff1e6, flatShading: true, roughness: 0.95 });
   for (let i = 0; i < 6; i++) {
     const cg = new THREE.Group();
     const b1 = new THREE.Mesh(new THREE.DodecahedronGeometry(2.6, 0), cloudMat);
     const b2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.9, 0), cloudMat);
     b2.position.set(2.2, -0.3, 0); cg.add(b1, b2);
-    cg.position.set(-34 + i * 14, 15 + (i % 3) * 3, -55 - (i % 2) * 14);
+    cg.position.set(-34 + i * 14, 16 + (i % 3) * 3, -62 - (i % 2) * 14);
     scene.add(cg); clouds.push(cg);
   }
 
-  // 각진 로우폴리 바다
-  const seaGeo = new THREE.PlaneGeometry(180, 120, 42, 30);
+  // 각진 로우폴리 바다 (부드러운 윤슬, 눈부심 억제)
+  const seaGeo = new THREE.PlaneGeometry(185, 125, 42, 30);
   seaGeo.rotateX(-Math.PI / 2);
   const seaPos = seaGeo.attributes.position;
   const baseSeaY = Float32Array.from({ length: seaPos.count }, (_, i) => seaPos.getY(i));
-  const seaMat = new THREE.MeshStandardMaterial({ color: 0x0c6b96, roughness: 0.24, metalness: 0.38, flatShading: true });
+  const seaMat = new THREE.MeshStandardMaterial({ color: 0x0c5b82, roughness: 0.48, metalness: 0.16, flatShading: true });
   const seaMesh = new THREE.Mesh(seaGeo, seaMat);
-  seaMesh.position.set(0, -0.95, -62);
-  scene.add(seaMesh);
+  seaMesh.position.set(0, -0.95, -64); scene.add(seaMesh);
 
   // 방파제 광장
   const pier = new THREE.Group();
-  const deckMat = new THREE.MeshStandardMaterial({ color: 0xb47746, flatShading: true, roughness: 0.85 });
+  const deckMat = new THREE.MeshStandardMaterial({ color: 0xb47746, flatShading: true, roughness: 0.88 });
   const deck = new THREE.Mesh(new THREE.BoxGeometry(24, 1.3, 10.2), deckMat);
   deck.position.set(0, -0.65, 0.4); deck.receiveShadow = true; pier.add(deck);
   const plankMat = new THREE.MeshStandardMaterial({ color: 0x9c6236, flatShading: true });
@@ -136,50 +215,71 @@ export function createSea3D(container, labelsEl) {
   bobberMesh.visible = false; scene.add(bobberMesh);
 
   const remoteMeshes = new Map(), labelEls = new Map();
-  let myMesh = null, demoSunrise = false, demoT = 0, chaosMode = false;
+  let myMesh = null, chaosMode = false;
 
   function ensureLabel(key, isMe) {
     if (labelEls.has(key)) return labelEls.get(key);
     const wrap = document.createElement("div");
     wrap.className = "p-tag";
     wrap.innerHTML = `<div class="p-bubble hidden"></div><div class="p-name ${isMe ? "me" : ""}"></div>`;
-    labelsEl.appendChild(wrap);
-    labelEls.set(key, wrap);
-    return wrap;
+    labelsEl.appendChild(wrap); labelEls.set(key, wrap); return wrap;
   }
 
-  function updateSky(dt, t, meX) {
+  function updateSky(t, meX) {
     if (chaosMode) {
-      scene.background = new THREE.Color(0x0b0214);
-      scene.fog.color.setHex(0x22042c);
-      sunLight.color.setHex(0xf43f5e);
-      seaMat.color.setHex(0x3b0764);
-      deckMat.color.setHex(0x2e1065);
-      hemi.intensity = 0.75;
-      sunDisc.visible = false; sunHalo.visible = false;
-      chaosEye.visible = true;
-      eyeRing.rotation.z = t * 0.9;
-      eyeRing.rotation.x = Math.sin(t) * 0.35;
+      scene.background = new THREE.Color(0x0b0214); scene.fog.color.setHex(0x22042c);
+      sunLight.color.setHex(0xf43f5e); sunLight.intensity = 1.1; seaMat.color.setHex(0x3b0764);
+      deckMat.color.setHex(0x2e1065); hemi.intensity = 0.7;
+      sunGroup.visible = false; horizonGlow.visible = false; moonGroup.visible = false; stars.visible = false;
+      chaosEye.visible = true; eyeRing.rotation.z = t * 0.9; eyeRing.rotation.x = Math.sin(t) * 0.35;
       pupil.position.x = Math.max(-2.2, Math.min(2.2, meX * 0.2));
       return;
     }
     chaosEye.visible = false;
     deckMat.color.setHex(0xb47746);
 
-    let elev = demoSunrise ? (-1 + Math.sin(((demoT = (demoT + dt * 0.25) % 1)) * Math.PI) * 14) : getSunInfo(new Date()).elevDeg;
-    const clamped = Math.max(-6, Math.min(48, elev));
-    const rad = clamped * Math.PI / 180;
-    const sy = Math.sin(rad) * 95 + 1.5, sz = -Math.cos(rad) * 95;
-    sunDisc.position.set(0, sy, sz); sunHalo.position.set(0, sy, sz - 0.5);
-    sunDisc.visible = clamped > -4; sunHalo.visible = clamped > -4;
-    sunLight.position.set(0, Math.max(4, sy * 0.35), -26);
+    const now = new Date();
+    const elev = getSunInfo(now).elevDeg;
+    const isNight = elev < -2;
+    const isGolden = elev >= -2 && elev < 16;
 
-    if (clamped < -2) {
-      scene.background = new THREE.Color(0x071126); scene.fog.color.setHex(0x0b1a36); sunLight.color.setHex(0x93c5fd); seaMat.color.setHex(0x082f49); hemi.intensity = 0.55;
-    } else if (clamped < 15) {
-      scene.background = new THREE.Color(0xfb9260); scene.fog.color.setHex(0xfdba8c); sunLight.color.setHex(0xffc87c); seaMat.color.setHex(0x0f5f8a); hemi.intensity = 0.95;
+    // 태양 배치 (화면 상단 안쪽에 안정적으로 걸리게 매핑)
+    const sunY = 4.2 + Math.max(-4, Math.min(45, elev)) * 0.38;
+    const hrRatio = (now.getHours() + now.getMinutes() / 60 - 12) / 6;
+    const sunX = Math.max(-18, Math.min(18, hrRatio * 14));
+    sunGroup.position.set(sunX, sunY, -98);
+    sunGroup.visible = elev > -5;
+    sunRaysMat.rotation = t * 0.08;
+    horizonGlow.position.set(sunX * 0.6, 3.8, -104);
+    horizonGlow.visible = isGolden;
+
+    // 달 & 별 배치 (밤에 바다 위로 부드럽게 떠오름)
+    const moonDepth = Math.max(0, Math.min(45, -elev));
+    const moonY = 7.5 + moonDepth * 0.32;
+    const moonX = Math.sin((now.getHours() + now.getMinutes() / 60) * 0.26) * 14;
+    moonGroup.position.set(moonX, moonY, -96);
+    moonGroup.visible = elev < 3;
+    stars.visible = elev < 1;
+    starMat.opacity = isNight ? 0.65 + Math.sin(t * 2.2) * 0.2 : 0.25;
+
+    if (isNight) {
+      scene.background = new THREE.Color(0x071329); scene.fog.color.setHex(0x0d1f3d);
+      sunLight.color.setHex(0x93c5fd); sunLight.intensity = 0.68;
+      sunLight.position.set(moonX * 0.3, 14, -26);
+      seaMat.color.setHex(0x0b3556); hemi.intensity = 0.52;
+      cloudMat.color.setHex(0x334155);
+    } else if (isGolden) {
+      scene.background = new THREE.Color(0xe88358); scene.fog.color.setHex(0xf3a377);
+      sunLight.color.setHex(0xffbe76); sunLight.intensity = 0.92;
+      sunLight.position.set(sunX * 0.3, 9, -28);
+      seaMat.color.setHex(0x0f567a); hemi.intensity = 0.78;
+      cloudMat.color.setHex(0xffd7ba);
     } else {
-      scene.background = new THREE.Color(0x38bdf8); scene.fog.color.setHex(0xbae6fd); sunLight.color.setHex(0xfff8e1); seaMat.color.setHex(0x0284c7); hemi.intensity = 1.1;
+      scene.background = new THREE.Color(0x38bdf8); scene.fog.color.setHex(0x93d5f8);
+      sunLight.color.setHex(0xfff5db); sunLight.intensity = 1.05;
+      sunLight.position.set(sunX * 0.3, 18, -22);
+      seaMat.color.setHex(0x0c6b96); hemi.intensity = 0.9;
+      cloudMat.color.setHex(0xf8fafc);
     }
   }
 
@@ -217,17 +317,16 @@ export function createSea3D(container, labelsEl) {
   return {
     setMyVisual(av, lv, sw) { if (myMesh) scene.remove(myMesh); myMesh = makePlayerVisual(av, lv, sw); scene.add(myMesh); },
     setChaosMode(on) { chaosMode = !!on; },
-    toggleSunriseDemo() { demoSunrise = !demoSunrise; demoT = 0.28; return demoSunrise; },
     resize,
     render(t, dt, me, bobber, remotes) {
-      updateSky(dt, t, me.x);
-      const waveAmp = chaosMode ? 0.55 : 0.22, waveSpd = chaosMode ? 4.4 : 2.1;
+      updateSky(t, me.x);
+      const waveAmp = chaosMode ? 0.55 : 0.22, waveSpd = chaosMode ? 4.4 : 2.0;
       for (let i = 0; i < seaPos.count; i++) {
         const vx = seaPos.getX(i), vz = seaPos.getZ(i);
-        seaPos.setY(i, baseSeaY[i] + Math.sin(vx * 0.22 + t * waveSpd) * waveAmp + Math.cos(vz * 0.26 + t * 1.7) * 0.18);
+        seaPos.setY(i, baseSeaY[i] + Math.sin(vx * 0.22 + t * waveSpd) * waveAmp + Math.cos(vz * 0.26 + t * 1.7) * 0.16);
       }
       seaPos.needsUpdate = true;
-      clouds.forEach((c, i) => { c.visible = !chaosMode; c.position.x += dt * (0.45 + (i % 3) * 0.15); if (c.position.x > 46) c.position.x = -46; });
+      clouds.forEach((c, i) => { c.visible = !chaosMode; c.position.x += dt * (0.4 + (i % 3) * 0.15); if (c.position.x > 46) c.position.x = -46; });
 
       if (myMesh) {
         myMesh.position.set(me.x, 0, me.z); myMesh.rotation.y = me.rot;
