@@ -11,17 +11,15 @@ import { runSuctionSequence, runBanishSequence, rollAbyssLoot, openChaosQuiz } f
 
 const $ = (id) => document.getElementById(id);
 
-// 기본 어망 50칸 시작 → +5칸씩 고가 확장 (최대 100칸)
 const BASE_BAG_CAP = 50, MAX_BAG_CAP = 100;
 const BAG_UPGRADE_COSTS = [300000, 600000, 1200000, 2500000, 5000000, 9000000, 15000000, 25000000, 40000000, 60000000];
 const CAST_MS = 600, YANK_MS = 950;
 
 let sea3d = null, active = false, rafId = 0, initialized = false;
 let curUser = null, onExitCb = null, lastZoneId = "";
-let basket = [], biteTimer = null, goldenTimer = null, recastTimer = null, splashTimer = null, chatClearTimer = null;
+let basket = [], biteTimer = null, goldenTimer = null, recastTimer = null, splashTimer = null, quizTimer = null, chatClearTimer = null;
 let myRef = null, groupFeverRef = null, unsubList = [], lastSendAt = 0, pingMs = 0, timeOffset = 0;
 
-// A안(히든 개인 게이지) + B안(1/4 속도 히든 공용 게이지) — 전부 화면 비표시
 let chaosMode = false, transitioning = false, personalFever = 0, lastWaveId = null;
 let chaosStreak = 0, quizOpen = false;
 const chaosState = { biting: false, tension: 0 };
@@ -48,7 +46,7 @@ function playSeaSfx(type) {
 function getBagCap() { return Math.max(BASE_BAG_CAP, Math.min(MAX_BAG_CAP, (curUser && curUser.bagCap) || BASE_BAG_CAP)); }
 function getBagCost(cap) { return cap >= MAX_BAG_CAP ? 0 : (BAG_UPGRADE_COSTS[Math.floor((cap - BASE_BAG_CAP) / 5)] || 60000000); }
 function logSea(msg) { $("sea-log").textContent = msg; }
-function clearFishTimers() { clearTimeout(biteTimer); clearTimeout(goldenTimer); clearTimeout(recastTimer); clearTimeout(splashTimer); }
+function clearFishTimers() { clearTimeout(biteTimer); clearTimeout(goldenTimer); clearTimeout(recastTimer); clearTimeout(splashTimer); clearTimeout(quizTimer); }
 
 function startAnim(type, dur, catchCol = 0x38bdf8) {
   me.anim = type; me.animStart = performance.now(); me.animDur = dur; me.animT = 0; me.catchCol = catchCol;
@@ -157,7 +155,6 @@ function connectMultiplayer() {
     if (s.val() === true) { onDisconnect(myRef).remove().catch(() => {}); sendPacket(0, 0, true); }
   }));
 
-  // B안 히든 공용 게이지 (100% 도달 시 서해안 일반 유저 전원 동시 혼돈 진입)
   unsubList.push(onValue(groupFeverRef, (snap) => {
     const d = snap.val() || { val: 0, waveId: 0 };
     if (lastWaveId === null) lastWaveId = d.waveId || 0;
@@ -286,7 +283,6 @@ function completeCatch(isGolden) {
   sea3d.triggerSplash(bobber.x); playSeaSfx("catch"); startAnim("yank", YANK_MS, catchCol);
   if (basket.length < cap) basket.unshift(fish);
 
-  // 히든 개인(일반 +2 / 고급·황금 +5 / 전설 +15) + 히든 공용(정확히 1/4 가산)
   const gain = fish.grade === "전설" ? 15 : (fish.grade === "고급" || isGolden) ? 5 : 2;
   personalFever = Math.min(100, personalFever + gain);
   addGroupFever(gain / 4);
@@ -343,13 +339,15 @@ function handleChaosCast() {
       chaosStreak++; refreshSeaUI();
       if (chaosStreak >= 2 || Math.random() < 0.45) {
         chaosStreak = 0; quizOpen = true;
-        setTimeout(() => {
-          if (!active || !chaosMode) return;
-          openChaosQuiz(async (bonus) => {
-            quizOpen = false; curUser.gold += bonus;
-            logSea(`👁️ 관측자 시험 통과! 보너스 +${bonus.toLocaleString()}G`);
-            refreshSeaUI(); await saveUserData(curUser).catch(() => {});
-          }, () => { quizOpen = false; exitChaosFever(); });
+        quizTimer = setTimeout(() => {
+          if (!active || !chaosMode) { quizOpen = false; return; }
+          try {
+            openChaosQuiz(async (bonus) => {
+              quizOpen = false; curUser.gold += bonus;
+              logSea(`👁️ 관측자 시험 통과! 보너스 +${bonus.toLocaleString()}G`);
+              refreshSeaUI(); await saveUserData(curUser).catch(() => {});
+            }, () => { quizOpen = false; exitChaosFever(); });
+          } catch (_) { quizOpen = false; }
         }, YANK_MS + 50);
       }
     }
@@ -479,5 +477,6 @@ export function leaveWestSea() {
   $("chaos-quiz-modal").classList.add("hidden"); $("suction-overlay").classList.add("hidden");
   unsubList.forEach((u) => { try { u(); } catch (_) {} }); unsubList = [];
   if (myRef) { remove(myRef).catch(() => {}); myRef = null; }
-  remotes.clear(); $("sea-labels").innerHTML = "";
+  remotes.clear();
+  Array.from($("sea-labels").children).forEach((el) => { el.style.display = "none"; });
 }
