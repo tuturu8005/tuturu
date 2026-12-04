@@ -5,6 +5,38 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>평범한 낚시꾼이 지구를 지키는 용사가 된 건에 대하여</title>
   <link rel="stylesheet" href="style.css">
+  <style>
+    /* v1.1 전용 확장 스타일 */
+    .ver-btn { margin-top: 6px; font-size: 12px; padding: 8px 12px; opacity: 0.92; }
+    .btn-mute { cursor: pointer; min-width: 34px; text-align: center; }
+    .sys-line { color: #fde047 !important; font-weight: 800; background: rgba(250, 204, 21, 0.12); padding: 2px 6px; border-radius: 6px; }
+    .chaos-warn { background: rgba(159, 18, 57, 0.92); border: 1px solid #fb7185; color: #fff1f2; font-size: 12px; font-weight: 900; padding: 5px 10px; border-radius: 99px; text-align: center; box-shadow: 0 0 14px rgba(244, 63, 94, 0.65); }
+    .quiz-canvas { display: block; margin: 6px auto; background: rgba(15, 23, 42, 0.9); border: 1px solid #c084fc; border-radius: 10px; max-width: 100%; }
+    .quiz-options.odd-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .odd-btn { font-size: 24px !important; padding: 12px 0 !important; }
+    .pn-list-wrap { max-height: 54vh; overflow-y: auto; text-align: left; display: flex; flex-direction: column; gap: 10px; margin: 10px 0; }
+    .pn-block { background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 12px; padding: 10px; }
+    .pn-head { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; margin-bottom: 6px; font-size: 12px; }
+    .pn-head b { color: #38bdf8; font-size: 13px; }
+    .pn-head small { margin-left: auto; color: #94a3b8; font-size: 10px; }
+    .pn-list { padding-left: 16px; font-size: 11px; color: #e2e8f0; display: flex; flex-direction: column; gap: 4px; line-height: 1.4; }
+    .codex-body { max-height: 56vh; overflow-y: auto; margin: 8px 0; }
+    .codex-sum { font-size: 11px; color: #fde047; font-weight: 700; margin-bottom: 8px; text-align: center; }
+    .codex-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .codex-card { background: rgba(30, 41, 59, 0.82); border: 1px solid #334155; border-radius: 10px; padding: 7px 5px; text-align: center; display: flex; flex-direction: column; gap: 2px; font-size: 10px; }
+    .codex-card.got { border-color: #38bdf8; }
+    .codex-card.lock { opacity: 0.45; }
+    .codex-card b { font-size: 11px; color: #f8fafc; }
+    .cx-top { display: flex; justify-content: space-between; align-items: center; font-size: 15px; padding: 0 2px; }
+    .cx-top small { font-size: 9px; color: #94a3b8; }
+    .codex-sword-list { display: flex; flex-direction: column; gap: 6px; }
+    .cx-sw-row { display: flex; justify-content: space-between; align-items: center; background: rgba(30, 41, 59, 0.8); border: 1px solid #334155; border-radius: 10px; padding: 7px 10px; font-size: 12px; }
+    .cx-sw-row.got { border-color: #facc15; }
+    .cx-sw-row.lock { opacity: 0.48; }
+    .cx-sw-row small { color: #94a3b8; font-size: 10px; }
+    .cx-els { display: flex; gap: 3px; font-size: 13px; }
+    .cx-els span.off { opacity: 0.2; filter: grayscale(1); }
+  </style>
 </head>
 <body>
   <!-- 1. 로그인 화면 -->
@@ -17,8 +49,18 @@
       <input id="inp-pw" type="text" placeholder="비밀번호 (4자 이상 · 그대로 보임)" maxlength="16" autocomplete="off" autocapitalize="off">
       <div id="login-err" class="err-msg"></div>
       <button id="btn-login" class="btn primary">입장 / 자동가입</button>
+      <button id="btn-open-patch" class="btn ghost ver-btn">📋 v1.1 패치노트</button>
     </div>
   </section>
+
+  <!-- 패치노트 모달 -->
+  <div id="patch-modal" class="modal hidden">
+    <div class="card modal-card">
+      <h2>📋 업데이트 패치노트</h2>
+      <div id="patch-list" class="pn-list-wrap"></div>
+      <button id="btn-close-patch" class="btn ghost full">닫기</button>
+    </div>
+  </div>
 
   <!-- 2. 3D 로우폴리 아바타 설정 화면 -->
   <section id="screen-avatar" class="screen">
@@ -46,12 +88,16 @@
       <div class="bar-group">
         <a href="../index.html" class="pill">← 로비</a>
         <button id="btn-open-rank" class="pill rank-pill">🏆 랭킹</button>
+        <button id="btn-open-codex" class="pill">📖 도감</button>
       </div>
-      <button id="btn-open-avatar" class="pill nick-pill" title="아바타 변경 (50,000G)">🎭 <span id="home-nick">용사</span></button>
-      <span id="home-gold" class="pill gold">100,000 G</span>
+      <div class="bar-group">
+        <button id="btn-open-avatar" class="pill nick-pill" title="아바타 변경 (50,000G)">🎭 <span id="home-nick">용사</span></button>
+        <button class="pill btn-mute">🔊</button>
+        <span id="home-gold" class="pill gold">100,000 G</span>
+      </div>
     </header>
 
-    <div id="sword-ticker" class="sword-ticker">📢 누군가 전설의 검을 띄우면 여기에 표시됩니다</div>
+    <div id="sword-ticker" class="sword-ticker">📢 실시간 강화 전광판 (+1강부터 모두 표시됩니다)</div>
 
     <div class="sword-header">
       <div id="sword-badge" class="sword-badge">+0 썩은 나뭇가지</div>
@@ -68,12 +114,12 @@
       </div>
     </div>
 
-    <div id="enhance-log" class="log-bar">0강도 0G 판매로 12종 무기·속성을 다시 뽑을 수 있어요!</div>
+    <div id="enhance-log" class="log-bar">0강 교체로 12종 무기·8대 속성을 뽑아보세요!</div>
 
     <div class="home-actions">
       <div class="main-row">
         <button id="btn-enhance" class="btn enhance">⚒️ 검 강화하기<small id="enh-cost">100 G</small></button>
-        <button id="btn-sell-sword" class="btn ghost">🔄 0G 판매<small>새 검 뽑기</small></button>
+        <button id="btn-sell-sword" class="btn ghost">🔄 0G 교체<small>새 검 뽑기 (4초)</small></button>
       </div>
       <button id="btn-open-map" class="btn sea-hero">
         <span>🗺️ 낚시터 가기</span>
@@ -90,16 +136,30 @@
     </div>
   </section>
 
-  <!-- 검 강화 유저 랭킹 모달 -->
+  <!-- 랭킹 모달 (최고 강화 / 현재 검 / 대어 랭킹) -->
   <div id="rank-modal" class="modal hidden">
     <div class="card modal-card">
-      <h2>🏆 검 강화 용사 랭킹</h2>
+      <h2>🏆 명예의 전당</h2>
       <div class="rank-tabs">
-        <button id="tab-rank-max" class="tab-btn on">최고 강화 기록</button>
-        <button id="tab-rank-cur" class="tab-btn">현재 보유 검</button>
+        <button id="tab-rank-max" class="tab-btn on">최고 강화</button>
+        <button id="tab-rank-cur" class="tab-btn">현재 검</button>
+        <button id="tab-rank-fish" class="tab-btn">🐟 대어</button>
       </div>
       <div id="rank-list" class="rank-list">불러오는 중...</div>
       <button id="btn-close-rank" class="btn ghost full">닫기</button>
+    </div>
+  </div>
+
+  <!-- 도감 모달 (물고기 도감 / 무기 도감) -->
+  <div id="codex-modal" class="modal hidden">
+    <div class="card modal-card">
+      <h2>📖 용사의 도감</h2>
+      <div class="rank-tabs">
+        <button id="tab-codex-fish" class="tab-btn on">🐟 물고기 도감</button>
+        <button id="tab-codex-sword" class="tab-btn">⚔️ 무기 도감</button>
+      </div>
+      <div id="codex-body" class="codex-body"></div>
+      <button id="btn-close-codex" class="btn ghost full">닫기</button>
     </div>
   </div>
 
@@ -132,7 +192,7 @@
     </div>
   </div>
 
-  <!-- 5. 3D 로우폴리 서해안 낚시터 (피버 버튼 & 게이지 완전 숨김) -->
+  <!-- 5. 3D 로우폴리 서해안 낚시터 -->
   <section id="screen-sea" class="screen sea-screen">
     <div id="sea-canvas-wrap" class="sea-canvas-wrap"></div>
     <div id="sea-labels" class="sea-labels"></div>
@@ -146,12 +206,16 @@
       <div class="top-bar">
         <button id="btn-sea-back" class="pill">← 검 키우기</button>
         <span id="sea-online" class="pill">접속 1명</span>
-        <span id="sea-gold" class="pill gold">100,000 G</span>
+        <div class="bar-group">
+          <button class="pill btn-mute">🔊</button>
+          <span id="sea-gold" class="pill gold">100,000 G</span>
+        </div>
       </div>
       <div class="sea-sub-bar">
         <span id="sea-env" class="pill sm">⚓ 부둣가 선착장</span>
       </div>
       <div id="sea-chaos-who" class="fever-wrap hidden" style="color:#fda4af;justify-content:center;cursor:pointer;"></div>
+      <div id="sea-chaos-warn" class="chaos-warn hidden"></div>
       <div id="sea-ticker" class="sea-ticker hidden"></div>
     </div>
 
@@ -169,7 +233,7 @@
     </div>
 
     <div class="sea-bottom">
-      <div id="sea-log" class="sea-log">부둣가 · 갯벌(슬로우) · 갯바위(+행운)를 자유롭게 걸어보세요!</div>
+      <div id="sea-log" class="sea-log">부둣가(빠른입질) · 갯벌(특산/심연) · 갯바위(대어/행운)</div>
       <div id="sea-basket" class="sea-basket"></div>
       <div id="sea-chat-log" class="chat-log sea-chat-log"></div>
       <div class="chat-form">
