@@ -58,7 +58,6 @@ function makePlayerVisual(avatarCfg, swordLv, swordMeta) {
   sw.position.set(0.04, 0.52, -0.28); sw.rotation.set(0.08, 0, -0.58);
   root.userData.body.add(sw); root.userData.sword = sw;
 
-  // 손잡이 피벗 낚싯대 + 끝점(낚싯줄 연결용)
   const rodPivot = new THREE.Group();
   rodPivot.position.set(0.36, 0.54, 0.22);
   const rodMesh = new THREE.Mesh(
@@ -194,13 +193,12 @@ export function createSea3D(container, labelsEl) {
   });
   scene.add(coast);
 
-  // ── 찌 · 3D 낚싯줄 · 물보라 링 · 튀어 오르는 3D 물고기 ──
+  // 찌 · 3D 낚싯줄 · 물보라 링 · 튀어 오르는 3D 물고기
   const bobberMesh = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 0.35, flatShading: true }));
   bobberMesh.visible = false; scene.add(bobberMesh);
-
   const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
-  const lineMat = new THREE.LineBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.78 });
-  const fishingLine = new THREE.Line(lineGeo, lineMat); fishingLine.visible = false; scene.add(fishingLine);
+  const fishingLine = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.78 }));
+  fishingLine.visible = false; scene.add(fishingLine);
 
   const splashMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, side: THREE.DoubleSide, transparent: true, opacity: 0 });
   const splashRing = new THREE.Mesh(new THREE.RingGeometry(0.25, 0.55, 16), splashMat);
@@ -214,8 +212,6 @@ export function createSea3D(container, labelsEl) {
 
   const remoteMeshes = new Map(), labelEls = new Map();
   let myMesh = null, chaosMode = false, splashT = 1, splashX = 0;
-
-  function triggerSplash(x) { splashX = x; splashT = 0; }
 
   function ensureLabel(key, isMe) {
     if (labelEls.has(key)) return labelEls.get(key);
@@ -271,49 +267,35 @@ export function createSea3D(container, labelsEl) {
   };
   window.addEventListener("resize", resize); resize();
 
-  // 캐릭터 + 낚싯대 던지기(cast) / 챔질(yank) / 입질 떨림 애니메이션
   function animateAvatar(mesh, walk, casting, isFever, anim, animT, biting, t) {
     const u = mesh.userData;
     const sw = walk > 0 ? Math.sin(walk) * 0.5 : 0;
     u.leftLeg.rotation.x = sw; u.rightLeg.rotation.x = -sw;
-    u.leftArm.rotation.x = -sw * 0.7;
-    u.body.rotation.x = 0;
-
+    u.leftArm.rotation.x = -sw * 0.7; u.body.rotation.x = 0;
     let hop = walk > 0 ? Math.abs(Math.sin(walk)) * 0.22 : Math.sin(t * 2.5) * 0.025;
-    let showRod = !!casting || anim === "cast" || anim === "yank";
+    const showRod = !!casting || anim === "cast" || anim === "yank";
 
     if (anim === "cast") {
       if (animT < 0.35) {
         const k = animT / 0.35;
-        u.rodPivot.rotation.x = 0.35 - k * 1.15; // 뒤로 힘껏 젖힘
-        u.rightArm.rotation.x = -1.2 - k * 1.1;
-        u.body.rotation.x = -0.18 * k;
+        u.rodPivot.rotation.x = 0.35 - k * 1.15; u.rightArm.rotation.x = -1.2 - k * 1.1; u.body.rotation.x = -0.18 * k;
       } else {
         const k = Math.min(1, (animT - 0.35) / 0.35);
-        u.rodPivot.rotation.x = -0.8 + k * 1.95; // 앞으로 휙 투척!
-        u.rightArm.rotation.x = -2.3 + k * 1.45;
-        u.body.rotation.x = -0.18 + k * 0.28;
+        u.rodPivot.rotation.x = -0.8 + k * 1.95; u.rightArm.rotation.x = -2.3 + k * 1.45; u.body.rotation.x = -0.18 + k * 0.28;
       }
     } else if (anim === "yank") {
       if (animT < 0.25) {
         const k = animT / 0.25;
-        u.rodPivot.rotation.x = 1.05 - k * 1.95; // 강하게 챔질!
-        u.rightArm.rotation.x = -0.9 - k * 1.4;
-        u.body.rotation.x = -0.26 * k;
+        u.rodPivot.rotation.x = 1.05 - k * 1.95; u.rightArm.rotation.x = -0.9 - k * 1.4; u.body.rotation.x = -0.26 * k;
         hop = Math.sin(k * Math.PI) * 0.22;
       } else {
         const k = Math.min(1, (animT - 0.25) / 0.75);
-        u.rodPivot.rotation.x = -0.9 + k * 1.3;
-        u.rightArm.rotation.x = -2.3 + k * 1.2;
-        u.body.rotation.x = -0.26 * (1 - k);
+        u.rodPivot.rotation.x = -0.9 + k * 1.3; u.rightArm.rotation.x = -2.3 + k * 1.2; u.body.rotation.x = -0.26 * (1 - k);
       }
     } else if (casting) {
-      const twitch = biting ? Math.sin(t * 28) * 0.16 : Math.sin(t * 2.2) * 0.03;
-      u.rodPivot.rotation.x = 1.05 + twitch;
-      u.rightArm.rotation.x = -0.92 + twitch * 0.6;
-    } else {
-      u.rightArm.rotation.x = sw * 0.7;
-    }
+      const tw = biting ? Math.sin(t * 28) * 0.16 : Math.sin(t * 2.2) * 0.03;
+      u.rodPivot.rotation.x = 1.05 + tw; u.rightArm.rotation.x = -0.92 + tw * 0.6;
+    } else u.rightArm.rotation.x = sw * 0.7;
 
     u.body.position.y = hop;
     if (u.rodPivot) u.rodPivot.visible = showRod;
@@ -329,7 +311,7 @@ export function createSea3D(container, labelsEl) {
     el.style.left = `${(projVec.x * 0.5 + 0.5) * window.innerWidth}px`;
     el.style.top = `${(-projVec.y * 0.5 + 0.5) * window.innerHeight}px`;
     const tag = swordLv > 0 ? `+${swordLv} ${nick}` : nick;
-    el.querySelector(".p-name").textContent = isFever ? `👁️ ${tag} [혼돈]` : tag;
+    el.querySelector(".p-name").textContent = isFever ? `👁️ ${tag}` : tag;
     const bub = el.querySelector(".p-bubble");
     if (chatText) { bub.textContent = chatText; bub.classList.remove("hidden"); } else bub.classList.add("hidden");
   }
@@ -337,7 +319,7 @@ export function createSea3D(container, labelsEl) {
   return {
     setMyVisual(av, lv, sw) { if (myMesh) scene.remove(myMesh); myMesh = makePlayerVisual(av, lv, sw); scene.add(myMesh); },
     setChaosMode(on) { chaosMode = !!on; },
-    triggerSplash,
+    triggerSplash(x) { splashX = x; splashT = 0; },
     resize,
     render(t, dt, me, bobber, remotes) {
       camera.position.x += (me.x - camera.position.x) * Math.min(1, dt * 8);
@@ -360,38 +342,25 @@ export function createSea3D(container, labelsEl) {
         projectLabel("__me__", myMesh, me.nick, me.swordLv, me.chat, true, chaosMode);
       }
 
-      // 찌 · 포물선 투척 · 튀어 오르는 3D 물고기 · 3D 낚싯줄
       let lineEnd = null;
-      fishMesh.visible = false;
-      bobberMesh.visible = false;
-
+      fishMesh.visible = false; bobberMesh.visible = false;
       if (me.anim === "cast" && myMesh) {
         myMesh.userData.rodTip.getWorldPosition(tipVec);
         const f = Math.max(0, Math.min(1, ((me.animT || 0) - 0.35) / 0.65));
         bobberMesh.visible = true;
         if (f <= 0) bobberMesh.position.copy(tipVec);
-        else {
-          const bx = THREE.MathUtils.lerp(tipVec.x, bobber.x, f);
-          const bz = THREE.MathUtils.lerp(tipVec.z, -7.4, f);
-          const by = THREE.MathUtils.lerp(tipVec.y, -0.75, f) + Math.sin(f * Math.PI) * 2.5;
-          bobberMesh.position.set(bx, by, bz);
-        }
+        else bobberMesh.position.set(THREE.MathUtils.lerp(tipVec.x, bobber.x, f), THREE.MathUtils.lerp(tipVec.y, -0.75, f) + Math.sin(f * Math.PI) * 2.5, THREE.MathUtils.lerp(tipVec.z, -7.4, f));
         bobberMesh.material.color.setHex(chaosMode ? 0xe879f9 : 0xef4444);
         lineEnd = bobberMesh.position;
       } else if (me.anim === "yank" && myMesh) {
         const k = Math.min(1, (me.animT || 0) / 0.85);
-        fishMesh.visible = true;
-        fishMat.color.setHex(me.catchCol || 0x38bdf8);
-        const fx = THREE.MathUtils.lerp(bobber.x, me.x, k);
-        const fz = THREE.MathUtils.lerp(-7.4, me.z, k);
-        const fy = THREE.MathUtils.lerp(-0.7, myGroundY + 1.15, k) + Math.sin(k * Math.PI) * 3.1;
-        fishMesh.position.set(fx, fy, fz);
+        fishMesh.visible = true; fishMat.color.setHex(me.catchCol || 0x38bdf8);
+        fishMesh.position.set(THREE.MathUtils.lerp(bobber.x, me.x, k), THREE.MathUtils.lerp(-0.7, myGroundY + 1.15, k) + Math.sin(k * Math.PI) * 3.1, THREE.MathUtils.lerp(-7.4, me.z, k));
         fishMesh.rotation.set(k * 9, t * 8, Math.sin(t * 25) * 0.5);
         lineEnd = fishMesh.position;
       } else if (bobber.active) {
         bobberMesh.visible = true;
-        const bobAmp = bobber.golden || bobber.biting ? 0.24 : 0.08;
-        bobberMesh.position.set(bobber.x, -0.75 + Math.sin(t * (bobber.golden || bobber.biting ? 20 : 4)) * bobAmp, -7.4);
+        bobberMesh.position.set(bobber.x, -0.75 + Math.sin(t * (bobber.golden || bobber.biting ? 20 : 4)) * (bobber.golden || bobber.biting ? 0.24 : 0.08), -7.4);
         bobberMesh.material.color.setHex(chaosMode ? 0xe879f9 : bobber.golden ? 0xfde047 : 0xef4444);
         lineEnd = bobberMesh.position;
       }
@@ -399,24 +368,20 @@ export function createSea3D(container, labelsEl) {
       if (lineEnd && myMesh && myMesh.userData.rodPivot.visible) {
         myMesh.userData.rodTip.getWorldPosition(tipVec);
         const pos = lineGeo.attributes.position;
-        pos.setXYZ(0, tipVec.x, tipVec.y, tipVec.z);
-        pos.setXYZ(1, lineEnd.x, lineEnd.y, lineEnd.z);
-        pos.needsUpdate = true;
-        fishingLine.visible = true;
+        pos.setXYZ(0, tipVec.x, tipVec.y, tipVec.z); pos.setXYZ(1, lineEnd.x, lineEnd.y, lineEnd.z);
+        pos.needsUpdate = true; fishingLine.visible = true;
       } else fishingLine.visible = false;
 
-      // 물보라 링 애니메이션
       if (splashT < 1) {
         splashT = Math.min(1, splashT + dt * 2.2);
-        splashRing.visible = true;
-        splashRing.position.set(splashX, -0.78, -7.4);
-        const sc = 0.6 + splashT * 3.4;
-        splashRing.scale.set(sc, sc, 1);
-        splashMat.opacity = (1 - splashT) * 0.85;
+        splashRing.visible = true; splashRing.position.set(splashX, -0.78, -7.4);
+        const sc = 0.6 + splashT * 3.4; splashRing.scale.set(sc, sc, 1); splashMat.opacity = (1 - splashT) * 0.85;
       } else splashRing.visible = false;
 
+      // 일반 ↔ 혼돈 차원 분리: 같은 차원에 있는 사람끼리만 3D 화면·말풍선 표시
       const alive = new Set();
       remotes.forEach((p, key) => {
+        if (chaosMode !== !!p.fever) return;
         alive.add(key);
         const sig = `${p.av?.species}_${p.av?.color}_${p.av?.hat}_${p.lv}_${p.sw?.element}`;
         let rm = remoteMeshes.get(key);
