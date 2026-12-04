@@ -21,11 +21,11 @@
     </div>
   </section>
 
-  <!-- 2. 3D 로우폴리 아바타 생성/변경 화면 -->
+  <!-- 2. 3D 로우폴리 아바타 설정 화면 -->
   <section id="screen-avatar" class="screen">
     <header class="top-bar">
       <span class="pill title-pill">🎭 아바타 설정</span>
-      <span id="avatar-gold" class="pill gold">1,000 G</span>
+      <span id="avatar-gold" class="pill gold">1,500 G</span>
       <button id="btn-cancel-avatar" class="pill hidden">닫기</button>
     </header>
     <div id="avatar-stage" class="stage-box small"></div>
@@ -44,51 +44,64 @@
   <!-- 3. 검 키우기 메인 홈 -->
   <section id="screen-home" class="screen">
     <header class="top-bar">
-      <a href="../index.html" class="pill">← 로비</a>
+      <div class="bar-group">
+        <a href="../index.html" class="pill">← 로비</a>
+        <button id="btn-open-rank" class="pill rank-pill">🏆 랭킹</button>
+      </div>
       <button id="btn-open-avatar" class="pill nick-pill" title="아바타 변경 (50,000G)">🎭 <span id="home-nick">용사</span></button>
-      <span id="home-gold" class="pill gold">1,000 G</span>
+      <span id="home-gold" class="pill gold">1,500 G</span>
     </header>
 
-    <!-- 실시간 강화 전광판 -->
     <div id="sword-ticker" class="sword-ticker">📢 누군가 전설의 검을 띄우면 여기에 표시됩니다</div>
 
     <div class="sword-header">
-      <div id="sword-badge" class="sword-badge">+0 나무 몽둥이</div>
+      <div id="sword-badge" class="sword-badge">+0 썩은 나뭇가지</div>
       <div id="sword-sub" class="sword-sub">몽둥이 계열 · 무속성</div>
       <div id="sword-stats" class="sword-stats">공격력 10 · 성공 95% · 파괴 0%</div>
     </div>
 
-    <!-- 계열·속성별 검 일러스트 스테이지 -->
     <div id="sword-stage" class="sword-stage"></div>
-    <div id="enhance-log" class="log-bar">0강도 0G 판매로 새 계열·속성을 다시 뽑을 수 있어요!</div>
+    <div id="enhance-log" class="log-bar">0강도 0G 판매로 12종 무기·속성을 다시 뽑을 수 있어요!</div>
 
     <div class="home-actions">
       <div class="main-row">
         <button id="btn-enhance" class="btn enhance">⚒️ 검 강화하기<small id="enh-cost">100 G</small></button>
-        <button id="btn-sell-sword" class="btn ghost">🔄 0G 재뽑기<small id="sell-val">0 G</small></button>
+        <button id="btn-sell-sword" class="btn ghost">🔄 0G 판매<small>새 검 뽑기</small></button>
       </div>
       <button id="btn-open-map" class="btn sea-hero">
         <span>🗺️ 대한민국 낚시터 가기</span>
-        <small>🌊 서해안 실시간 낚시 · 골드 수급 · 1월 1일 해돋이</small>
+        <small>🌊 3D 서해안 방파제 · 골드 수급 · 1월 1일 해돋이</small>
       </button>
     </div>
 
-    <!-- 홈 실시간 채팅창 -->
     <div class="home-chat">
       <div id="home-chat-log" class="chat-log"></div>
       <div class="chat-form">
-        <input id="home-chat-inp" placeholder="채팅 입력 (낚시터와 실시간 연동)" maxlength="45">
+        <input id="home-chat-inp" placeholder="채팅 입력 (서해안 낚시터와 실시간 연동)" maxlength="45">
         <button id="btn-home-chat" class="btn sea mini">전송</button>
       </div>
     </div>
   </section>
+
+  <!-- 검 강화 유저 랭킹 모달 -->
+  <div id="rank-modal" class="modal hidden">
+    <div class="card modal-card rank-card">
+      <h2>🏆 검 강화 용사 랭킹</h2>
+      <div class="rank-tabs">
+        <button id="tab-rank-max" class="tab-btn on">최고 강화 기록</button>
+        <button id="tab-rank-cur" class="tab-btn">현재 보유 검</button>
+      </div>
+      <div id="rank-list" class="rank-list">불러오는 중...</div>
+      <button id="btn-close-rank" class="btn ghost full">닫기</button>
+    </div>
+  </div>
 
   <!-- 4. 대한민국 지도 (서버 선택) -->
   <section id="screen-map" class="screen">
     <header class="top-bar">
       <button id="btn-map-back" class="pill">← 검 키우기</button>
       <span class="pill title-pill">🗺️ 대한민국 낚시터</span>
-      <span id="map-gold" class="pill gold">1,000 G</span>
+      <span id="map-gold" class="pill gold">1,500 G</span>
     </header>
     <div id="korea-map-box" class="map-wrap"></div>
     <p class="map-hint">접속할 해안 서버를 선택하세요 (동해·남해는 추후 오픈)</p>
@@ -112,7 +125,41 @@
     </div>
   </div>
 
-  <section id="screen-sea" class="screen"></section>
+  <!-- 5. 2단계: 3D 로우폴리 서해안 해돋이 방파제 광장 -->
+  <section id="screen-sea" class="screen sea-screen">
+    <div id="sea-canvas-wrap" class="sea-canvas-wrap"></div>
+    <div id="sea-labels" class="sea-labels"></div>
+
+    <div class="sea-hud-top">
+      <div class="top-bar">
+        <button id="btn-sea-back" class="pill">← 검 키우기</button>
+        <span id="sea-online" class="pill">접속 1명</span>
+        <span id="sea-gold" class="pill gold">1,500 G</span>
+      </div>
+      <div class="sea-sub-bar">
+        <span id="sea-env" class="pill sm">🌊 서해안</span>
+        <button id="btn-sunrise-demo" class="pill sm sunrise-btn">🌅 해돋이 체험</button>
+      </div>
+      <div id="sea-ticker" class="sea-ticker hidden"></div>
+    </div>
+
+    <div id="sea-joy-base" class="joy-base"><div id="sea-joy-stick" class="joy-stick"></div></div>
+
+    <div class="sea-act-dock">
+      <button id="btn-sea-cast" class="btn sea cast-btn">🎣 찌 던지기</button>
+      <button id="btn-sea-rod" class="btn ghost rod-btn">⚡ 낚싯대 Lv.1</button>
+    </div>
+
+    <div class="sea-bottom">
+      <div id="sea-log" class="sea-log">난간 앞으로 걸어가 찌를 던지거나 동료들과 채팅하세요!</div>
+      <div id="sea-basket" class="sea-basket"></div>
+      <div class="chat-form">
+        <input id="sea-chat-inp" placeholder="말풍선 채팅 입력..." maxlength="36">
+        <button id="btn-sea-chat" class="btn primary mini">전송</button>
+      </div>
+    </div>
+  </section>
+
   <script type="module" src="./app-main.js"></script>
 </body>
 </html>
