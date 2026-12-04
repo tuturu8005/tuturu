@@ -5,9 +5,25 @@ import { buildSwordMesh, getSunInfo } from "./sword-data.js";
 export const PIER_BOUNDS = { minX: -13.2, maxX: 13.2, minZ: -3.5, maxZ: 3.9 };
 
 export function getSeaZone(x) {
-  if (x <= -4.4) return { id: "pier", name: "부둣가 선착장", icon: "⚓", speed: 1.0, rodBonus: 0 };
-  if (x >= 4.4)  return { id: "rock", name: "바위치기 갯바위", icon: "🪨", speed: 0.94, rodBonus: 1 };
-  return { id: "mud", name: "서해 갯벌", icon: "🦀", speed: 0.58, rodBonus: 0 };
+  if (x <= -4.4) {
+    return {
+      id: "pier", name: "부둣가 선착장", icon: "⚓",
+      speed: 1.0, waitMult: 0.75, goldenP: 0.44, feverMult: 1.0, rodBonus: 0,
+      desc: "입질 25% 빠름 · 황금입질↑ (크기·희귀 기본)"
+    };
+  }
+  if (x >= 4.4) {
+    return {
+      id: "rock", name: "바위치기 갯바위", icon: "🪨",
+      speed: 0.94, waitMult: 1.25, goldenP: 0.36, feverMult: 1.0, rodBonus: 1,
+      desc: "행운+1 · 대어 크기+15% (입질 25% 느림)"
+    };
+  }
+  return {
+    id: "mud", name: "서해 갯벌", icon: "🦀",
+    speed: 0.58, waitMult: 1.1, goldenP: 0.36, feverMult: 1.5, rodBonus: 0,
+    desc: "갯벌 특산·판매가+15%·심연1.5배 (이속·입질 느림)"
+  };
 }
 
 export function getGroundY(x) {
@@ -99,7 +115,6 @@ export function createSea3D(container, labelsEl) {
   sunLight.shadow.camera.top = 14; sunLight.shadow.camera.bottom = -14;
   scene.add(sunLight, sunLight.target);
 
-  // 태양 · 달 · 별 · 관측자의 눈
   const sunGroup = new THREE.Group();
   const sunCore = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeRadialTex(256, [[0, "#fff"], [0.32, "#fef3c7"], [0.58, "#fbbf24"], [0.82, "rgba(249,115,22,0.45)"], [1, "rgba(249,115,22,0)"]]), transparent: true, fog: false, depthWrite: false }));
   sunCore.scale.set(22, 22, 1);
@@ -129,7 +144,6 @@ export function createSea3D(container, labelsEl) {
   const eyeRing = new THREE.Mesh(new THREE.TorusGeometry(9.6, 0.32, 6, 20), new THREE.MeshBasicMaterial({ color: 0xc084fc, fog: false }));
   chaosEye.add(sclera, iris, pupil, eyeRing); chaosEye.visible = false; scene.add(chaosEye);
 
-  // 구름 & 바다
   const clouds = [], cloudMat = new THREE.MeshStandardMaterial({ color: 0xfff1e6, flatShading: true, roughness: 0.95 });
   for (let i = 0; i < 7; i++) {
     const cg = new THREE.Group();
@@ -143,7 +157,7 @@ export function createSea3D(container, labelsEl) {
   const seaMat = new THREE.MeshStandardMaterial({ color: 0x0c5b82, roughness: 0.48, metalness: 0.16, flatShading: true });
   const seaMesh = new THREE.Mesh(seaGeo, seaMat); seaMesh.position.set(0, -0.95, -64); scene.add(seaMesh);
 
-  // ── 3구역 지형: 좌측 부둣가 · 중앙 갯벌 · 우측 갯바위 ──
+  // 3구역 지형: 좌측 부둣가 · 중앙 갯벌 · 우측 갯바위
   const coast = new THREE.Group();
   const deckMat = new THREE.MeshStandardMaterial({ color: 0xb47746, flatShading: true, roughness: 0.88 });
   const railMat = new THREE.MeshStandardMaterial({ color: 0x7c4620, flatShading: true });
@@ -193,7 +207,6 @@ export function createSea3D(container, labelsEl) {
   });
   scene.add(coast);
 
-  // 찌 · 3D 낚싯줄 · 물보라 링 · 튀어 오르는 3D 물고기
   const bobberMesh = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 0.35, flatShading: true }));
   bobberMesh.visible = false; scene.add(bobberMesh);
   const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
@@ -213,8 +226,10 @@ export function createSea3D(container, labelsEl) {
   const remoteMeshes = new Map(), labelEls = new Map();
   let myMesh = null, chaosMode = false, splashT = 1, splashX = 0;
 
+  // 재입장 시 DOM 분리 버그 원천 차단 (말풍선·닉네임 100% 보장)
   function ensureLabel(key, isMe) {
-    if (labelEls.has(key)) return labelEls.get(key);
+    const existing = labelEls.get(key);
+    if (existing && existing.isConnected) return existing;
     const wrap = document.createElement("div"); wrap.className = "p-tag";
     wrap.innerHTML = `<div class="p-bubble hidden"></div><div class="p-name ${isMe ? "me" : ""}"></div>`;
     labelsEl.appendChild(wrap); labelEls.set(key, wrap); return wrap;
@@ -320,6 +335,11 @@ export function createSea3D(container, labelsEl) {
     setMyVisual(av, lv, sw) { if (myMesh) scene.remove(myMesh); myMesh = makePlayerVisual(av, lv, sw); scene.add(myMesh); },
     setChaosMode(on) { chaosMode = !!on; },
     triggerSplash(x) { splashX = x; splashT = 0; },
+    clearLabels() {
+      labelEls.forEach((el) => el.remove()); labelEls.clear();
+      remoteMeshes.forEach((rm) => scene.remove(rm)); remoteMeshes.clear();
+      labelsEl.innerHTML = "";
+    },
     resize,
     render(t, dt, me, bobber, remotes) {
       camera.position.x += (me.x - camera.position.x) * Math.min(1, dt * 8);
@@ -378,7 +398,6 @@ export function createSea3D(container, labelsEl) {
         const sc = 0.6 + splashT * 3.4; splashRing.scale.set(sc, sc, 1); splashMat.opacity = (1 - splashT) * 0.85;
       } else splashRing.visible = false;
 
-      // 일반 ↔ 혼돈 차원 분리: 같은 차원에 있는 사람끼리만 3D 화면·말풍선 표시
       const alive = new Set();
       remotes.forEach((p, key) => {
         if (chaosMode !== !!p.fever) return;
