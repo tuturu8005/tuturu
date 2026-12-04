@@ -1,51 +1,42 @@
-// 8대 무기 계열 × 8대 속성 (0강 랜덤 뽑기 → 30강까지 같은 계열 진화) + 극한 매운맛 밸런스
+// 12대 무기 계열 × 8대 속성 + +30강 극한 매운맛 밸런스 + 일출/일몰
 export const MAX_SWORD_LV = 30;
 export const AVATAR_CHANGE_COST = 50000;
 
 export const FAMILIES = [
-  { id: "club", name: "몽둥이", tiers: [
-    "나무 몽둥이", "대못 몽둥이", "쇠파이프 몽둥이", "강철 철퇴",
-    "거인의 곤봉", "용뼈 몽둥이", "행성 파쇄 곤봉", "태초의 신목 몽둥이"
-  ]},
-  { id: "knife", name: "식칼", tiers: [
-    "녹슨 부엌식칼", "주방장 식칼", "장인의 중식도", "백정의 대식칼",
-    "참치 해체도", "용고기 대식칼", "차원 절단 중식도", "우주 해체 신식칼"
-  ]},
-  { id: "sword", name: "장검", tiers: [
-    "낡은 목검", "무쇠 장검", "기사의 강철검", "룬 클레이모어",
-    "용살자 대검", "태양신 엑스칼리버", "은하 심판 대검", "지구 수호 성검"
-  ]},
-  { id: "katana", name: "카타나", tiers: [
-    "대나무 죽도", "수련용 목도", "무사의 타치", "명검 마사무네",
-    "요도 무라마사", "혈월의 카타나", "시공 발도검", "태초의 신도"
-  ]},
-  { id: "dagger", name: "단검", tiers: [
-    "주방 과도", "낚시용 나이프", "도적의 단검", "암살자의 비수",
-    "그림자 송곳니", "차원 붕괴 비수", "성운의 쌍단검", "운명 절단 단검"
-  ]},
-  { id: "trident", name: "삼지창", tiers: [
-    "낡은 갈퀴", "갯벌 작살", "어부의 삼지창", "산호초 삼지창",
-    "해신의 삼지창", "심해 군주 삼지창", "성좌의 삼지창", "태초의 해신창"
-  ]},
-  { id: "scythe", name: "대낫", tiers: [
-    "밭일용 호미", "녹슨 풀낫", "수확의 낫", "사신의 대낫",
-    "혈월의 대낫", "영혼 수확자", "블랙홀 대낫", "우주 종말의 대낫"
-  ]},
-  { id: "saber", name: "광선검", tiers: [
-    "고장난 손전등", "형광등 검", "레이저 검", "플라즈마 세이버",
-    "하이퍼 광선검", "초신성 빔세이버", "은하수 광선검", "빅뱅 창세 광선검"
-  ]}
+  { id: "club",     name: "몽둥이", tiers: ["썩은 나뭇가지", "테이프 감은 막대", "대못 박힌 몽둥이", "쇠파이프 몽둥이", "강철 철퇴", "거인의 곤봉", "용뼈 파쇄봉", "행성 붕괴 곤봉", "태초의 신목 몽둥이"] },
+  { id: "knife",    name: "식칼",   tiers: ["이 빠진 버터나이프", "녹슨 부엌식칼", "주방장 식칼", "장인의 중식도", "백정의 대식칼", "참치 해체도", "용고기 대식칼", "차원 절단 중식도", "우주 해체 신식칼"] },
+  { id: "sword",    name: "장검",   tiers: ["부러진 나무검", "무딘 연습검", "무쇠 장검", "기사의 강철검", "룬 클레이모어", "용살자 대검", "태양신 엑스칼리버", "은하 심판 대검", "지구 수호 성검"] },
+  { id: "katana",   name: "카타나", tiers: ["갈라진 대나무", "수련용 목도", "날 선 죽도", "무사의 타치", "명검 마사무네", "요도 무라마사", "혈월의 카타나", "시공 발도검", "태초의 신도"] },
+  { id: "dagger",   name: "단검",   tiers: ["플라스틱 빵칼", "낡은 과도", "낚시용 나이프", "도적의 단검", "암살자의 비수", "그림자 송곳니", "차원 붕괴 비수", "성운의 쌍단검", "운명 절단 단검"] },
+  { id: "trident",  name: "삼지창", tiers: ["휜 일회용 포크", "녹슨 밭갈퀴", "갯벌 작살", "어부의 삼지창", "산호초 삼지창", "해신의 삼지창", "심해 군주 삼지창", "성좌의 삼지창", "태초의 해신창"] },
+  { id: "scythe",   name: "대낫",   tiers: ["구부러진 호미", "녹슨 풀낫", "수확의 낫", "밤까마귀 낫", "사신의 대낫", "혈월의 대낫", "영혼 수확자", "블랙홀 대낫", "우주 종말의 대낫"] },
+  { id: "saber",    name: "광선검", tiers: ["방전된 야광봉", "깜빡이는 손전등", "형광등 검", "레이저 검", "플라즈마 세이버", "하이퍼 광선검", "초신성 빔세이버", "은하수 광선검", "빅뱅 창세 광선검"] },
+  { id: "axe",      name: "도끼",   tiers: ["날 나간 장작도끼", "녹슨 손도끼", "나무꾼 도끼", "전사의 전투도끼", "광전사 양날도끼", "용비늘 배틀액스", "뇌신의 토마호크", "은하 절단 도끼", "태초의 개벽부"] },
+  { id: "umbrella", name: "우산",   tiers: ["찢어진 비닐우산", "살 휜 편의점우산", "튼튼한 장우산", "강철 신사우산", "폭풍 방어 우산", "태풍의 검우산", "천둥의 신우산", "성운의 방패우산", "천공 수호 성우산"] },
+  { id: "leek",     name: "대파",   tiers: ["시든 흙대파", "마트 할인 대파", "싱싱한 국산대파", "황금빛 특대파", "강철 섬유 대파", "용의 숨결 대파", "태양광 합성 대파", "은하수 천년파", "세계수 창세 신파"] },
+  { id: "fish",     name: "생선검", tiers: ["말라비틀어진 멸치", "냉동 고등어", "살 오른 갈치검", "단단한 참돔검", "황금 다금바리검", "대왕 참치 대검", "심해 청새치 검", "레비아탄 대검", "우주 고래 신검"] }
 ];
 
 export const ELEMENTS = [
-  { id: "normal",  name: "무속성", emoji: "⚪", w: 28, atkM: 1.00, sellM: 1.00, costM: 1.00, brkD: 0,  col: "#cbd5e1", glow: "#64748b", desc: "균형잡힌 기본 속성" },
+  { id: "normal",  name: "무속성", emoji: "⚪", w: 26, atkM: 1.00, sellM: 1.00, costM: 1.00, brkD: 0,  col: "#cbd5e1", glow: "#64748b", desc: "기본 속성" },
   { id: "fire",    name: "화염",   emoji: "🔥", w: 14, atkM: 1.18, sellM: 1.00, costM: 1.00, brkD: 0,  col: "#fb923c", glow: "#ef4444", desc: "공격력 +18%" },
   { id: "water",   name: "해양",   emoji: "💧", w: 14, atkM: 1.05, sellM: 1.18, costM: 1.00, brkD: 0,  col: "#38bdf8", glow: "#0284c7", desc: "판매가 +18%" },
-  { id: "thunder", name: "번개",   emoji: "⚡", w: 12, atkM: 1.12, sellM: 1.05, costM: 0.92, brkD: 0,  col: "#fde047", glow: "#eab308", desc: "공격력 +12% · 비용 -8%" },
-  { id: "poison",  name: "맹독",   emoji: "🌿", w: 10, atkM: 1.10, sellM: 1.12, costM: 1.00, brkD: 0,  col: "#4ade80", glow: "#16a34a", desc: "공격력 +10% · 판매 +12%" },
+  { id: "thunder", name: "번개",   emoji: "⚡", w: 12, atkM: 1.12, sellM: 1.05, costM: 0.92, brkD: 0,  col: "#fde047", glow: "#eab308", desc: "공+12% · 비용-8%" },
+  { id: "poison",  name: "맹독",   emoji: "🌿", w: 10, atkM: 1.10, sellM: 1.12, costM: 1.00, brkD: 0,  col: "#4ade80", glow: "#16a34a", desc: "공+10% · 판매+12%" },
   { id: "ice",     name: "빙결",   emoji: "❄️", w: 10, atkM: 1.05, sellM: 1.05, costM: 1.00, brkD: -2, col: "#67e8f9", glow: "#06b6d4", desc: "파괴율 -2%p 완화" },
-  { id: "dark",    name: "암흑",   emoji: "🌑", w: 8,  atkM: 1.28, sellM: 1.15, costM: 1.00, brkD: 2,  col: "#c084fc", glow: "#7e22ce", desc: "공격력 +28% · 파괴 +2%p" },
-  { id: "sun",     name: "태양",   emoji: "✨", w: 4,  atkM: 1.38, sellM: 1.30, costM: 0.95, brkD: -3, col: "#fef08a", glow: "#f59e0b", desc: "희귀! 공+38%·판매+30%·파괴-3%p" }
+  { id: "dark",    name: "암흑",   emoji: "🌑", w: 9,  atkM: 1.28, sellM: 1.15, costM: 1.00, brkD: 2,  col: "#c084fc", glow: "#7e22ce", desc: "공+28% · 파괴+2%p" },
+  { id: "sun",     name: "태양",   emoji: "✨", w: 5,  atkM: 1.38, sellM: 1.30, costM: 0.95, brkD: -3, col: "#fef08a", glow: "#f59e0b", desc: "희귀! 공+38%·판매+30%·파괴-3%p" }
+];
+
+// 매 강화(0~30)마다 추가되는 시각 진화 라벨
+export const LV_UPGRADE_TAG = [
+  "볼품없는 폐품", "임시 테이프 보수", "녹 제거 완료", "날끝 연마", "손잡이 가죽 마감",
+  "보석 박힘·오라 발현", "금속 광택 코팅", "날개 가드 장착", "1차 룬 각인", "날 톱니 가공",
+  "황금 손잡이·외곽 기운", "이중 룬 각인", "코어 수정 장착", "속성 불꽃 일렁임", "부유 수정 2개",
+  "영웅 날개 개방", "에너지 혈맥 관통", "부유 수정 4개", "상단 문장 각인", "광휘 후광 개방",
+  "전설 마법진 전개", "이중 회전 마법진", "쌍둥이 호위검 소환", "성광 십자 섬광", "고압 번개 방전",
+  "우주 쌍고리 전개", "심연 블랙홀 핵", "삼중 신성 후광", "8갈래 태양 광선", "태초의 왕관 강림",
+  "지구 수호 완전 각성"
 ];
 
 // 레벨별 기본 스탯 [atk, cost, ok%, brk%, sell]
@@ -57,7 +48,6 @@ const BASE = [
   [1480, 4600, 38, 26, 39000],   [2050, 5800, 35, 28, 60000],   [2850, 7400, 32, 30, 92000],
   [4000, 9500, 28, 33, 145000],  [5600, 12000, 25, 36, 230000], [7900, 15500, 22, 38, 370000],
   [11200, 20000, 19, 40, 600000],[16000, 26000, 16, 42, 980000],
-  // 20~30강: 극한의 매운맛 구간
   [25000, 35000, 12, 68, 1800000],   [38000, 48000, 10, 75, 3200000],
   [58000, 65000, 8, 82, 5600000],    [88000, 88000, 6, 86, 9500000],
   [135000, 120000, 5, 90, 16000000], [210000, 165000, 4, 93, 27000000],
@@ -74,14 +64,15 @@ export function rollNewSword() {
 }
 
 function tierIdx(lv) {
-  if (lv <= 0) return 0;
-  if (lv <= 4) return 1;
-  if (lv <= 9) return 2;
-  if (lv <= 14) return 3;
-  if (lv <= 19) return 4;
-  if (lv <= 24) return 5;
-  if (lv <= 29) return 6;
-  return 7;
+  if (lv === 0) return 0;
+  if (lv <= 2) return 1;
+  if (lv <= 5) return 2;
+  if (lv <= 9) return 3;
+  if (lv <= 14) return 4;
+  if (lv <= 19) return 5;
+  if (lv <= 24) return 6;
+  if (lv <= 29) return 7;
+  return 8;
 }
 
 export function getSwordInfo(lv = 0, meta = null) {
@@ -94,6 +85,7 @@ export function getSwordInfo(lv = 0, meta = null) {
   const name = fam.tiers[tierIdx(safeLv)];
   return {
     lv: safeLv, name, fullName: `[${el.emoji}${el.name}] ${name}`,
+    visualTag: LV_UPGRADE_TAG[safeLv] || "",
     family: fam.id, familyName: fam.name,
     element: el.id, elName: el.name, elEmoji: el.emoji, elDesc: el.desc,
     atk: Math.round(atk0 * el.atkM), cost: Math.round(cost0 * el.costM),
@@ -119,33 +111,32 @@ export function rollSwordEnhance(lv, meta = null) {
   return { result: "keep", nextLv: cur.lv };
 }
 
-// 아바타 등 뒤 장착용 3D 검 메시 (속성 색 + 강화 스케일 반영)
+// 3D 아바타 등 뒤 장착용 로우폴리 검
 export function buildSwordMesh(THREE, lv = 0, meta = null) {
   const info = getSwordInfo(lv, meta);
   const g = new THREE.Group();
-  const len = 0.6 + Math.min(lv, 30) * 0.032;
-  const wid = (info.shape === "club" || info.shape === "knife" ? 0.11 : 0.075) + Math.min(lv, 25) * 0.004;
-  const colHex = parseInt(info.col.slice(1), 16);
-  const glowHex = parseInt(info.glow.slice(1), 16);
+  const len = 0.52 + Math.min(lv, 30) * 0.036;
+  const wid = (["club", "knife", "axe", "fish"].includes(info.shape) ? 0.12 : 0.075) + Math.min(lv, 25) * 0.004;
+  const colHex = parseInt(info.col.slice(1), 16), glowHex = parseInt(info.glow.slice(1), 16);
 
   const hilt = new THREE.Mesh(
     new THREE.BoxGeometry(0.06, 0.22, 0.06),
-    new THREE.MeshStandardMaterial({ color: 0x451a03, flatShading: true })
+    new THREE.MeshStandardMaterial({ color: lv >= 10 ? 0xfacc15 : 0x451a03, flatShading: true })
   );
   hilt.position.y = -0.11; g.add(hilt);
 
   const bladeMat = new THREE.MeshStandardMaterial({
-    color: colHex, emissive: glowHex,
-    emissiveIntensity: lv >= 25 ? 0.9 : lv >= 20 ? 0.65 : lv >= 10 ? 0.35 : 0.12,
-    metalness: info.shape === "club" ? 0.15 : 0.55, roughness: 0.28, flatShading: true
+    color: lv === 0 ? 0x6b7280 : colHex, emissive: lv >= 5 ? glowHex : 0x000000,
+    emissiveIntensity: lv >= 25 ? 0.95 : lv >= 20 ? 0.7 : lv >= 10 ? 0.38 : 0.18,
+    metalness: lv >= 3 ? 0.55 : 0.05, roughness: lv >= 3 ? 0.25 : 0.9, flatShading: true
   });
-  const blade = new THREE.Mesh(new THREE.BoxGeometry(wid, len, 0.04), bladeMat);
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(wid, len, 0.042), bladeMat);
   blade.position.y = len / 2 + 0.02; g.add(blade);
 
   if (lv >= 10) {
     const aura = new THREE.Mesh(
-      new THREE.BoxGeometry(wid * 1.65, len + 0.14, 0.08),
-      new THREE.MeshBasicMaterial({ color: glowHex, transparent: true, opacity: lv >= 20 ? 0.34 : 0.18 })
+      new THREE.BoxGeometry(wid * 1.65, len + 0.16, 0.08),
+      new THREE.MeshBasicMaterial({ color: glowHex, transparent: true, opacity: lv >= 20 ? 0.36 : 0.18 })
     );
     aura.position.y = len / 2 + 0.05; g.add(aura);
   }
