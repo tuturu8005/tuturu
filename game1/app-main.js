@@ -113,6 +113,26 @@ function startRerollCooldown() {
   }, 100);
 }
 
+// iOS 터치/레이아웃 안정화 (0강 파괴 후 버튼 먹통 방지)
+function stabilizeHomeButtons() {
+  const logEl = $("enhance-log");
+  if (logEl) {
+    logEl.style.whiteSpace = "nowrap";
+    logEl.style.overflow = "hidden";
+    logEl.style.textOverflow = "ellipsis";
+  }
+  ["btn-enhance", "btn-sell-sword"].forEach((id) => {
+    const b = $(id);
+    if (b) {
+      b.style.touchAction = "manipulation";
+      b.style.pointerEvents = "auto";
+      b.disabled = false;
+    }
+  });
+  const ov = $("sword-fx-ov");
+  if (ov) ov.style.pointerEvents = "none";
+}
+
 // 실시간 패치 알림 구독 + 낚시터 실시간 인원 구독
 watchLiveVersion();
 onValue(ref(rtdb, "rooms/west_sea/players"), (snap) => {
@@ -224,11 +244,20 @@ $("btn-cancel-avatar").onclick = () => openHome();
 function openHome() {
   if (!user.sword) user.sword = rollNewSword();
   showScreen("screen-home");
+  stabilizeHomeButtons();
   renderSwordStage($("sword-stage"), user.swordLevel || 0, user.sword);
   refreshHomeUI();
   scrollChatsBottom();
 }
-function setLog(msg, cls = "") { const el = $("enhance-log"); el.className = `log-bar ${cls}`; el.textContent = msg; }
+function setLog(msg, cls = "") {
+  const el = $("enhance-log");
+  if (!el) return;
+  el.className = `log-bar ${cls}`;
+  el.style.whiteSpace = "nowrap";
+  el.style.overflow = "hidden";
+  el.style.textOverflow = "ellipsis";
+  el.textContent = msg;
+}
 function refreshHomeUI() {
   const sw = getSwordInfo(user.swordLevel, user.sword);
   $("home-nick").textContent = user.nickname;
@@ -251,7 +280,7 @@ function refreshHomeUI() {
   syncSellButton();
 }
 
-// 무기 강화 (0~9강 빠르게 / 10~19강 기본 / 20~29강 묵직하게)
+// 무기 강화 (0~9강 빠르게 / 10~19강 기본 / 20~29강 묵직하게 + iOS 0강 먹통 원천 차단)
 $("btn-enhance").onclick = async () => {
   if (busy) return;
   const sw = getSwordInfo(user.swordLevel, user.sword);
@@ -260,51 +289,70 @@ $("btn-enhance").onclick = async () => {
     playEnhanceResult("keep");
     return setLog(`💸 골드 부족! (${sw.cost.toLocaleString()}G 필요) → 낚시터로!`, "fail");
   }
+
   busy = true;
-  user.gold -= sw.cost;
-  refreshHomeUI();
-
   const ov = $("sword-fx-ov"), icon = $("sword-fx-icon"), txt = $("sword-fx-text"), bar = $("sword-fx-bar");
-  ov.classList.remove("hidden"); icon.textContent = "🔨"; txt.textContent = `${sw.familyName} 담금질 중...`; bar.style.width = "0%";
-  const hitDelay = sw.lv < 10 ? 220 : sw.lv < 20 ? 450 : 650;
-  for (let i = 1; i <= 3; i++) {
-    playHammerHit(sw.family, sw.element, sw.lv, i);
-    bar.style.width = `${i * 33}%`;
-    await sleep(hitDelay);
+  try {
+    user.gold -= sw.cost;
+    refreshHomeUI();
+
+    if (ov) {
+      ov.style.pointerEvents = "none";
+      ov.classList.remove("hidden");
+    }
+    if (icon) icon.textContent = "🔨";
+    if (txt) txt.textContent = `${sw.familyName} 담금질 중...`;
+    if (bar) bar.style.width = "0%";
+
+    const hitDelay = sw.lv < 10 ? 220 : sw.lv < 20 ? 450 : 650;
+    for (let i = 1; i <= 3; i++) {
+      playHammerHit(sw.family, sw.element, sw.lv, i);
+      if (bar) bar.style.width = `${i * 33}%`;
+      await sleep(hitDelay);
+    }
+    if (ov) ov.classList.add("hidden");
+
+    const prevLv = user.swordLevel, prevFull = sw.fullName;
+    const res = rollSwordEnhance(prevLv, user.sword);
+    user.swordLevel = res.nextLv;
+
+    if (res.result === "success") {
+      const next = getSwordInfo(user.swordLevel, user.sword);
+      user.maxSword = Math.max(user.maxSword || 0, user.swordLevel);
+      recordSwordCodex(user.swordLevel, user.sword);
+      playEnhanceResult("success", next.family, next.element, next.lv);
+      flashSwordStage($("sword-stage"), "ok");
+      setLog(`✨ +${next.lv}강 성공! [${next.visualTag}] 진화`, "ok");
+      broadcastSwordEvent(user.nickname, "ok", next.lv, next.fullName);
+    } else if (res.result === "break") {
+      user.gold += res.bonus;
+      user.sword = rollNewSword();
+      recordSwordCodex(0, user.sword);
+      const fresh = getSwordInfo(0, user.sword);
+      playEnhanceResult("break", sw.family, sw.element, prevLv);
+      flashSwordStage($("sword-stage"), "fail");
+      setLog(`💥 +${prevLv} 파괴(+${res.bonus.toLocaleString()}G) → ${fresh.fullName}`, "fail");
+      if (prevLv >= 1) broadcastSwordEvent(user.nickname, "break", prevLv, prevFull);
+    } else {
+      playEnhanceResult("keep", sw.family, sw.element, prevLv);
+      setLog(`🛡️ 강화 실패 — +${user.swordLevel}강 유지!`);
+      if (prevLv >= 1) broadcastSwordEvent(user.nickname, "keep", prevLv, prevFull);
+    }
+
+    renderSwordStage($("sword-stage"), user.swordLevel, user.sword);
+    refreshHomeUI();
+    saveUser(); // 비동기 저장 분리 (통신 지연 시 버튼 잠김 차단)
+  } finally {
+    if (ov) ov.classList.add("hidden");
+    busy = false;
+    stabilizeHomeButtons();
+    // iOS Safari 파괴 직후 터치 히트박스 재계산 강제
+    const btn = $("btn-enhance");
+    if (btn) {
+      if (document.activeElement === btn) btn.blur();
+      void btn.offsetHeight;
+    }
   }
-  ov.classList.add("hidden");
-
-  const prevLv = user.swordLevel, prevFull = sw.fullName;
-  const res = rollSwordEnhance(prevLv, user.sword);
-  user.swordLevel = res.nextLv;
-
-  if (res.result === "success") {
-    const next = getSwordInfo(user.swordLevel, user.sword);
-    user.maxSword = Math.max(user.maxSword || 0, user.swordLevel);
-    recordSwordCodex(user.swordLevel, user.sword);
-    playEnhanceResult("success", next.family, next.element, next.lv);
-    flashSwordStage($("sword-stage"), "ok");
-    setLog(`✨ +${next.lv}강 성공! [${next.visualTag}] 외형 진화!`, "ok");
-    broadcastSwordEvent(user.nickname, "ok", next.lv, next.fullName);
-  } else if (res.result === "break") {
-    user.gold += res.bonus;
-    user.sword = rollNewSword();
-    recordSwordCodex(0, user.sword);
-    const fresh = getSwordInfo(0, user.sword);
-    playEnhanceResult("break", sw.family, sw.element, prevLv);
-    flashSwordStage($("sword-stage"), "fail");
-    setLog(`💥 [+${prevLv} ${prevFull}] 파괴 (+${res.bonus.toLocaleString()}G) → 새 0강: ${fresh.fullName}`, "fail");
-    if (prevLv >= 1) broadcastSwordEvent(user.nickname, "break", prevLv, prevFull);
-  } else {
-    playEnhanceResult("keep", sw.family, sw.element, prevLv);
-    setLog(`🛡️ 강화 실패... 천만다행으로 +${user.swordLevel}강 유지!`);
-    if (prevLv >= 1) broadcastSwordEvent(user.nickname, "keep", prevLv, prevFull);
-  }
-
-  renderSwordStage($("sword-stage"), user.swordLevel, user.sword);
-  refreshHomeUI();
-  await saveUser();
-  busy = false;
 };
 
 // 검 판매(커스텀 팝업) & 0강 즉시 교체 (4초 쿨타임)
@@ -329,11 +377,12 @@ $("btn-sell-sword").onclick = async () => {
   const fresh = getSwordInfo(0, user.sword);
   playEnhanceResult("success", fresh.family, fresh.element, fresh.element === "sun" ? 15 : 3);
   setLog(wasZero
-    ? `🎲 새 무기 [${fresh.fullName}] 즉시 획득! (${fresh.elDesc})`
-    : `💰 +${sw.sell.toLocaleString()}G 판매! 새 무기 [${fresh.fullName}] 획득!`, fresh.element === "sun" ? "ok" : "");
+    ? `🎲 새 무기 [${fresh.fullName}] 획득! (${fresh.elDesc})`
+    : `💰 +${sw.sell.toLocaleString()}G 판매! 새 무기 [${fresh.fullName}]`, fresh.element === "sun" ? "ok" : "");
   renderSwordStage($("sword-stage"), 0, user.sword);
   if (wasZero) startRerollCooldown();
   refreshHomeUI();
+  stabilizeHomeButtons();
   saveUser();
 };
 
