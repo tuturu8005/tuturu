@@ -1,0 +1,61 @@
+/* 기본 초기화 및 모바일 터치 최적화 */
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+html, body { width: 100%; height: 100%; overflow: hidden; background-color: #111; font-family: sans-serif; touch-action: none; }
+
+/* 세로 모드일 때 화면 회전 권고 */
+@media screen and (orientation: portrait) {
+  body::before {
+    content: "기기를 가로로 눕혀주세요!";
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    background: #000; color: #fff; display: flex; align-items: center; justify-content: center;
+    z-index: 9999; font-size: 20px; font-weight: bold;
+  }
+}
+
+/* 1. 로그인 화면 */
+#login-container {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background: #1f2937; display: flex; align-items: center; justify-content: center; z-index: 100;
+}
+.login-box { background: #fff; padding: 30px; border-radius: 10px; text-align: center; display: flex; flex-direction: column; gap: 15px; width: 300px; }
+.login-box input, .login-box button { padding: 12px; font-size: 16px; border-radius: 5px; border: 1px solid #ccc; }
+#btn-login { background: #ef4444; color: white; border: none; font-weight: bold; cursor: pointer; }
+#error-msg { color: red; font-size: 14px; }
+
+/* 2. 로딩 화면 */
+#loading-screen {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background: #000; color: white; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 90;
+}
+.spinner { width: 50px; height: 50px; border: 5px solid #fff; border-top: 5px solid #ef4444; border-radius: 50%; animation: spin 1s linear infinite; margin-top: 20px; }
+@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+/* 3. 메인 광장 */
+#game-container { position: relative; width: 100%; height: 100%; background: #86efac; /* 잔디밭 광장 느낌 */ }
+#map { position: relative; width: 100%; height: 100%; }
+
+/* 캐릭터 & 카트 스타일 */
+.player-entity { position: absolute; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
+.avatar-body { width: 40px; height: 40px; background: #3b82f6; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+.kart-body { width: 70px; height: 45px; background: #ef4444; border-radius: 10px; border: 3px solid #fff; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+.nickname-tag { position: absolute; top: -25px; left: 50%; transform: translateX(-50%); font-size: 14px; color: #fff; background: rgba(0,0,0,0.6); padding: 2px 6px; border-radius: 5px; white-space: nowrap; font-weight: bold; }
+
+/* 광장 중앙 빈 카트 */
+#public-kart { position: absolute; width: 70px; height: 45px; background: #f59e0b; border-radius: 10px; border: 3px solid #fff; transform: translate(-50%, -50%); box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+.kart-label { position: absolute; top: -25px; left: 50%; transform: translateX(-50%); font-size: 12px; color: #fff; background: rgba(0,0,0,0.6); padding: 2px 6px; border-radius: 5px; white-space: nowrap; font-weight: bold;}
+
+/* 4. UI 레이어 (조이스틱 & 버튼) */
+#ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+
+#joystick-zone { position: absolute; bottom: 30px; left: 30px; width: 120px; height: 120px; background: rgba(0,0,0,0.2); border-radius: 50%; pointer-events: auto; }
+#joystick-knob { position: absolute; top: 50%; left: 50%; width: 50px; height: 50px; background: rgba(255,255,255,0.8); border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; box-shadow: 0 2px 5px rgba(0,0,0,0.5); }
+
+#kart-controls-left { position: absolute; bottom: 30px; left: 30px; display: flex; gap: 15px; pointer-events: auto; }
+#kart-controls-left button { width: 60px; height: 60px; border-radius: 50%; border: 2px solid #fff; background: rgba(0,0,0,0.4); color: white; font-size: 20px; font-weight: bold; }
+
+#kart-controls-right { position: absolute; bottom: 30px; right: 30px; display: flex; gap: 15px; pointer-events: auto; }
+#kart-controls-right button { width: 70px; height: 70px; border-radius: 50%; border: 2px solid #fff; background: rgba(0,0,0,0.4); color: white; font-weight: bold; font-size: 14px; }
+
+#btn-action { position: absolute; bottom: 120px; right: 40px; width: 70px; height: 70px; border-radius: 50%; background: #f59e0b; color: white; font-weight: bold; font-size: 18px; border: 3px solid white; pointer-events: auto; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+#btn-action:active { transform: scale(0.95); }
+.control-btn:active, #kart-controls-left button:active, #kart-controls-right button:active { background: rgba(255,255,255,0.4); }
