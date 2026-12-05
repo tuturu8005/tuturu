@@ -16,7 +16,7 @@ import { playHammerHit, playEnhanceResult, playRerollTick, toggleMute, syncMuteB
 const $ = (id) => document.getElementById(id);
 const viewer = createStageViewer();
 
-let isFirstAvatar = false, isLoggedIn = false, busy = false, rankMode = "max", codexTab = "fish";
+let isFirstAvatar = false, isLoggedIn = false, loggingIn = false, busy = false, rankMode = "max", codexTab = "fish";
 let rerollCdUntil = 0, rerollCdTimer = null;
 let user = { nickname: "용사", gold: 100000, rodLevel: 1, bagCap: 50, swordLevel: 0, maxSword: 0, sword: null, avatar: null, basket: [], fishCodex: {}, bigFish: null, swordCodex: {} };
 let draftAvatar = { ...DEFAULT_AVATAR };
@@ -24,10 +24,29 @@ let draftAvatar = { ...DEFAULT_AVATAR };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
+function scrollChatsBottom() {
+  const go = () => {
+    ["home-chat-log", "sea-chat-log"].forEach((cid) => {
+      const box = $(cid);
+      if (box) box.scrollTop = box.scrollHeight;
+    });
+  };
+  requestAnimationFrame(() => { go(); requestAnimationFrame(go); });
+  setTimeout(go, 120);
+}
+
+function setLoginLoading(on, subText = "용사 정보를 불러오고 있습니다") {
+  const ov = $("login-loading");
+  if ($("login-loading-sub")) $("login-loading-sub").textContent = subText;
+  if (ov) ov.classList.toggle("hidden", !on);
+  if ($("btn-login")) $("btn-login").disabled = on;
+}
+
 function showScreen(id) {
   document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
   $(id).classList.add("active");
   if (id === "screen-avatar") viewer.mountTo($("avatar-stage"));
+  if (id === "screen-home" || id === "screen-sea") scrollChatsBottom();
 }
 
 function recordSwordCodex(lv, swMeta) {
@@ -132,12 +151,16 @@ if ($("btn-pub-patch")) {
 document.querySelectorAll("button.btn-mute").forEach((b) => { b.onclick = () => toggleMute(); });
 syncMuteButtons();
 
-// 1. 로그인
+// 1. 로그인 (로딩 화면 + 중복 클릭 차단)
 $("inp-nick").value = localStorage.getItem("tuturu_nick_v4") || "";
 $("btn-login").onclick = async () => {
+  if (loggingIn) return;
   $("login-err").textContent = "";
+  loggingIn = true;
+  setLoginLoading(true, "계정 확인 중...");
   try {
     const res = await loginOrRegister($("inp-nick").value, $("inp-pw").value);
+    setLoginLoading(true, "메인 화면을 준비하는 중...");
     isLoggedIn = true;
     user = { ...user, ...res.user };
     if (!user.sword) user.sword = rollNewSword();
@@ -147,7 +170,12 @@ $("btn-login").onclick = async () => {
     startGlobalSocial();
     if (!user.avatar) { draftAvatar = { ...DEFAULT_AVATAR }; openAvatarEditor(true); }
     else openHome();
-  } catch (e) { $("login-err").textContent = e.message; }
+  } catch (e) {
+    $("login-err").textContent = e.message;
+  } finally {
+    loggingIn = false;
+    setLoginLoading(false);
+  }
 };
 $("inp-pw").onkeydown = (e) => { if (e.key === "Enter") $("btn-login").click(); };
 
@@ -198,6 +226,7 @@ function openHome() {
   showScreen("screen-home");
   renderSwordStage($("sword-stage"), user.swordLevel || 0, user.sword);
   refreshHomeUI();
+  scrollChatsBottom();
 }
 function setLog(msg, cls = "") { const el = $("enhance-log"); el.className = `log-bar ${cls}`; el.textContent = msg; }
 function refreshHomeUI() {
@@ -409,4 +438,5 @@ buildAvatarUI();
 initKoreaMap(() => {
   showScreen("screen-sea");
   enterWestSea(user, () => { leaveWestSea(); openHome(); });
+  scrollChatsBottom();
 });
