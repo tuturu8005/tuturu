@@ -1,5 +1,6 @@
-import { db } from "./firebase-config.js";
+import { db, rtdb } from "./firebase-config.js";
 import { collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { USER_COLLECTION, loginOrRegister, saveUserData } from "./auth-rank.js";
 import { MAX_SWORD_LV, AVATAR_CHANGE_COST, FAMILIES, ELEMENTS, rollNewSword, getSwordInfo, rollSwordEnhance } from "./sword-data.js";
 import { renderSwordStage, flashSwordStage } from "./sword-art.js";
@@ -45,7 +46,12 @@ function isAdminUser() {
   return isLoggedIn && user.nickname === "도헌";
 }
 
+function closeHomeMenu() {
+  if ($("home-menu-modal")) $("home-menu-modal").classList.add("hidden");
+}
+
 function openPatchModal(fromHome = false) {
+  closeHomeMenu();
   renderPatchNotes($("patch-list"));
   const pubBtn = $("btn-pub-patch");
   if (pubBtn) {
@@ -55,12 +61,26 @@ function openPatchModal(fromHome = false) {
   $("patch-modal").classList.remove("hidden");
 }
 
-// 실시간 패치 알림 구독 + 패치노트 & 음소거 초기화
+// 실시간 패치 알림 구독 + 낚시터 실시간 인원 구독
 watchLiveVersion();
+onValue(ref(rtdb, "rooms/west_sea/players"), (snap) => {
+  const cnt = snap.exists() ? Object.keys(snap.val()).length : 0;
+  const el = $("home-sea-cnt");
+  if (el) el.textContent = `현재 ${cnt}명 접속중`;
+});
+
 $("btn-open-patch").textContent = `📋 ${APP_VERSION} 패치노트`;
+if ($("menu-ver-tag")) $("menu-ver-tag").textContent = APP_VERSION;
 $("btn-open-patch").onclick = () => openPatchModal(false);
 if ($("btn-home-patch")) $("btn-home-patch").onclick = () => openPatchModal(true);
 $("btn-close-patch").onclick = () => $("patch-modal").classList.add("hidden");
+
+if ($("btn-home-menu")) $("btn-home-menu").onclick = () => $("home-menu-modal").classList.remove("hidden");
+if ($("btn-close-menu")) $("btn-close-menu").onclick = closeHomeMenu;
+if ($("home-menu-modal")) {
+  $("home-menu-modal").onclick = (e) => { if (e.target.id === "home-menu-modal") closeHomeMenu(); };
+}
+if ($("btn-home-mute")) $("btn-home-mute").onclick = () => toggleMute();
 
 if ($("btn-pub-patch")) {
   $("btn-pub-patch").onclick = async () => {
@@ -76,7 +96,7 @@ if ($("btn-pub-patch")) {
   };
 }
 
-document.querySelectorAll(".btn-mute").forEach((b) => { b.onclick = () => toggleMute(); });
+document.querySelectorAll("button.btn-mute").forEach((b) => { b.onclick = () => toggleMute(); });
 syncMuteButtons();
 
 // 1. 로그인
@@ -118,6 +138,7 @@ function syncAvatarUI() {
   viewer.setAvatar(draftAvatar, user.swordLevel || 0);
 }
 function openAvatarEditor(isFirst) {
+  closeHomeMenu();
   isFirstAvatar = isFirst; $("avatar-err").textContent = "";
   $("avatar-gold").textContent = `${user.gold.toLocaleString()} G`;
   $("btn-cancel-avatar").classList.toggle("hidden", isFirst);
@@ -151,23 +172,24 @@ function refreshHomeUI() {
   $("home-nick").textContent = user.nickname;
   $("home-gold").textContent = `${user.gold.toLocaleString()} G`;
   $("map-gold").textContent = `${user.gold.toLocaleString()} G`;
-  $("sword-badge").textContent = `+${sw.lv} ${sw.fullName}`;
-  $("sword-sub").textContent = `${sw.familyName} 계열 · ${sw.elEmoji} ${sw.elName} (${sw.elDesc})`;
+  $("sword-badge").textContent = `${sw.elEmoji} ${sw.fullName}`;
+  $("sword-sub").textContent = `${sw.familyName} 계열 · ${sw.elName} (${sw.elDesc})`;
   $("sword-stats").textContent = sw.lv >= MAX_SWORD_LV
     ? `공격력 ${sw.atk.toLocaleString()} · 최강 +30강! (최고 +${user.maxSword})`
     : `공격력 ${sw.atk.toLocaleString()} · 성공 ${sw.ok}% · 유지 ${sw.keep}% · 파괴 ${sw.brk}%`;
+
+  const lvBig = $("sword-lv-big");
+  if (lvBig) {
+    lvBig.textContent = `+${sw.lv}`;
+    const cls = sw.lv >= 25 ? "lv-t4" : sw.lv >= 18 ? "lv-t3" : sw.lv >= 12 ? "lv-t2" : sw.lv >= 6 ? "lv-t1" : "";
+    lvBig.className = `sword-lv-big ${cls}`;
+  }
+
   $("enh-cost").textContent = sw.lv >= MAX_SWORD_LV ? "MAX" : `${sw.cost.toLocaleString()} G`;
   $("btn-sell-sword").innerHTML = sw.lv === 0 ? `🔄 0G 교체<small>새 검 뽑기 (4초)</small>` : `💰 검 판매<small>${sw.sell.toLocaleString()} G</small>`;
 }
 
-// 검 강화창 ← 로비 실수 방지 커스텀 확인창
-$("btn-go-lobby").onclick = async () => {
-  if (busy) return;
-  const ok = await showConfirm("🚪 로비로 나가기", "게임을 나가고 오락실 로비로 이동할까요?", "나가기", "계속하기");
-  if (ok) location.href = "../index.html";
-};
-
-// 무기 강화 (딜레이 소폭 증가로 더 묵직한 템포)
+// 무기 강화 (묵직한 타격 딜레이)
 $("btn-enhance").onclick = async () => {
   if (busy) return;
   const sw = getSwordInfo(user.swordLevel, user.sword);
@@ -338,7 +360,7 @@ function renderCodex(tab = codexTab) {
   }
 }
 
-$("btn-open-codex").onclick = () => { renderCodex(codexTab); $("codex-modal").classList.remove("hidden"); };
+$("btn-open-codex").onclick = () => { closeHomeMenu(); renderCodex(codexTab); $("codex-modal").classList.remove("hidden"); };
 $("btn-close-codex").onclick = () => $("codex-modal").classList.add("hidden");
 $("tab-codex-fish").onclick = () => renderCodex("fish");
 $("tab-codex-sword").onclick = () => renderCodex("sword");
