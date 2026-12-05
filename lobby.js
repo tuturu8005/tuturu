@@ -11,12 +11,12 @@ const GAMES = [
   },
   {
     id: 'game2',
-    title: 'GAME 02 : 멀티플레이',
-    desc: '두 번째 멀티 게임 슬롯',
-    badge: 'SOON',
-    theme: '',
+    title: '퀴즈풀고 레이싱하자',
+    desc: '두뇌 풀가동! 퀴즈 맞히고 질주하라',
+    badge: 'PLAY',
+    theme: 'racing-theme',
     path: './game2/',
-    active: false
+    active: true // 입장 가능하도록 활성화
   }
 ];
 
