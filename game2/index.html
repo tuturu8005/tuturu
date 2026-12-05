@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>GAME 2: 퀴즈풀고 레이싱하자</title>
+  <link rel="stylesheet" href="login.css">
+</head>
+<body>
+  <!-- 로그인 컨테이너 -->
+  <div id="login-container">
+    <h1>🏁 퀴즈 레이싱</h1>
+    <p>레이서 등록 및 입장</p>
+    
+    <div class="input-group">
+      <!-- 닉네임: 2자~8자 제한 -->
+      <input type="text" id="nickname" placeholder="닉네임 (2~8자)" minlength="2" maxlength="8" autocomplete="off">
+    </div>
+    
+    <div class="input-group">
+      <!-- 비밀번호: 보이게끔 type="text", 4자 이상 -->
+      <input type="text" id="password" placeholder="비밀번호 (4자 이상)" minlength="4" autocomplete="off">
+    </div>
+
+    <button id="btn-login">레이싱 서킷 입장</button>
+    <p id="error-msg" class="error-text"></p>
+    
+    <a href="../index.html" class="btn-back">오락실 로비로 돌아가기</a>
+  </div>
+
+  <!-- 게임 메인 컨테이너 (로그인 성공 시 표시, 현재는 숨김) -->
+  <div id="game-container" style="display: none;">
+    <!-- 추후 레이싱 트랙과 OX 퀴즈 맵이 들어갈 자리 -->
+  </div>
+
+  <!-- Firebase SDK (모듈 방식) -->
+  <script type="module" src="login.js"></script>
+</body>
+</html>
