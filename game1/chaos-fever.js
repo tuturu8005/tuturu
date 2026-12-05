@@ -54,20 +54,21 @@ export function runBanishSequence(onReturn, reason = "💀 심연 시험 탈락 
   }, 1150);
 }
 
+// 혼돈 심연 전리품 대폭 버프 (v1.1.1)
 export const ABYSS_LOOT = [
-  { name: "공허의 멸치",       icon: "👁️", base: 850,  minCm: 15,  maxCm: 35 },
-  { name: "차원 붕괴 고등어",  icon: "🌀", base: 1450, minCm: 35,  maxCm: 75 },
-  { name: "촉수 달린 참돔",    icon: "🐙", base: 2300, minCm: 50,  maxCm: 110 },
-  { name: "역행하는 시간의 게",icon: "🦀", base: 3600, minCm: 45,  maxCm: 95 },
-  { name: "블랙홀 아귀",       icon: "🕳️", base: 5400, minCm: 80,  maxCm: 165 },
-  { name: "아자토스 참치",     icon: "🐋", base: 9800, minCm: 130, maxCm: 260 }
+  { name: "공허의 멸치",       icon: "👁️", base: 3200,  minCm: 15,  maxCm: 35 },
+  { name: "차원 붕괴 고등어",  icon: "🌀", base: 5500,  minCm: 35,  maxCm: 75 },
+  { name: "촉수 달린 참돔",    icon: "🐙", base: 9200,  minCm: 50,  maxCm: 110 },
+  { name: "역행하는 시간의 게",icon: "🦀", base: 14500, minCm: 45,  maxCm: 95 },
+  { name: "블랙홀 아귀",       icon: "🕳️", base: 23000, minCm: 80,  maxCm: 165 },
+  { name: "아자토스 참치",     icon: "🐋", base: 42000, minCm: 130, maxCm: 260 }
 ];
 
-export function rollAbyssLoot(rodLv = 1) {
-  const idx = Math.min(ABYSS_LOOT.length - 1, Math.floor(Math.pow(Math.random(), 1.55) * ABYSS_LOOT.length));
+export function rollAbyssLoot() {
+  const idx = Math.min(ABYSS_LOOT.length - 1, Math.floor(Math.pow(Math.random(), 1.5) * ABYSS_LOOT.length));
   const it = ABYSS_LOOT[idx];
   const sizeCm = Math.round((it.minCm + Math.random() * (it.maxCm - it.minCm)) * 10) / 10;
-  const val = Math.round(it.base * (1 + (rodLv - 1) * 0.22) * (0.9 + Math.random() * 0.25));
+  const val = Math.round(it.base * (0.9 + Math.random() * 0.3));
   return { name: it.name, icon: it.icon, val, sizeCm };
 }
 
@@ -93,7 +94,6 @@ function makeEasyMath() {
   return { expr, ans };
 }
 
-// 6종 원스트라이크 퀴즈 (맞힐수록 제한시간 단축: 5.5초 → 최소 2.5초)
 export function openChaosQuiz(onPass, onFail, round = 0) {
   const modal = $("chaos-quiz-modal"), qTitle = $("quiz-question"), qSub = $("quiz-visual"), qOpts = $("quiz-options"), qBar = $("quiz-bar");
   if (!modal || !qTitle || !qSub || !qOpts || !qBar) { onPass(0); return; }
@@ -104,7 +104,6 @@ export function openChaosQuiz(onPass, onFail, round = 0) {
   let answer = "", options = [], moveShapes = null, moveCtx = null, oddMode = false;
 
   if (roll < 0.26) {
-    // 1. 움직이는 도형 세기 (적당한 속도로 둥둥)
     const types = [
       { id: "c", label: "🔴 빨간 원", col: "#ef4444" },
       { id: "t", label: "🔺 노란 세모", col: "#facc15" },
@@ -124,7 +123,6 @@ export function openChaosQuiz(onPass, onFail, round = 0) {
     qSub.innerHTML = `<canvas id="quiz-move-cv" width="260" height="120" class="quiz-canvas"></canvas>`;
     moveCtx = $("quiz-move-cv").getContext("2d");
   } else if (roll < 0.44) {
-    // 2. 정적 도형 세기
     const shapes = ["🔴", "🔺", "🔷"], target = shapes[Math.floor(Math.random() * 3)];
     const pool = Array.from({ length: 10 }, () => shapes[Math.floor(Math.random() * 3)]);
     const cnt = pool.filter((s) => s === target).length;
@@ -133,7 +131,6 @@ export function openChaosQuiz(onPass, onFail, round = 0) {
     qTitle.textContent = `👁️ [${secTxt}] ${target} 는 몇 개인가?`;
     qSub.innerHTML = `<div class="quiz-icons">${pool.join(" ")}</div>`;
   } else if (roll < 0.62) {
-    // 3. 글자 색깔 함정 (스트룹)
     const cols = [{ n: "빨강", c: "#ef4444" }, { n: "파랑", c: "#38bdf8" }, { n: "노랑", c: "#fde047" }, { n: "초록", c: "#4ade80" }];
     const word = cols[Math.floor(Math.random() * 4)], ink = cols[Math.floor(Math.random() * 4)];
     answer = ink.n;
@@ -141,7 +138,6 @@ export function openChaosQuiz(onPass, onFail, round = 0) {
     qTitle.textContent = `👁️ [${secTxt}] 글자의 [색깔]을 골라라!`;
     qSub.innerHTML = `<div class="quiz-stroop" style="color:${ink.c}">${word.n}</div>`;
   } else if (roll < 0.76) {
-    // 4. 반대로 누르기
     const dirs = [
       { show: "⬅️ 왼쪽", opp: "➡️ 오른쪽" }, { show: "➡️ 오른쪽", opp: "⬅️ 왼쪽" },
       { show: "⬆️ 위", opp: "⬇️ 아래" }, { show: "⬇️ 아래", opp: "⬆️ 위" }
@@ -152,7 +148,6 @@ export function openChaosQuiz(onPass, onFail, round = 0) {
     qTitle.textContent = `👁️ [${secTxt}] 표시된 방향의 [반대]를 눌러라!`;
     qSub.innerHTML = `<div class="quiz-stroop" style="color:#38bdf8">${pick.show}</div>`;
   } else if (roll < 0.88) {
-    // 5. 다른 그림 1개 찾기 (3x3 직접 터치)
     oddMode = true;
     const pairs = [["🐙", "🦑"], ["🦀", "🦞"], ["🐟", "🐠"], ["🌑", "🌚"], ["👁️", "👀"], ["⚔️", "🗡️"]];
     const [base, odd] = pairs[Math.floor(Math.random() * pairs.length)];
@@ -165,7 +160,6 @@ export function openChaosQuiz(onPass, onFail, round = 0) {
       `<button class="btn ghost quiz-opt odd-btn" data-v="${i}">${i === oddIdx ? odd : base}</button>`
     ).join("");
   } else {
-    // 6. 아주 쉬운 사칙연산 (저확률 12%)
     const m = makeEasyMath();
     answer = String(m.ans);
     options = pickChoices(m.ans, 0, 99).map(String);
@@ -189,7 +183,7 @@ export function openChaosQuiz(onPass, onFail, round = 0) {
     done = true;
     clearTimeout(guardTimer);
     modal.classList.add("hidden");
-    if (ok) onPass(1200 + round * 300);
+    if (ok) onPass(5000 + round * 2000);
     else onFail();
   };
 
