@@ -3,6 +3,7 @@ import { collection, addDoc, onSnapshot, query, orderBy, limit } from "https://w
 import { getSwordTier } from "./sword-data.js";
 
 const $ = (id) => document.getElementById(id);
+export const CHAT_COLLECTION = "game1_chat_v4";
 let started = false, swordTimer = null, seaTimer = null;
 
 function esc(s) {
@@ -57,7 +58,7 @@ function showSwordBanner(it) {
 export function sendGlobalChat(nickname, text, isSystem = false) {
   const clean = String(text || "").trim().slice(0, 65);
   if (!clean) return;
-  addDoc(collection(db, "west_sea_chat"), {
+  addDoc(collection(db, CHAT_COLLECTION), {
     nickname: isSystem ? "📢" : nickname,
     text: clean,
     sys: !!isSystem,
@@ -66,15 +67,12 @@ export function sendGlobalChat(nickname, text, isSystem = false) {
 }
 
 export function broadcastSwordEvent(nickname, type, lv, fullName) {
-  // 전광판은 +1강부터 성공·유지·파괴 싹 다 실시간 표시
   addDoc(collection(db, "sword_feed"), {
     nickname, type, lv, name: fullName, createdAt: Date.now()
   }).catch(() => {});
 
-  // 전체 채팅창: +10강 이상 성공(+15강부터 🚨) & +10강 이상 파괴 모두 표시
   if (type === "ok" && lv >= 10) {
-    const icon = getSuccessIcon(lv);
-    sendGlobalChat("", `${icon} [${nickname}] +${lv} ${fullName} 강화 성공!`, true);
+    sendGlobalChat("", `${getSuccessIcon(lv)} [${nickname}] +${lv} ${fullName} 강화 성공!`, true);
   } else if (type === "break" && lv >= 10) {
     sendGlobalChat("", `💥 [${nickname}] +${lv} ${fullName} 파괴...`, true);
   }
@@ -94,7 +92,7 @@ export function startGlobalSocial() {
     });
   });
 
-  onSnapshot(query(collection(db, "west_sea_chat"), orderBy("createdAt", "desc"), limit(22)), (snap) => {
+  onSnapshot(query(collection(db, CHAT_COLLECTION), orderBy("createdAt", "desc"), limit(22)), (snap) => {
     const rows = [];
     snap.forEach((d) => rows.push(d.data()));
     rows.reverse();
