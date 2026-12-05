@@ -3,12 +3,13 @@ import { ref, set, remove, onDisconnect, onValue, onChildAdded, onChildChanged, 
 import { collection, addDoc, onSnapshot, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { saveUserData } from "./auth-rank.js";
 import { getSeaEnvironment } from "./environment.js";
-import { rollCatchFish, getRodUpgradeCost } from "./fish-data.js";
+import { rollCatchFish } from "./fish-data.js";
 import { DEFAULT_AVATAR } from "./avatar-3d.js";
 import { createSea3D, PIER_BOUNDS, getSeaZone } from "./sea-3d.js";
 import { sendGlobalChat, showSeaNotice } from "./global-social.js";
 import { runSuctionSequence, runBanishSequence, rollAbyssLoot, openChaosQuiz } from "./chaos-fever.js";
 import { playSeaSfx, startSeaBgm, stopSeaBgm } from "./sound-engine.js";
+import { showConfirm, showAlert } from "./patch-notes.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -90,8 +91,6 @@ function refreshSeaUI() {
   const sameCount = chaosMode ? chaosUsers.length : (remotes.size + 1 - chaosUsers.length);
 
   $("sea-gold").textContent = `${curUser.gold.toLocaleString()} G`;
-  const rCost = getRodUpgradeCost(curUser.rodLevel || 1);
-  $("btn-sea-rod").textContent = `⚡ 낚싯대 Lv.${curUser.rodLevel || 1} (${rCost.toLocaleString()}G)`;
   $("btn-sea-bag").innerHTML = cap >= MAX_BAG_CAP
     ? `🎒 어망 ${basket.length}/${cap}<small>MAX 확장 완료</small>`
     : `🎒 어망 ${basket.length}/${cap}<small>+5 확장 ${bagCost.toLocaleString()}G</small>`;
@@ -228,7 +227,7 @@ function triggerChaosFever(isAmbush = false, isGroupWave = false) {
     chaosIdleSec = 0; chaosBiteSec = 0; chaosState.biting = false; chaosState.tension = 0;
     sea3d.setChaosMode(true); startSeaBgm("chaos"); setChaosWarn("");
     $("btn-sea-cast").className = "btn chaos-btn cast-btn"; $("btn-sea-cast").textContent = "🌀 차원 투척";
-    logSea(isGroupWave ? "🌌 단체 심연 공명! 꾸물대거나 시험 틀리면 즉시 추방!" : "👁️ 심연 진입! 7초 이상 안 던지거나 장력·시험 실패 시 즉시 추방!");
+    logSea(isGroupWave ? "🌌 단체 심연 공명! 꾸물대거나 시험 틀리면 즉시 추방!" : "👁️ 심연 진입! 골드 대박 기회 — 꾸물대면 추방!");
     sendPacket(0, 0, true); refreshSeaUI();
   });
 }
@@ -283,11 +282,10 @@ function handleCast() {
 
 function scheduleBite() {
   const z = getSeaZone(me.x);
-  const baseWait = Math.max(3000, 6500 - (curUser.rodLevel || 1) * 250 + Math.random() * 2000);
-  const wait = Math.max(2200, Math.round(baseWait * z.waitMult));
+  const baseWait = 3600 + Math.random() * 1900;
+  const wait = Math.max(2400, Math.round(baseWait * z.waitMult));
   biteTimer = setTimeout(() => {
     if (!active || !bobber.active || chaosMode) return;
-    // 희귀 돌발 납치: 평소 0.5% / 개인 히든 50% 이상일 때 1.5%
     if (Math.random() < (personalFever >= 50 ? 0.015 : 0.005)) return triggerChaosFever(true, false);
     if (Math.random() < z.goldenP) {
       bobber.golden = true; bobber.biting = true;
@@ -300,7 +298,7 @@ function scheduleBite() {
 
 function completeCatch(isGolden) {
   const env = getSeaEnvironment(), zone = getSeaZone(me.x), cap = getBagCap(), basket = getBasket();
-  const fish = rollCatchFish(env.season, env.isHighTide, curUser.rodLevel || 1, isGolden, zone.id);
+  const fish = rollCatchFish(env.season, env.isHighTide, isGolden, zone.id);
   const catchCol = fish.grade === "전설" ? 0xfde047 : fish.grade === "고급" ? 0x38bdf8 : 0x94a3b8;
   bobber.biting = false;
 
@@ -308,7 +306,6 @@ function completeCatch(isGolden) {
   if (basket.length < cap) basket.unshift(fish);
   recordFishCodex(fish);
 
-  // 낮춘 히든 게이지 (일반 +1 / 고급·황금 +2.5 / 전설 +8) × 구역 배수(갯벌 1.5x) | 공용은 1/4
   const baseGain = fish.grade === "전설" ? 8 : (fish.grade === "고급" || isGolden) ? 2.5 : 1;
   const gain = baseGain * zone.feverMult;
   personalFever = Math.min(100, personalFever + gain);
@@ -352,18 +349,18 @@ function handleChaosCast() {
       logSea("⚡ 심연의 입질! 안 당기면 튕겨 나갑니다 — 연타!");
     }, 800 + Math.random() * 800);
   } else if (chaosState.biting) {
-    chaosState.tension += 26 + (curUser.rodLevel || 1) * 3;
+    chaosState.tension += 32;
     if (chaosState.tension >= 100) {
       bobber.active = false; bobber.biting = false; chaosState.biting = false;
       chaosIdleSec = 0; chaosBiteSec = 0; setChaosWarn("");
       $("sea-tension-box").classList.add("hidden"); $("btn-sea-cast").textContent = "🌀 차원 투척";
-      const loot = rollAbyssLoot(curUser.rodLevel || 1);
+      const loot = rollAbyssLoot();
       const item = { emoji: loot.icon, name: loot.name, price: loot.val, grade: "심연", sizeCm: loot.sizeCm };
       sea3d.triggerSplash(bobber.x); playSeaSfx("catch"); startAnim("yank", YANK_MS, 0xe879f9);
       recordFishCodex(item);
       if (getBasket().length < getBagCap()) {
         getBasket().unshift(item);
-        logSea(`🌀 심연 포획! ${item.emoji} [${item.name}] (${item.sizeCm}cm · +${item.price.toLocaleString()}G)`);
+        logSea(`🌀 심연 대박! ${item.emoji} [${item.name}] (${item.sizeCm}cm · +${item.price.toLocaleString()}G)`);
       } else {
         curUser.gold += item.price;
         logSea(`🌀 어망 가득 참 → [${item.name}] 즉시 정산 (+${item.price.toLocaleString()}G)`);
@@ -411,20 +408,14 @@ function bindSeaControls() {
   $("btn-sea-cast").onclick = handleCast;
   $("sea-chaos-who").onclick = () => {
     const list = getChaosMembers();
-    if (list.length) alert(`👁️ 현재 혼돈 심연 접속자 (${list.length}명)\n\n${list.join(", ")}`);
-  };
-  $("btn-sea-rod").onclick = async () => {
-    const cost = getRodUpgradeCost(curUser.rodLevel || 1);
-    if (curUser.gold < cost) return logSea(`💸 골드 부족! 낚싯대 강화에 ${cost.toLocaleString()}G 필요`);
-    curUser.gold -= cost; curUser.rodLevel = (curUser.rodLevel || 1) + 1;
-    logSea(`⚡ 낚싯대 Lv.${curUser.rodLevel} 강화 성공!`);
-    refreshSeaUI(); await saveUserData(curUser).catch(() => {});
+    if (list.length) showAlert(`👁️ 혼돈 심연 접속자 (${list.length}명)`, list.join(", "));
   };
   $("btn-sea-bag").onclick = async () => {
     const cap = getBagCap(), cost = getBagCost(cap);
     if (cap >= MAX_BAG_CAP) return logSea(`🎒 어망이 이미 최대 크기(${MAX_BAG_CAP}칸)입니다!`);
     if (curUser.gold < cost) return logSea(`💸 골드 부족! 어망 +5 확장에 ${cost.toLocaleString()}G 필요`);
-    if (!confirm(`어망을 ${cap}칸 → ${cap + 5}칸으로 확장할까요?\n비용: ${cost.toLocaleString()} G`)) return;
+    const ok = await showConfirm("🎒 어망 확장", `어망을 ${cap}칸 → ${cap + 5}칸으로 확장할까요?\n비용: ${cost.toLocaleString()} G`, "확장하기", "취소");
+    if (!ok) return;
     curUser.gold -= cost; curUser.bagCap = cap + 5;
     playSeaSfx("catch"); logSea(`🎒 어망 확장 완료! 최대 ${curUser.bagCap}칸!`);
     refreshSeaUI(); await saveUserData(curUser).catch(() => {});
@@ -470,7 +461,6 @@ export function enterWestSea(user, onExit) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (me.anim) { me.animT = (now - me.animStart) / me.animDur; if (me.animT >= 1) { me.anim = ""; me.animT = 0; } }
 
-    // 혼돈 심연 꼼수(숨 고르기) 방지: 미투척 7초 또는 장력 방치 시 현실로 추방
     if (chaosMode && !transitioning && !quizOpen) {
       if (chaosState.biting) {
         chaosBiteSec += dt;
