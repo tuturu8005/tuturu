@@ -67,7 +67,6 @@ function makeMoonTex() {
   return new THREE.CanvasTexture(c);
 }
 
-// 3D 로우폴리 갈매기 생성 (날개 펄럭임용 좌/우 피벗)
 function makeSeagullMesh() {
   const g = new THREE.Group();
   const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, flatShading: true, roughness: 0.7 });
@@ -123,6 +122,36 @@ function makePlayerVisual(avatarCfg, swordLv, swordMeta) {
   return root;
 }
 
+// 플레이어 1명당 독립 낚싯줄 + 찌 + 물고기 + 물보라 세트 생성
+function makeFishingRig(scene) {
+  const bobber = new THREE.Mesh(
+    new THREE.SphereGeometry(0.18, 8, 8),
+    new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 0.35, flatShading: true })
+  );
+  bobber.visible = false; scene.add(bobber);
+
+  const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+  const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.78 }));
+  line.visible = false; scene.add(line);
+
+  const splashMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, side: THREE.DoubleSide, transparent: true, opacity: 0 });
+  const splash = new THREE.Mesh(new THREE.RingGeometry(0.25, 0.55, 16), splashMat);
+  splash.rotation.x = -Math.PI / 2; splash.visible = false; scene.add(splash);
+
+  const fish = new THREE.Group();
+  const fishMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.3, metalness: 0.4, flatShading: true });
+  const fBody = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.85, 5), fishMat); fBody.rotation.x = Math.PI / 2;
+  const fTail = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.38, 4), fishMat); fTail.rotation.x = -Math.PI / 2; fTail.position.z = -0.5;
+  fish.add(fBody, fTail); fish.visible = false; scene.add(fish);
+
+  return { bobber, line, lineGeo, splash, splashMat, fish, fishMat, splashT: 1, splashX: 0, lastAnt: 0, castSplashed: false };
+}
+
+function disposeRig(scene, rig) {
+  if (!rig) return;
+  scene.remove(rig.bobber, rig.line, rig.splash, rig.fish);
+}
+
 export function createSea3D(container, labelsEl) {
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(0x1e293b, 0.0072);
@@ -165,7 +194,6 @@ export function createSea3D(container, labelsEl) {
   const starMat = new THREE.PointsMaterial({ color: 0xf8fafc, size: 0.75, transparent: true, opacity: 0.85, fog: false });
   const stars = new THREE.Points(starGeo, starMat); scene.add(stars);
 
-  // 낮/노을 전용 3D 갈매기 5마리
   const gulls = [];
   for (let i = 0; i < 5; i++) {
     const mesh = makeSeagullMesh();
@@ -248,24 +276,9 @@ export function createSea3D(container, labelsEl) {
   });
   scene.add(coast);
 
-  const bobberMesh = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 0.35, flatShading: true }));
-  bobberMesh.visible = false; scene.add(bobberMesh);
-  const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
-  const fishingLine = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.78 }));
-  fishingLine.visible = false; scene.add(fishingLine);
-
-  const splashMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, side: THREE.DoubleSide, transparent: true, opacity: 0 });
-  const splashRing = new THREE.Mesh(new THREE.RingGeometry(0.25, 0.55, 16), splashMat);
-  splashRing.rotation.x = -Math.PI / 2; splashRing.visible = false; scene.add(splashRing);
-
-  const fishMesh = new THREE.Group();
-  const fishMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.3, metalness: 0.4, flatShading: true });
-  const fBody = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.85, 5), fishMat); fBody.rotation.x = Math.PI / 2;
-  const fTail = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.38, 4), fishMat); fTail.rotation.x = -Math.PI / 2; fTail.position.z = -0.5;
-  fishMesh.add(fBody, fTail); fishMesh.visible = false; scene.add(fishMesh);
-
-  const remoteMeshes = new Map(), labelEls = new Map();
-  let myMesh = null, chaosMode = false, splashT = 1, splashX = 0;
+  const myRig = makeFishingRig(scene);
+  const remoteMeshes = new Map(), remoteRigs = new Map(), labelEls = new Map();
+  let myMesh = null, chaosMode = false;
 
   function ensureLabel(key, isMe) {
     const existing = labelEls.get(key);
@@ -301,7 +314,6 @@ export function createSea3D(container, labelsEl) {
     stars.visible = elev < 1; stars.position.x = camX * 0.6;
     starMat.opacity = isNight ? 0.65 + Math.sin(t * 2.2) * 0.2 : 0.25;
 
-    // 낮/노을에만 3D 갈매기 비행
     gulls.forEach((g) => {
       g.mesh.visible = !isNight;
       if (isNight) return;
@@ -372,13 +384,62 @@ export function createSea3D(container, labelsEl) {
   }
 
   const projVec = new THREE.Vector3(), tipVec = new THREE.Vector3();
+
+  // 내 아바타 & 친구 아바타 공용 낚싯줄·찌·물고기·물보라 렌더러
+  function updateFishingRig(rig, mesh, px, pz, gy, bx, casting, biting, anim, animT, catchCol, isChaos, t, dt) {
+    let lineEnd = null;
+    rig.fish.visible = false; rig.bobber.visible = false;
+
+    if (anim === "cast" && mesh) {
+      mesh.userData.rodTip.getWorldPosition(tipVec);
+      const f = Math.max(0, Math.min(1, (animT - 0.35) / 0.65));
+      rig.bobber.visible = true;
+      if (f <= 0) rig.bobber.position.copy(tipVec);
+      else rig.bobber.position.set(THREE.MathUtils.lerp(tipVec.x, bx, f), THREE.MathUtils.lerp(tipVec.y, -0.75, f) + Math.sin(f * Math.PI) * 2.5, THREE.MathUtils.lerp(tipVec.z, -7.4, f));
+      rig.bobber.material.color.setHex(isChaos ? 0xe879f9 : 0xef4444);
+      lineEnd = rig.bobber.position;
+    } else if (anim === "yank" && mesh) {
+      const k = Math.min(1, animT / 0.85);
+      rig.fish.visible = true; rig.fishMat.color.setHex(catchCol || 0x38bdf8);
+      rig.fish.position.set(THREE.MathUtils.lerp(bx, px, k), THREE.MathUtils.lerp(-0.7, gy + 1.15, k) + Math.sin(k * Math.PI) * 3.1, THREE.MathUtils.lerp(-7.4, pz, k));
+      rig.fish.rotation.set(k * 9, t * 8, Math.sin(t * 25) * 0.5);
+      lineEnd = rig.fish.position;
+    } else if (casting) {
+      rig.bobber.visible = true;
+      rig.bobber.position.set(bx, -0.75 + Math.sin(t * (biting ? 20 : 4)) * (biting ? 0.24 : 0.08), -7.4);
+      rig.bobber.material.color.setHex(isChaos ? 0xe879f9 : biting ? 0xfde047 : 0xef4444);
+      lineEnd = rig.bobber.position;
+    }
+
+    if (lineEnd && mesh && mesh.userData.rodPivot.visible) {
+      mesh.userData.rodTip.getWorldPosition(tipVec);
+      const pos = rig.lineGeo.attributes.position;
+      pos.setXYZ(0, tipVec.x, tipVec.y, tipVec.z);
+      pos.setXYZ(1, lineEnd.x, lineEnd.y, lineEnd.z);
+      pos.needsUpdate = true;
+      rig.line.visible = true;
+    } else {
+      rig.line.visible = false;
+    }
+
+    if (rig.splashT < 1) {
+      rig.splashT = Math.min(1, rig.splashT + dt * 2.2);
+      rig.splash.visible = true; rig.splash.position.set(rig.splashX, -0.78, -7.4);
+      const sc = 0.6 + rig.splashT * 3.4; rig.splash.scale.set(sc, sc, 1); rig.splashMat.opacity = (1 - rig.splashT) * 0.85;
+    } else {
+      rig.splash.visible = false;
+    }
+  }
+
   function projectLabel(key, mesh, nick, swordLv, chatText, isMe, isFever) {
     const el = ensureLabel(key, isMe);
     projVec.set(mesh.position.x, mesh.position.y + 1.85, mesh.position.z).project(camera);
     if (projVec.z > 1) { el.style.display = "none"; return; }
+    const cw = container.clientWidth || window.innerWidth;
+    const ch = container.clientHeight || window.innerHeight;
     el.style.display = "flex";
-    el.style.left = `${(projVec.x * 0.5 + 0.5) * window.innerWidth}px`;
-    el.style.top = `${(-projVec.y * 0.5 + 0.5) * window.innerHeight}px`;
+    el.style.left = `${(projVec.x * 0.5 + 0.5) * cw}px`;
+    el.style.top = `${(-projVec.y * 0.5 + 0.5) * ch}px`;
     const tag = swordLv > 0 ? `+${swordLv} ${nick}` : nick;
     el.querySelector(".p-name").textContent = isFever ? `👁️ ${tag}` : tag;
     const bub = el.querySelector(".p-bubble");
@@ -388,10 +449,11 @@ export function createSea3D(container, labelsEl) {
   return {
     setMyVisual(av, lv, sw) { if (myMesh) scene.remove(myMesh); myMesh = makePlayerVisual(av, lv, sw); scene.add(myMesh); },
     setChaosMode(on) { chaosMode = !!on; },
-    triggerSplash(x) { splashX = x; splashT = 0; },
+    triggerSplash(x) { myRig.splashX = x; myRig.splashT = 0; },
     clearLabels() {
       labelEls.forEach((el) => el.remove()); labelEls.clear();
       remoteMeshes.forEach((rm) => scene.remove(rm)); remoteMeshes.clear();
+      remoteRigs.forEach((rig) => disposeRig(scene, rig)); remoteRigs.clear();
       labelsEl.innerHTML = "";
     },
     resize,
@@ -413,44 +475,9 @@ export function createSea3D(container, labelsEl) {
         myMesh.position.set(me.x, myGroundY, me.z); myMesh.rotation.y = me.rot;
         animateAvatar(myMesh, me.walk, bobber.active, chaosMode, me.anim, me.animT || 0, bobber.golden || bobber.biting, t);
         myMesh.updateMatrixWorld(true);
-        projectLabel("__me__", myMesh, me.nick, me.swordLv, me.chat, true, chaosMode);
+        projectLabel("__me__", myMesh, me.nick, me.swordLv, me.displayChat ?? me.chat, true, chaosMode);
       }
-
-      let lineEnd = null;
-      fishMesh.visible = false; bobberMesh.visible = false;
-      if (me.anim === "cast" && myMesh) {
-        myMesh.userData.rodTip.getWorldPosition(tipVec);
-        const f = Math.max(0, Math.min(1, ((me.animT || 0) - 0.35) / 0.65));
-        bobberMesh.visible = true;
-        if (f <= 0) bobberMesh.position.copy(tipVec);
-        else bobberMesh.position.set(THREE.MathUtils.lerp(tipVec.x, bobber.x, f), THREE.MathUtils.lerp(tipVec.y, -0.75, f) + Math.sin(f * Math.PI) * 2.5, THREE.MathUtils.lerp(tipVec.z, -7.4, f));
-        bobberMesh.material.color.setHex(chaosMode ? 0xe879f9 : 0xef4444);
-        lineEnd = bobberMesh.position;
-      } else if (me.anim === "yank" && myMesh) {
-        const k = Math.min(1, (me.animT || 0) / 0.85);
-        fishMesh.visible = true; fishMat.color.setHex(me.catchCol || 0x38bdf8);
-        fishMesh.position.set(THREE.MathUtils.lerp(bobber.x, me.x, k), THREE.MathUtils.lerp(-0.7, myGroundY + 1.15, k) + Math.sin(k * Math.PI) * 3.1, THREE.MathUtils.lerp(-7.4, me.z, k));
-        fishMesh.rotation.set(k * 9, t * 8, Math.sin(t * 25) * 0.5);
-        lineEnd = fishMesh.position;
-      } else if (bobber.active) {
-        bobberMesh.visible = true;
-        bobberMesh.position.set(bobber.x, -0.75 + Math.sin(t * (bobber.golden || bobber.biting ? 20 : 4)) * (bobber.golden || bobber.biting ? 0.24 : 0.08), -7.4);
-        bobberMesh.material.color.setHex(chaosMode ? 0xe879f9 : bobber.golden ? 0xfde047 : 0xef4444);
-        lineEnd = bobberMesh.position;
-      }
-
-      if (lineEnd && myMesh && myMesh.userData.rodPivot.visible) {
-        myMesh.userData.rodTip.getWorldPosition(tipVec);
-        const pos = lineGeo.attributes.position;
-        pos.setXYZ(0, tipVec.x, tipVec.y, tipVec.z); pos.setXYZ(1, lineEnd.x, lineEnd.y, lineEnd.z);
-        pos.needsUpdate = true; fishingLine.visible = true;
-      } else fishingLine.visible = false;
-
-      if (splashT < 1) {
-        splashT = Math.min(1, splashT + dt * 2.2);
-        splashRing.visible = true; splashRing.position.set(splashX, -0.78, -7.4);
-        const sc = 0.6 + splashT * 3.4; splashRing.scale.set(sc, sc, 1); splashMat.opacity = (1 - splashT) * 0.85;
-      } else splashRing.visible = false;
+      updateFishingRig(myRig, myMesh, me.x, me.z, myGroundY, bobber.x, bobber.active, bobber.golden || bobber.biting, me.anim, me.animT || 0, me.catchCol, chaosMode, t, dt);
 
       const alive = new Set();
       remotes.forEach((p, key) => {
@@ -463,12 +490,35 @@ export function createSea3D(container, labelsEl) {
           rm = makePlayerVisual(p.av, p.lv, p.sw); rm.userData.sig = sig;
           scene.add(rm); remoteMeshes.set(key, rm);
         }
-        rm.position.set(p.x, getGroundY(p.x), p.z); rm.rotation.y = p.rot || 0;
-        animateAvatar(rm, p.walk || 0, p.cast, p.fever, p.anim || "", p.animT || 0, false, t);
-        projectLabel(key, rm, p.n, p.lv || 0, p.chat, false, p.fever);
+        let rig = remoteRigs.get(key);
+        if (!rig) { rig = makeFishingRig(scene); remoteRigs.set(key, rig); }
+
+        const rGy = getGroundY(p.x);
+        const rBx = typeof p.bx === "number" ? p.bx : p.x;
+        rm.position.set(p.x, rGy, p.z); rm.rotation.y = p.rot || 0;
+        animateAvatar(rm, p.walk || 0, p.cast, p.fever, p.anim || "", p.animT || 0, !!p.biting, t);
+        rm.updateMatrixWorld(true);
+
+        // 친구 투척 착수 / 챔질 시작 시 물보라 자동 트리거
+        if (p.ant && p.ant !== rig.lastAnt) {
+          rig.lastAnt = p.ant;
+          rig.castSplashed = false;
+          if (p.anim === "yank") { rig.splashX = rBx; rig.splashT = 0; }
+        }
+        if (p.anim === "cast" && (p.animT || 0) >= 0.78 && !rig.castSplashed) {
+          rig.castSplashed = true; rig.splashX = rBx; rig.splashT = 0;
+        }
+
+        updateFishingRig(rig, rm, p.x, p.z, rGy, rBx, !!p.cast, !!p.biting, p.anim || "", p.animT || 0, p.catchCol || 0x38bdf8, !!p.fever, t, dt);
+        projectLabel(key, rm, p.n, p.lv || 0, p.displayChat ?? p.chat, false, p.fever);
       });
+
       remoteMeshes.forEach((rm, key) => {
-        if (!alive.has(key)) { scene.remove(rm); remoteMeshes.delete(key); labelEls.get(key)?.remove(); labelEls.delete(key); }
+        if (!alive.has(key)) {
+          scene.remove(rm); remoteMeshes.delete(key);
+          disposeRig(scene, remoteRigs.get(key)); remoteRigs.delete(key);
+          labelEls.get(key)?.remove(); labelEls.delete(key);
+        }
       });
 
       renderer.render(scene, camera);
