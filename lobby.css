@@ -151,6 +151,38 @@ body {
   color: #fff;
 }
 
+/* 🏎️ GAME 02 전용: 퀴즈 레이싱 테마 (체커기 배경) */
+.game-card.racing-theme {
+  background: 
+    linear-gradient(rgba(17, 24, 39, 0.75), rgba(17, 24, 39, 0.9)),
+    repeating-linear-gradient(45deg, #111 25%, transparent 25%, transparent 75%, #111 75%, #111),
+    repeating-linear-gradient(45deg, #111 25%, #ffffff 25%, #ffffff 75%, #111 75%, #111);
+  background-position: 0 0, 15px 15px;
+  background-size: 100% 100%, 30px 30px, 30px 30px;
+  border: 2px solid #ef4444;
+  box-shadow: 0 8px 20px rgba(239, 68, 68, 0.2);
+}
+
+.game-card.racing-theme .game-info h2 {
+  font-size: 26px;
+  font-weight: 900;
+  font-style: italic;
+  color: #ffffff;
+  text-shadow: 2px 2px 0px #991b1b, -1px -1px 0px #ef4444, 0 4px 10px rgba(0, 0, 0, 0.8);
+  margin-bottom: 2px;
+  letter-spacing: -1px;
+}
+
+.game-card.racing-theme .game-info p {
+  color: #fca5a5;
+  font-style: italic;
+}
+
+.game-card.racing-theme .game-badge {
+  background-color: #ef4444;
+  color: #ffffff;
+}
+
 #arcade-footer {
   text-align: center;
   padding-top: 16px;
