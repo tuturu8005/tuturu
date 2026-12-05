@@ -15,7 +15,7 @@ import { playHammerHit, playEnhanceResult, playRerollTick, toggleMute, syncMuteB
 const $ = (id) => document.getElementById(id);
 const viewer = createStageViewer();
 
-let isFirstAvatar = false, busy = false, rankMode = "max", codexTab = "fish";
+let isFirstAvatar = false, isLoggedIn = false, busy = false, rankMode = "max", codexTab = "fish";
 let user = { nickname: "용사", gold: 100000, rodLevel: 1, bagCap: 50, swordLevel: 0, maxSword: 0, sword: null, avatar: null, basket: [], fishCodex: {}, bigFish: null, swordCodex: {} };
 let draftAvatar = { ...DEFAULT_AVATAR };
 
@@ -42,30 +42,33 @@ async function saveUser() {
 }
 
 function isAdminUser() {
-  const saved = localStorage.getItem("tuturu_nick_v4") || "";
-  const typed = ($("inp-nick") && $("inp-nick").value.trim()) || "";
-  return user.nickname === "도헌" || saved === "도헌" || typed === "도헌";
+  return isLoggedIn && user.nickname === "도헌";
+}
+
+function openPatchModal(fromHome = false) {
+  renderPatchNotes($("patch-list"));
+  const pubBtn = $("btn-pub-patch");
+  if (pubBtn) {
+    pubBtn.textContent = `📢 ${APP_VERSION} 실시간 패치 알림 보내기`;
+    pubBtn.classList.toggle("hidden", !(fromHome && isAdminUser()));
+  }
+  $("patch-modal").classList.remove("hidden");
 }
 
 // 실시간 패치 알림 구독 + 패치노트 & 음소거 초기화
 watchLiveVersion();
 $("btn-open-patch").textContent = `📋 ${APP_VERSION} 패치노트`;
-$("btn-open-patch").onclick = () => {
-  renderPatchNotes($("patch-list"));
-  const pubBtn = $("btn-pub-patch");
-  if (pubBtn) {
-    pubBtn.textContent = `📢 ${APP_VERSION} 실시간 패치 알림 보내기`;
-    pubBtn.classList.toggle("hidden", !isAdminUser());
-  }
-  $("patch-modal").classList.remove("hidden");
-};
+$("btn-open-patch").onclick = () => openPatchModal(false);
+if ($("btn-home-patch")) $("btn-home-patch").onclick = () => openPatchModal(true);
 $("btn-close-patch").onclick = () => $("patch-modal").classList.add("hidden");
+
 if ($("btn-pub-patch")) {
   $("btn-pub-patch").onclick = async () => {
+    if (!isAdminUser()) return;
     const ok = await showConfirm("📢 실시간 패치 알림", `접속 중인 구버전 유저들에게 [${APP_VERSION}] 새로고침 알림 배너를 보낼까요?`, "발송하기", "취소");
     if (!ok) return;
     try {
-      await publishLiveVersion("도헌");
+      await publishLiveVersion(user.nickname);
       await showAlert("✅ 발송 완료", `[${APP_VERSION}] 패치 알림이 전송되었습니다!\n구버전 유저 화면 상단에 새로고침 배너가 뜹니다.`);
     } catch (_) {
       await showAlert("⚠️ 전송 실패", "네트워크 상태를 확인한 뒤 다시 시도해 주세요.");
@@ -82,6 +85,7 @@ $("btn-login").onclick = async () => {
   $("login-err").textContent = "";
   try {
     const res = await loginOrRegister($("inp-nick").value, $("inp-pw").value);
+    isLoggedIn = true;
     user = { ...user, ...res.user };
     if (!user.sword) user.sword = rollNewSword();
     recordSwordCodex(user.swordLevel || 0, user.sword);
