@@ -8,20 +8,20 @@ export function getSeaZone(x) {
   if (x <= -4.4) {
     return {
       id: "pier", name: "부둣가 선착장", icon: "⚓",
-      speed: 1.0, waitMult: 0.75, goldenP: 0.44, feverMult: 1.0, rodBonus: 0,
+      speed: 1.0, waitMult: 0.75, goldenP: 0.44, feverMult: 1.0,
       desc: "입질 25% 빠름 · 황금입질↑ (크기·희귀 기본)"
     };
   }
   if (x >= 4.4) {
     return {
       id: "rock", name: "바위치기 갯바위", icon: "🪨",
-      speed: 0.94, waitMult: 1.25, goldenP: 0.36, feverMult: 1.0, rodBonus: 1,
-      desc: "행운+1 · 대어 크기+15% (입질 25% 느림)"
+      speed: 0.94, waitMult: 1.25, goldenP: 0.36, feverMult: 1.0,
+      desc: "고급·전설↑ · 대어 크기+15% (입질 25% 느림)"
     };
   }
   return {
     id: "mud", name: "서해 갯벌", icon: "🦀",
-    speed: 0.58, waitMult: 1.1, goldenP: 0.36, feverMult: 1.5, rodBonus: 0,
+    speed: 0.58, waitMult: 1.1, goldenP: 0.36, feverMult: 1.5,
     desc: "갯벌 특산·판매가+15%·심연1.5배 (이속·입질 느림)"
   };
 }
@@ -65,6 +65,34 @@ function makeMoonTex() {
     ctx.fillStyle = "rgba(100,116,139,0.22)"; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
   });
   return new THREE.CanvasTexture(c);
+}
+
+// 3D 로우폴리 갈매기 생성 (날개 펄럭임용 좌/우 피벗)
+function makeSeagullMesh() {
+  const g = new THREE.Group();
+  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, flatShading: true, roughness: 0.7 });
+  const tipMat = new THREE.MeshStandardMaterial({ color: 0x334155, flatShading: true });
+  const beakMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, flatShading: true });
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, 0.2), whiteMat);
+  const beak = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.07), beakMat);
+  beak.position.set(0.29, -0.01, 0);
+  g.add(body, beak);
+
+  const mkWing = (side) => {
+    const piv = new THREE.Group();
+    piv.position.set(0, 0.04, side * 0.08);
+    const inner = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.42), whiteMat);
+    inner.position.z = side * 0.21;
+    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.035, 0.24), tipMat);
+    tip.position.set(-0.02, 0, side * 0.52);
+    piv.add(inner, tip);
+    return piv;
+  };
+  const lw = mkWing(-1), rw = mkWing(1);
+  g.add(lw, rw);
+  g.userData = { lw, rw };
+  return g;
 }
 
 function makePlayerVisual(avatarCfg, swordLv, swordMeta) {
@@ -137,6 +165,20 @@ export function createSea3D(container, labelsEl) {
   const starMat = new THREE.PointsMaterial({ color: 0xf8fafc, size: 0.75, transparent: true, opacity: 0.85, fog: false });
   const stars = new THREE.Points(starGeo, starMat); scene.add(stars);
 
+  // 낮/노을 전용 3D 갈매기 5마리
+  const gulls = [];
+  for (let i = 0; i < 5; i++) {
+    const mesh = makeSeagullMesh();
+    const dir = i % 2 === 0 ? 1 : -1;
+    const sc = 0.85 + (i % 3) * 0.2;
+    mesh.scale.set(sc, sc, sc);
+    mesh.rotation.y = dir > 0 ? 0 : Math.PI;
+    const baseY = 8.5 + i * 1.45, z = -18 - i * 6.5;
+    mesh.position.set(-28 + i * 14, baseY, z);
+    scene.add(mesh);
+    gulls.push({ mesh, dir, baseY, z, spd: 2.3 + (i % 3) * 0.85, flap: 5.5 + i * 0.7, phase: i * 1.4 });
+  }
+
   const chaosEye = new THREE.Group();
   const sclera = new THREE.Mesh(new THREE.SphereGeometry(7.2, 12, 10), new THREE.MeshBasicMaterial({ color: 0x1e0620, fog: false }));
   const iris = new THREE.Mesh(new THREE.CircleGeometry(4.4, 18), new THREE.MeshBasicMaterial({ color: 0xe11d48, fog: false })); iris.position.z = 6.9;
@@ -157,7 +199,6 @@ export function createSea3D(container, labelsEl) {
   const seaMat = new THREE.MeshStandardMaterial({ color: 0x0c5b82, roughness: 0.48, metalness: 0.16, flatShading: true });
   const seaMesh = new THREE.Mesh(seaGeo, seaMat); seaMesh.position.set(0, -0.95, -64); scene.add(seaMesh);
 
-  // 3구역 지형: 좌측 부둣가 · 중앙 갯벌 · 우측 갯바위
   const coast = new THREE.Group();
   const deckMat = new THREE.MeshStandardMaterial({ color: 0xb47746, flatShading: true, roughness: 0.88 });
   const railMat = new THREE.MeshStandardMaterial({ color: 0x7c4620, flatShading: true });
@@ -226,7 +267,6 @@ export function createSea3D(container, labelsEl) {
   const remoteMeshes = new Map(), labelEls = new Map();
   let myMesh = null, chaosMode = false, splashT = 1, splashX = 0;
 
-  // 재입장 시 DOM 분리 버그 원천 차단 (말풍선·닉네임 100% 보장)
   function ensureLabel(key, isMe) {
     const existing = labelEls.get(key);
     if (existing && existing.isConnected) return existing;
@@ -235,12 +275,13 @@ export function createSea3D(container, labelsEl) {
     labelsEl.appendChild(wrap); labelEls.set(key, wrap); return wrap;
   }
 
-  function updateSky(t, camX, meX) {
+  function updateSky(t, dt, camX, meX) {
     if (chaosMode) {
       scene.background = new THREE.Color(0x0b0214); scene.fog.color.setHex(0x22042c);
       sunLight.color.setHex(0xf43f5e); sunLight.intensity = 1.1; seaMat.color.setHex(0x3b0764);
       deckMat.color.setHex(0x2e1065); mudMat.color.setHex(0x1f0b2e); rockMat.color.setHex(0x271338); hemi.intensity = 0.7;
       sunGroup.visible = horizonGlow.visible = moonGroup.visible = stars.visible = false;
+      gulls.forEach((g) => { g.mesh.visible = false; });
       chaosEye.visible = true; chaosEye.position.set(camX * 0.85, 12, -52);
       eyeRing.rotation.z = t * 0.9; eyeRing.rotation.x = Math.sin(t) * 0.35;
       pupil.position.x = Math.max(-2.2, Math.min(2.2, (meX - camX * 0.85) * 0.25));
@@ -259,6 +300,19 @@ export function createSea3D(container, labelsEl) {
     moonGroup.position.set(moonX, moonY, -96); moonGroup.visible = elev < 3;
     stars.visible = elev < 1; stars.position.x = camX * 0.6;
     starMat.opacity = isNight ? 0.65 + Math.sin(t * 2.2) * 0.2 : 0.25;
+
+    // 낮/노을에만 3D 갈매기 비행
+    gulls.forEach((g) => {
+      g.mesh.visible = !isNight;
+      if (isNight) return;
+      g.mesh.position.x += g.dir * g.spd * dt;
+      if (g.mesh.position.x > camX + 38) g.mesh.position.x = camX - 38;
+      if (g.mesh.position.x < camX - 38) g.mesh.position.x = camX + 38;
+      g.mesh.position.y = g.baseY + Math.sin(t * 1.4 + g.phase) * 0.85;
+      const wAng = Math.sin(t * g.flap + g.phase) * 0.55;
+      g.mesh.userData.lw.rotation.x = wAng;
+      g.mesh.userData.rw.rotation.x = -wAng;
+    });
 
     sunLight.target.position.set(camX, 0, 0); sunLight.target.updateMatrixWorld();
     if (isNight) {
@@ -345,7 +399,7 @@ export function createSea3D(container, labelsEl) {
       camera.position.x += (me.x - camera.position.x) * Math.min(1, dt * 8);
       camera.lookAt(camera.position.x, 2.0, -5.5);
 
-      updateSky(t, camera.position.x, me.x);
+      updateSky(t, dt, camera.position.x, me.x);
       boat.position.y = -0.78 + Math.sin(t * 2.2) * 0.1; boat.rotation.z = Math.sin(t * 1.8) * 0.05;
       const wAmp = chaosMode ? 0.55 : 0.22, wSpd = chaosMode ? 4.4 : 2.0;
       for (let i = 0; i < seaPos.count; i++) {
