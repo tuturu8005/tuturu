@@ -1,3 +1,5 @@
+import { getSunInfo } from "./sword-data.js";
+
 let ctx = null;
 let muted = localStorage.getItem("game1_mute") === "1";
 let bgmNodes = null, bgmMode = null, bgmTimer = null;
@@ -27,7 +29,6 @@ export function toggleMute() {
   return muted;
 }
 
-// 무기 계열별 음색 프로파일 (묵직한 저음 / 날카로운 금속 / 레이저 / 경쾌 탄성)
 const FAM_TONE = {
   club:     { f: 115, type: "triangle", ring: 180, dur: 0.19 },
   axe:      { f: 130, type: "sawtooth", ring: 240, dur: 0.20 },
@@ -54,16 +55,14 @@ export function playHammerHit(family = "sword", element = "normal", lv = 0, beat
     const p = FAM_TONE[family] || FAM_TONE.sword;
     const pitch = 1 + beat * 0.08 + Math.min(lv, 25) * 0.012;
 
-    // 1. 묵직한 저음 타격 바디
     const sub = c.createOscillator(), sg = c.createGain();
     sub.type = "sine";
     sub.frequency.setValueAtTime(p.f * 0.72 * pitch, t);
-    sub.frequency.exponentialRampToValueAtTime(42, t + 0.14);
-    sg.gain.setValueAtTime(0.22, t);
-    sg.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
-    sub.connect(sg); sg.connect(c.destination); sub.start(t); sub.stop(t + 0.17);
+    sub.frequency.exponentialRampToValueAtTime(42, t + 0.15);
+    sg.gain.setValueAtTime(0.24, t);
+    sg.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    sub.connect(sg); sg.connect(c.destination); sub.start(t); sub.stop(t + 0.19);
 
-    // 2. 무기 재질 + 속성 공명음
     const ring = c.createOscillator(), rg = c.createGain();
     ring.type = p.type;
     const rFreq = Math.max(120, (p.ring + (EL_ACCENT[element] || 0)) * pitch);
@@ -125,20 +124,36 @@ export function playSeaSfx(type) {
   if (muted) return;
   try {
     const c = ac(), t = c.currentTime, o = c.createOscillator(), g = c.createGain();
-    if (type === "warn") {
-      o.type = "sawtooth"; o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(260, t + 0.14);
-      g.gain.setValueAtTime(0.09, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
-    } else {
-      o.type = type === "splash" ? "sine" : "triangle";
-      o.frequency.setValueAtTime(type === "cast" ? 220 : type === "splash" ? 340 : 440, t);
-      o.frequency.exponentialRampToValueAtTime(type === "cast" ? 520 : type === "splash" ? 110 : 880, t + 0.15);
-      g.gain.setValueAtTime(0.1, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
-    }
+    o.type = type === "splash" ? "sine" : "triangle";
+    o.frequency.setValueAtTime(type === "cast" ? 220 : type === "splash" ? 340 : 440, t);
+    o.frequency.exponentialRampToValueAtTime(type === "cast" ? 520 : type === "splash" ? 110 : 880, t + 0.15);
+    g.gain.setValueAtTime(0.1, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
     o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.18);
   } catch (_) {}
 }
 
-// 잔잔한 파도/바람(normal) & 몽환적 심연 저음(chaos) BGM
+// 멀리서 들리는 부드러운 원거리 갈매기 소리 (낮/노을 전용)
+function playDistantGull(c, dest) {
+  const now = c.currentTime;
+  const bp = c.createBiquadFilter();
+  bp.type = "bandpass"; bp.frequency.value = 1150; bp.Q.value = 3.2;
+  bp.connect(dest);
+
+  [0, 0.42].forEach((offset, idx) => {
+    const t0 = now + offset;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = "triangle";
+    const startF = idx === 0 ? 1180 : 1080;
+    o.frequency.setValueAtTime(startF, t0);
+    o.frequency.exponentialRampToValueAtTime(startF * 1.18, t0 + 0.11);
+    o.frequency.exponentialRampToValueAtTime(startF * 0.78, t0 + 0.34);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(idx === 0 ? 0.022 : 0.015, t0 + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.36);
+    o.connect(g); g.connect(bp); o.start(t0); o.stop(t0 + 0.38);
+  });
+}
+
 export function stopSeaBgm() {
   clearInterval(bgmTimer); bgmTimer = null; bgmMode = null;
   if (!bgmNodes) return;
@@ -163,7 +178,7 @@ export function startSeaBgm(mode = "normal") {
     const stopList = [];
 
     if (mode === "normal") {
-      // 부드러운 핑크/브라운 노이즈 버퍼 (파도 소리)
+      // 기존 잔잔한 파도 소리 100% 그대로 유지
       const len = c.sampleRate * 4, buf = c.createBuffer(1, len, c.sampleRate), ch = buf.getChannelData(0);
       let last = 0;
       for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; ch[i] = last * 3.2; }
@@ -171,26 +186,18 @@ export function startSeaBgm(mode = "normal") {
       const filt = c.createBiquadFilter(); filt.type = "lowpass"; filt.frequency.value = 340;
       const waveGain = c.createGain(); waveGain.gain.value = 0.65;
       const lfo = c.createOscillator(), lfoG = c.createGain();
-      lfo.frequency.value = 0.14; lfoG.gain.value = 210; // ~7초 주기 잔잔한 파도
+      lfo.frequency.value = 0.14; lfoG.gain.value = 210;
       lfo.connect(lfoG); lfoG.connect(filt.frequency);
       src.connect(filt); filt.connect(waveGain); waveGain.connect(master);
       src.start(t); lfo.start(t); stopList.push(src, lfo);
 
-      // 아주 가끔 멀리서 들리는 잔잔한 갈매기 울음
+      // 갈매기 소리는 낮/노을(elevDeg >= -2)에만 아주 가끔 멀리서 은은하게
       bgmTimer = setInterval(() => {
         if (muted || bgmMode !== "normal" || Math.random() > 0.35) return;
-        try {
-          const now = c.currentTime, g = c.createGain(), o = c.createOscillator();
-          o.type = "sine"; o.frequency.setValueAtTime(1450, now);
-          o.frequency.exponentialRampToValueAtTime(1920, now + 0.14);
-          o.frequency.exponentialRampToValueAtTime(1250, now + 0.42);
-          g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(0.045, now + 0.1);
-          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.46);
-          o.connect(g); g.connect(master); o.start(now); o.stop(now + 0.48);
-        } catch (_) {}
-      }, 9000);
+        if (getSunInfo(new Date()).elevDeg < -2) return;
+        try { playDistantGull(c, master); } catch (_) {}
+      }, 15000);
     } else {
-      // 혼돈 심연: 귀 안 아픈 깊은 몽환 드론 + 은은한 저음 맥박
       const d1 = c.createOscillator(), d2 = c.createOscillator(), filt = c.createBiquadFilter();
       d1.type = "sine"; d1.frequency.value = 55;
       d2.type = "triangle"; d2.frequency.value = 82.4;

@@ -6,7 +6,7 @@
   <title>평범한 낚시꾼이 지구를 지키는 용사가 된 건에 대하여</title>
   <link rel="stylesheet" href="style.css">
   <style>
-    /* v1.1 전용 확장 스타일 */
+    /* v1.1.1 확장 스타일 */
     .ver-btn { margin-top: 6px; font-size: 12px; padding: 8px 12px; opacity: 0.92; }
     .btn-mute { cursor: pointer; min-width: 34px; text-align: center; }
     .sys-line { color: #fde047 !important; font-weight: 800; background: rgba(250, 204, 21, 0.12); padding: 2px 6px; border-radius: 6px; }
@@ -14,7 +14,7 @@
     .quiz-canvas { display: block; margin: 6px auto; background: rgba(15, 23, 42, 0.9); border: 1px solid #c084fc; border-radius: 10px; max-width: 100%; }
     .quiz-options.odd-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .odd-btn { font-size: 24px !important; padding: 12px 0 !important; }
-    .pn-list-wrap { max-height: 54vh; overflow-y: auto; text-align: left; display: flex; flex-direction: column; gap: 10px; margin: 10px 0; }
+    .pn-list-wrap { max-height: 52vh; overflow-y: auto; text-align: left; display: flex; flex-direction: column; gap: 10px; margin: 10px 0; }
     .pn-block { background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 12px; padding: 10px; }
     .pn-head { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; margin-bottom: 6px; font-size: 12px; }
     .pn-head b { color: #38bdf8; font-size: 13px; }
@@ -36,9 +36,33 @@
     .cx-sw-row small { color: #94a3b8; font-size: 10px; }
     .cx-els { display: flex; gap: 3px; font-size: 13px; }
     .cx-els span.off { opacity: 0.2; filter: grayscale(1); }
+    .update-banner { position: fixed; top: 8px; left: 10px; right: 10px; z-index: 9999; background: linear-gradient(135deg, #0284c7, #7c3aed); border: 1.5px solid #bae6fd; border-radius: 14px; padding: 9px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; box-shadow: 0 8px 26px rgba(0, 0, 0, 0.65); font-size: 12px; font-weight: 800; color: #fff; }
+    .update-banner button { background: #fde047; color: #0f172a; border: none; border-radius: 8px; padding: 6px 11px; font-weight: 900; font-size: 11px; cursor: pointer; flex-shrink: 0; }
+    #sys-modal { z-index: 9500; }
+    .sys-card { max-width: 310px; text-align: center; border-color: #38bdf8; }
+    .sys-msg { font-size: 13px; color: #e2e8f0; line-height: 1.5; white-space: pre-line; margin: 12px 0 16px; }
+    .pub-btn { margin-bottom: 6px; font-size: 12px; padding: 9px; }
   </style>
 </head>
 <body>
+  <!-- 실시간 새 패치 알림 배너 -->
+  <div id="update-banner" class="update-banner hidden">
+    <span id="update-banner-text">✨ 새 패치가 적용되었습니다! 새로고침해 주세요</span>
+    <button id="btn-reload-app">🔄 새로고침</button>
+  </div>
+
+  <!-- 게임 내 커스텀 확인/알림 모달 -->
+  <div id="sys-modal" class="modal hidden">
+    <div class="card modal-card sys-card">
+      <h2 id="sys-modal-title">알림</h2>
+      <p id="sys-modal-msg" class="sys-msg"></p>
+      <div class="modal-btns">
+        <button id="btn-sys-cancel" class="btn ghost">취소</button>
+        <button id="btn-sys-ok" class="btn primary">확인</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 1. 로그인 화면 -->
   <section id="screen-login" class="screen active">
     <div class="card login-card">
@@ -49,15 +73,16 @@
       <input id="inp-pw" type="text" placeholder="비밀번호 (4자 이상 · 그대로 보임)" maxlength="16" autocomplete="off" autocapitalize="off">
       <div id="login-err" class="err-msg"></div>
       <button id="btn-login" class="btn primary">입장 / 자동가입</button>
-      <button id="btn-open-patch" class="btn ghost ver-btn">📋 v1.1 패치노트</button>
+      <button id="btn-open-patch" class="btn ghost ver-btn">📋 v1.1.1 패치노트</button>
     </div>
   </section>
 
-  <!-- 패치노트 모달 -->
+  <!-- 패치노트 모달 (+ 운영자 실시간 알림 발송 버튼) -->
   <div id="patch-modal" class="modal hidden">
     <div class="card modal-card">
       <h2>📋 업데이트 패치노트</h2>
       <div id="patch-list" class="pn-list-wrap"></div>
+      <button id="btn-pub-patch" class="btn primary full pub-btn hidden">📢 실시간 패치 알림 보내기</button>
       <button id="btn-close-patch" class="btn ghost full">닫기</button>
     </div>
   </div>
@@ -86,7 +111,7 @@
   <section id="screen-home" class="screen">
     <header class="top-bar">
       <div class="bar-group">
-        <a href="../index.html" class="pill">← 로비</a>
+        <button id="btn-go-lobby" class="pill">← 로비</button>
         <button id="btn-open-rank" class="pill rank-pill">🏆 랭킹</button>
         <button id="btn-open-codex" class="pill">📖 도감</button>
       </div>
@@ -136,7 +161,7 @@
     </div>
   </section>
 
-  <!-- 랭킹 모달 (최고 강화 / 현재 검 / 대어 랭킹) -->
+  <!-- 랭킹 모달 -->
   <div id="rank-modal" class="modal hidden">
     <div class="card modal-card">
       <h2>🏆 명예의 전당</h2>
@@ -150,7 +175,7 @@
     </div>
   </div>
 
-  <!-- 도감 모달 (물고기 도감 / 무기 도감) -->
+  <!-- 도감 모달 -->
   <div id="codex-modal" class="modal hidden">
     <div class="card modal-card">
       <h2>📖 용사의 도감</h2>
@@ -228,12 +253,11 @@
 
     <div class="sea-act-dock">
       <button id="btn-sea-cast" class="btn sea cast-btn">🎣 찌 던지기</button>
-      <button id="btn-sea-rod" class="btn ghost rod-btn">⚡ 낚싯대 Lv.1</button>
       <button id="btn-sea-bag" class="btn ghost rod-btn">🎒 어망 0/50<small>+5 확장 300,000G</small></button>
     </div>
 
     <div class="sea-bottom">
-      <div id="sea-log" class="sea-log">부둣가(빠른입질) · 갯벌(특산/심연) · 갯바위(대어/행운)</div>
+      <div id="sea-log" class="sea-log">부둣가(빠른입질) · 갯벌(특산/심연) · 갯바위(대어/고급↑)</div>
       <div id="sea-basket" class="sea-basket"></div>
       <div id="sea-chat-log" class="chat-log sea-chat-log"></div>
       <div class="chat-form">

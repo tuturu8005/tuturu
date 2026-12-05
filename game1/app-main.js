@@ -9,7 +9,7 @@ import { startGlobalSocial, sendGlobalChat, broadcastSwordEvent } from "./global
 import { enterWestSea, leaveWestSea } from "./sea-controller.js";
 import { SEA_FISH, MUD_FISH } from "./fish-data.js";
 import { ABYSS_LOOT } from "./chaos-fever.js";
-import { APP_VERSION, renderPatchNotes } from "./patch-notes.js";
+import { APP_VERSION, renderPatchNotes, showConfirm, showAlert, watchLiveVersion, publishLiveVersion } from "./patch-notes.js";
 import { playHammerHit, playEnhanceResult, playRerollTick, toggleMute, syncMuteButtons } from "./sound-engine.js";
 
 const $ = (id) => document.getElementById(id);
@@ -41,10 +41,38 @@ async function saveUser() {
   try { await saveUserData(user); } catch (_) {}
 }
 
-// 패치노트 & 음소거 버튼 초기화
+function isAdminUser() {
+  const saved = localStorage.getItem("tuturu_nick_v4") || "";
+  const typed = ($("inp-nick") && $("inp-nick").value.trim()) || "";
+  return user.nickname === "도헌" || saved === "도헌" || typed === "도헌";
+}
+
+// 실시간 패치 알림 구독 + 패치노트 & 음소거 초기화
+watchLiveVersion();
 $("btn-open-patch").textContent = `📋 ${APP_VERSION} 패치노트`;
-$("btn-open-patch").onclick = () => { renderPatchNotes($("patch-list")); $("patch-modal").classList.remove("hidden"); };
+$("btn-open-patch").onclick = () => {
+  renderPatchNotes($("patch-list"));
+  const pubBtn = $("btn-pub-patch");
+  if (pubBtn) {
+    pubBtn.textContent = `📢 ${APP_VERSION} 실시간 패치 알림 보내기`;
+    pubBtn.classList.toggle("hidden", !isAdminUser());
+  }
+  $("patch-modal").classList.remove("hidden");
+};
 $("btn-close-patch").onclick = () => $("patch-modal").classList.add("hidden");
+if ($("btn-pub-patch")) {
+  $("btn-pub-patch").onclick = async () => {
+    const ok = await showConfirm("📢 실시간 패치 알림", `접속 중인 구버전 유저들에게 [${APP_VERSION}] 새로고침 알림 배너를 보낼까요?`, "발송하기", "취소");
+    if (!ok) return;
+    try {
+      await publishLiveVersion("도헌");
+      await showAlert("✅ 발송 완료", `[${APP_VERSION}] 패치 알림이 전송되었습니다!\n구버전 유저 화면 상단에 새로고침 배너가 뜹니다.`);
+    } catch (_) {
+      await showAlert("⚠️ 전송 실패", "네트워크 상태를 확인한 뒤 다시 시도해 주세요.");
+    }
+  };
+}
+
 document.querySelectorAll(".btn-mute").forEach((b) => { b.onclick = () => toggleMute(); });
 syncMuteButtons();
 
@@ -98,7 +126,8 @@ $("btn-save-avatar").onclick = async () => {
       playEnhanceResult("keep");
       return ($("avatar-err").textContent = `골드 부족! 변경에 ${AVATAR_CHANGE_COST.toLocaleString()}G 필요`);
     }
-    if (!confirm(`${AVATAR_CHANGE_COST.toLocaleString()}G를 사용해 아바타를 변경할까요?`)) return;
+    const ok = await showConfirm("🎭 아바타 변경", `${AVATAR_CHANGE_COST.toLocaleString()}G를 사용해\n아바타를 변경할까요?`, "변경하기", "취소");
+    if (!ok) return;
     user.gold -= AVATAR_CHANGE_COST;
   }
   user.avatar = { ...draftAvatar }; await saveUser(); openHome();
@@ -127,7 +156,14 @@ function refreshHomeUI() {
   $("btn-sell-sword").innerHTML = sw.lv === 0 ? `🔄 0G 교체<small>새 검 뽑기 (4초)</small>` : `💰 검 판매<small>${sw.sell.toLocaleString()} G</small>`;
 }
 
-// 묵직한 무기별 강화 연출
+// 검 강화창 ← 로비 실수 방지 커스텀 확인창
+$("btn-go-lobby").onclick = async () => {
+  if (busy) return;
+  const ok = await showConfirm("🚪 로비로 나가기", "게임을 나가고 오락실 로비로 이동할까요?", "나가기", "계속하기");
+  if (ok) location.href = "../index.html";
+};
+
+// 무기 강화 (딜레이 소폭 증가로 더 묵직한 템포)
 $("btn-enhance").onclick = async () => {
   if (busy) return;
   const sw = getSwordInfo(user.swordLevel, user.sword);
@@ -145,7 +181,7 @@ $("btn-enhance").onclick = async () => {
   for (let i = 1; i <= 3; i++) {
     playHammerHit(sw.family, sw.element, sw.lv, i);
     bar.style.width = `${i * 33}%`;
-    await sleep(sw.lv >= 12 ? 380 : 280);
+    await sleep(sw.lv >= 12 ? 520 : 410);
   }
   ov.classList.add("hidden");
 
@@ -182,11 +218,14 @@ $("btn-enhance").onclick = async () => {
   busy = false;
 };
 
-// 0강 교체 약 4초 대기시간 (무한 리롤 너프)
+// 검 판매(커스텀 팝업) & 0강 교체(약 4초)
 $("btn-sell-sword").onclick = async () => {
   if (busy) return;
   const sw = getSwordInfo(user.swordLevel, user.sword);
-  if (sw.lv > 0 && !confirm(`[+${sw.lv} ${sw.fullName}]을(를) ${sw.sell.toLocaleString()}G에 판매하고 새 0강 검을 뽑을까요?`)) return;
+  if (sw.lv > 0) {
+    const ok = await showConfirm("💰 무기 판매", `[+${sw.lv} ${sw.fullName}]\n${sw.sell.toLocaleString()}G에 판매하고 새 0강 무기를 뽑을까요?`, "판매하기", "취소");
+    if (!ok) return;
+  }
 
   busy = true;
   if (sw.lv === 0) {
@@ -256,7 +295,7 @@ $("tab-rank-max").onclick = () => loadRanking("max");
 $("tab-rank-cur").onclick = () => loadRanking("cur");
 $("tab-rank-fish").onclick = () => loadRanking("fish");
 
-// 5. 도감 모달 (물고기 도감 + 무기 도감)
+// 5. 도감 모달
 function renderCodex(tab = codexTab) {
   codexTab = tab;
   $("tab-codex-fish").classList.toggle("on", tab === "fish");
