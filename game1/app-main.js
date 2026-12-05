@@ -172,7 +172,7 @@ function refreshHomeUI() {
   $("home-nick").textContent = user.nickname;
   $("home-gold").textContent = `${user.gold.toLocaleString()} G`;
   $("map-gold").textContent = `${user.gold.toLocaleString()} G`;
-  $("sword-badge").textContent = `${sw.elEmoji} ${sw.fullName}`;
+  $("sword-badge").textContent = sw.fullName;
   $("sword-sub").textContent = `${sw.familyName} 계열 · ${sw.elName} (${sw.elDesc})`;
   $("sword-stats").textContent = sw.lv >= MAX_SWORD_LV
     ? `공격력 ${sw.atk.toLocaleString()} · 최강 +30강! (최고 +${user.maxSword})`
@@ -374,11 +374,4 @@ $("btn-home-chat").onclick = sendHomeChat;
 $("home-chat-inp").onkeydown = (e) => { if (e.key === "Enter") sendHomeChat(); };
 
 $("btn-open-avatar").onclick = () => { draftAvatar = { ...(user.avatar || DEFAULT_AVATAR) }; openAvatarEditor(false); };
-$("btn-open-map").onclick = () => { refreshHomeUI(); showScreen("screen-map"); };
-$("btn-map-back").onclick = () => openHome();
-
-buildAvatarUI();
-initKoreaMap(() => {
-  showScreen("screen-sea");
-  enterWestSea(user, () => { leaveWestSea(); openHome(); });
-});
+$("btn-open-
