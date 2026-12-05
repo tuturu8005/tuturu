@@ -26,6 +26,10 @@ const errorMsg = document.getElementById('error-msg');
 const loginContainer = document.getElementById('login-container');
 const gameContainer = document.getElementById('game-container');
 
+// 테스트 브금 객체 생성 (전역)
+const testBgm = new Audio('test_bgm.mp3');
+testBgm.loop = true;
+
 // 로그인/회원가입 버튼 클릭 이벤트
 btnLogin.addEventListener('click', async () => {
   const nickname = nicknameInput.value.trim();
@@ -87,4 +91,8 @@ function enterGame(nickname, data) {
     <p style="margin-top: 10px;">현재 보유 자금: <span style="font-weight: bold; color: #fbbf24;">${data.money}원</span></p>
     <p style="color: #9ca3af; font-size: 14px; margin-top: 20px;">서버 접속 완료! 이제 본격적으로 레이싱 트랙을 구축할 차례입니다.</p>
   `;
+
+  // 🎵 로그인 성공 화면 진입 즉시 테스트 브금 재생
+  testBgm.volume = 0.5; // 볼륨 50%
+  testBgm.play().catch(e => console.log("BGM 재생 에러:", e));
 }
