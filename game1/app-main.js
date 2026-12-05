@@ -374,4 +374,11 @@ $("btn-home-chat").onclick = sendHomeChat;
 $("home-chat-inp").onkeydown = (e) => { if (e.key === "Enter") sendHomeChat(); };
 
 $("btn-open-avatar").onclick = () => { draftAvatar = { ...(user.avatar || DEFAULT_AVATAR) }; openAvatarEditor(false); };
-$("btn-open-
+$("btn-open-map").onclick = () => { refreshHomeUI(); showScreen("screen-map"); };
+$("btn-map-back").onclick = () => openHome();
+
+buildAvatarUI();
+initKoreaMap(() => {
+  showScreen("screen-sea");
+  enterWestSea(user, () => { leaveWestSea(); openHome(); });
+});
