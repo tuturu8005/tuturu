@@ -17,6 +17,7 @@ const $ = (id) => document.getElementById(id);
 const viewer = createStageViewer();
 
 let isFirstAvatar = false, isLoggedIn = false, busy = false, rankMode = "max", codexTab = "fish";
+let rerollCdUntil = 0, rerollCdTimer = null;
 let user = { nickname: "용사", gold: 100000, rodLevel: 1, bagCap: 50, swordLevel: 0, maxSword: 0, sword: null, avatar: null, basket: [], fishCodex: {}, bigFish: null, swordCodex: {} };
 let draftAvatar = { ...DEFAULT_AVATAR };
 
@@ -59,6 +60,38 @@ function openPatchModal(fromHome = false) {
     pubBtn.classList.toggle("hidden", !(fromHome && isAdminUser()));
   }
   $("patch-modal").classList.remove("hidden");
+}
+
+function syncSellButton() {
+  const btn = $("btn-sell-sword");
+  if (!btn) return;
+  const sw = getSwordInfo(user.swordLevel, user.sword);
+  if (sw.lv > 0) {
+    btn.style.opacity = "";
+    btn.innerHTML = `💰 검 판매<small>${sw.sell.toLocaleString()} G</small>`;
+    return;
+  }
+  const leftMs = rerollCdUntil - Date.now();
+  if (leftMs > 0) {
+    btn.style.opacity = "0.55";
+    btn.innerHTML = `⏳ 쿨타임<small>${(leftMs / 1000).toFixed(1)}초 후 가능</small>`;
+  } else {
+    btn.style.opacity = "";
+    btn.innerHTML = `🔄 0G 교체<small>새 검 뽑기 (쿨 4초)</small>`;
+  }
+}
+
+function startRerollCooldown() {
+  rerollCdUntil = Date.now() + 4000;
+  clearInterval(rerollCdTimer);
+  syncSellButton();
+  rerollCdTimer = setInterval(() => {
+    syncSellButton();
+    if (Date.now() >= rerollCdUntil) {
+      clearInterval(rerollCdTimer);
+      rerollCdTimer = null;
+    }
+  }, 100);
 }
 
 // 실시간 패치 알림 구독 + 낚시터 실시간 인원 구독
@@ -186,10 +219,10 @@ function refreshHomeUI() {
   }
 
   $("enh-cost").textContent = sw.lv >= MAX_SWORD_LV ? "MAX" : `${sw.cost.toLocaleString()} G`;
-  $("btn-sell-sword").innerHTML = sw.lv === 0 ? `🔄 0G 교체<small>새 검 뽑기 (4초)</small>` : `💰 검 판매<small>${sw.sell.toLocaleString()} G</small>`;
+  syncSellButton();
 }
 
-// 무기 강화 (묵직한 타격 딜레이)
+// 무기 강화 (0~9강 빠르게 / 10~19강 기본 / 20~29강 묵직하게)
 $("btn-enhance").onclick = async () => {
   if (busy) return;
   const sw = getSwordInfo(user.swordLevel, user.sword);
@@ -204,10 +237,11 @@ $("btn-enhance").onclick = async () => {
 
   const ov = $("sword-fx-ov"), icon = $("sword-fx-icon"), txt = $("sword-fx-text"), bar = $("sword-fx-bar");
   ov.classList.remove("hidden"); icon.textContent = "🔨"; txt.textContent = `${sw.familyName} 담금질 중...`; bar.style.width = "0%";
+  const hitDelay = sw.lv < 10 ? 220 : sw.lv < 20 ? 450 : 650;
   for (let i = 1; i <= 3; i++) {
     playHammerHit(sw.family, sw.element, sw.lv, i);
     bar.style.width = `${i * 33}%`;
-    await sleep(sw.lv >= 12 ? 520 : 410);
+    await sleep(hitDelay);
   }
   ov.classList.add("hidden");
 
@@ -244,40 +278,34 @@ $("btn-enhance").onclick = async () => {
   busy = false;
 };
 
-// 검 판매(커스텀 팝업) & 0강 교체(약 4초)
+// 검 판매(커스텀 팝업) & 0강 즉시 교체 (4초 쿨타임)
 $("btn-sell-sword").onclick = async () => {
   if (busy) return;
   const sw = getSwordInfo(user.swordLevel, user.sword);
-  if (sw.lv > 0) {
+  const wasZero = sw.lv === 0;
+
+  if (wasZero) {
+    const leftMs = rerollCdUntil - Date.now();
+    if (leftMs > 0) {
+      playRerollTick(1, 3);
+      return setLog(`⏳ 0강 교체 쿨타임 중! (${(leftMs / 1000).toFixed(1)}초 남음)`);
+    }
+  } else {
     const ok = await showConfirm("💰 무기 판매", `[+${sw.lv} ${sw.fullName}]\n${sw.sell.toLocaleString()}G에 판매하고 새 0강 무기를 뽑을까요?`, "판매하기", "취소");
     if (!ok) return;
-  }
-
-  busy = true;
-  if (sw.lv === 0) {
-    const ov = $("sword-fx-ov"), icon = $("sword-fx-icon"), txt = $("sword-fx-text"), bar = $("sword-fx-bar");
-    ov.classList.remove("hidden"); icon.textContent = "🎲"; bar.style.width = "0%";
-    const steps = 10;
-    for (let i = 1; i <= steps; i++) {
-      txt.textContent = `새 무기 감정 중... (${((steps - i) * 0.4).toFixed(1)}초)`;
-      bar.style.width = `${i * 10}%`;
-      playRerollTick(i, steps);
-      await sleep(390);
-    }
-    ov.classList.add("hidden");
   }
 
   user.gold += sw.sell; user.swordLevel = 0; user.sword = rollNewSword();
   recordSwordCodex(0, user.sword);
   const fresh = getSwordInfo(0, user.sword);
   playEnhanceResult("success", fresh.family, fresh.element, fresh.element === "sun" ? 15 : 3);
-  setLog(sw.lv === 0
-    ? `🎲 새 무기 [${fresh.fullName}] 획득! (${fresh.elDesc})`
+  setLog(wasZero
+    ? `🎲 새 무기 [${fresh.fullName}] 즉시 획득! (${fresh.elDesc})`
     : `💰 +${sw.sell.toLocaleString()}G 판매! 새 무기 [${fresh.fullName}] 획득!`, fresh.element === "sun" ? "ok" : "");
   renderSwordStage($("sword-stage"), 0, user.sword);
+  if (wasZero) startRerollCooldown();
   refreshHomeUI();
-  await saveUser();
-  busy = false;
+  saveUser();
 };
 
 // 4. 랭킹 모달 (최고 강화 / 현재 검 / 대어 랭킹)
