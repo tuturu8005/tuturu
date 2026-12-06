@@ -1,10 +1,12 @@
-// 계정 로그인/자동가입 & 안전 저장 (game1_users_v4 · 어망/도감/대어 영구 저장)
+// 계정 로그인/자동가입 & 안전 저장 (game1_users_v4 · v1.2 콜로세움·모험 영구 저장 확장)
 import { db } from "./firebase-config.js";
 import { doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 export const USER_COLLECTION = "game1_users_v4";
 
 function hydrateUser(nickname, raw = {}) {
+  const bs = raw.battleStats && typeof raw.battleStats === "object" ? raw.battleStats : {};
+  const ad = raw.aiDaily && typeof raw.aiDaily === "object" ? raw.aiDaily : {};
   return {
     nickname,
     password: String(raw.password || ""),
@@ -19,6 +21,22 @@ function hydrateUser(nickname, raw = {}) {
     fishCodex: raw.fishCodex && typeof raw.fishCodex === "object" ? raw.fishCodex : {},
     bigFish: raw.bigFish && typeof raw.bigFish === "object" ? raw.bigFish : null,
     swordCodex: raw.swordCodex && typeof raw.swordCodex === "object" ? raw.swordCodex : {},
+    battleStats: {
+      wins: Number(bs.wins || 0),
+      losses: Number(bs.losses || 0),
+      streak: Number(bs.streak || 0),
+      bestStreak: Number(bs.bestStreak || 0),
+      rating: Number.isFinite(bs.rating) ? bs.rating : 1000,
+      realWins: Number(bs.realWins || 0),
+      realLosses: Number(bs.realLosses || 0)
+    },
+    aiDaily: {
+      date: String(ad.date || ""),
+      count: Number(ad.count || 0)
+    },
+    advMaxStage: Number(raw.advMaxStage || 0),
+    advCleared: raw.advCleared && typeof raw.advCleared === "object" ? raw.advCleared : {},
+    activeRealDuel: raw.activeRealDuel && typeof raw.activeRealDuel === "object" ? raw.activeRealDuel : null,
     createdAt: raw.createdAt || Date.now()
   };
 }
@@ -78,6 +96,11 @@ export async function saveUserData(user) {
     fishCodex: user.fishCodex || {},
     bigFish: user.bigFish || null,
     swordCodex: user.swordCodex || {},
+    battleStats: user.battleStats || { wins: 0, losses: 0, streak: 0, bestStreak: 0, rating: 1000, realWins: 0, realLosses: 0 },
+    aiDaily: user.aiDaily || { date: "", count: 0 },
+    advMaxStage: Number(user.advMaxStage || 0),
+    advCleared: user.advCleared || {},
+    activeRealDuel: user.activeRealDuel || null,
     updatedAt: Date.now()
   }, { merge: true });
 }
