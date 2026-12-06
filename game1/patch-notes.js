@@ -1,21 +1,30 @@
 import { rtdb } from "./firebase-config.js";
 import { ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-export const APP_VERSION = "v1.2.0";
+export const APP_VERSION = "v1.2.2";
 const LIVE_VER_REF = "live_patch_version";
 
 export const PATCH_NOTES = [
   {
+    ver: "v1.2.2",
+    date: "2026.12",
+    title: "3D 포아너 콜로세움 전면 개편 · 동해안 서버 & 백야의 빙해구 오픈",
+    items: [
+      "⚔️ 콜로세움 3D 포아너 검술 전면 리메이크: 3방향 가드(상/좌/우)·퍼펙트 패링·강공 캔슬·가드브레이크·회피 + 5단계 시네마틱 인트로(오빗 → 맞절 → 12종 종족별 발도 포즈 & 스펙 카드 → 3·2·1 카운트)",
+      "⚔️ 콜로세움 밸런스 & 안내: AI 대전 일일 10회 골드 보상(이후 무제한 연습전), AI 보상 하향 조정, 1:1 진검승부/친선전 안내 정리",
+      "🌅 동해안 서버 신규 오픈: 🧱 테트라포드 방파제 · 🏖️ 에메랄드 모래해변 · ⛰️ 촛대바위 3구역 + 동해 신규 어종 18종(대게·홍게·산오징어·대방어·산갈치·청새치 등) & 도감 반영",
+      "❄️ 동해 전용 혼돈 《백야의 빙해구》: 오로라·빙산·눈보라 3D 공간 + 빙결 전리품 6종 + 피지컬·순발력 4종 시험(타이밍 컷·동상 연타·폭풍 방향·정적 버티기)",
+      "🔨 무기 강화비용 조정: +0→+1강 100G 유지, +1강 이상 전 구간 강화비용 소폭 상향",
+      "🗺️ 모험 콘텐츠는 추후 완성도를 높여 재오픈 예정 (준비 중)"
+    ]
+  },
+  {
     ver: "v1.2.0",
     date: "2026.12",
-    title: "콜로세움 펜싱 오픈(AI/실시간 진검승부) & 검 판매가 대폭 상향",
+    title: "콜로세움 오픈 · 검 판매가 기하급수 상향 · 관리자 도구",
     items: [
-      "신규 콘텐츠 [⚔️ 전투 — 콜로세움]: 2D 사이드뷰 실시간 펜싱 단판(30초) 오픈! 이동·점프 중 찌르기/패링/페이크 동시 입력 지원",
-      "AI 1:1 유령전(실제 유저 DB 매칭 · 일일 12회 · 상대 강화별 기하급수 상금 & 하극상 잭팟) 구현",
-      "실시간 1:1 대전: 온라인 상태 표시 · 오프라인 도발 편지 10종 · 비동기 신청 · 진검승부(패자 0강 리셋 / 승자 상대 검 판매가 1.5배 획득 · 검 걸기 서약서 필수) & 친선전",
-      "신규 콘텐츠 [🗺️ 모험]: 추후 대규모 업데이트 예정 (준비 중)",
-      "검 +11강~+30강 판매가 기하급수 대폭 상향 (강화 확률·비용은 기존 유지)",
-      "랭킹에 [⚔️ 콜로세움] 탭 추가 및 패치 배너 하단 슬림화 · 버전 비교 버그 수정"
+      "검 +11강~+30강 판매가 기하급수 상향 및 콜로세움 랭킹 추가",
+      "패치 배너 하단 슬림화 · 버전 크기 비교 · 닫기 버튼 추가"
     ]
   },
   {
@@ -23,19 +32,8 @@ export const PATCH_NOTES = [
     date: "2026.12",
     title: "혼돈 도형 흘려보내기 · 혼돈 골드 밸런스 & UI 마감",
     items: [
-      "혼돈 퀴즈에 화면 전체 도형 흘려보내기 추가(살짝 느린 템포)",
-      "혼돈 심연 전리품 및 관측자 퀴즈 골드 수급 ~20% 너프",
-      "검 강화 홈 UI 개편 및 로그인 로딩 화면 · 멀티 동기화 안정화"
-    ]
-  },
-  {
-    ver: "v1.1.1",
-    date: "2026.12",
-    title: "검 30강·12종·8속성 · 3D 서해안 & 혼돈 심연",
-    items: [
-      "12종 무기 × 8대 속성 + +30강 확장 및 0강 리롤 쿨타임 도입",
-      "3D 서해안 낚시터(부둣가·갯벌·갯바위) 및 혼돈 심연 피버 구현",
-      "물고기 도감·무기 도감·대어 랭킹 및 실시간 패치 배너 추가"
+      "혼돈 퀴즈 8종 체제(화면 전체 도형 흘려보내기·1초 잔상 기억 추가)",
+      "검 강화 홈 UI 개편 및 멀티 낚시 동기화 안정화"
     ]
   }
 ];
@@ -44,7 +42,6 @@ function escHtml(s) {
   return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-// 서버 버전이 현재 앱 버전보다 실제로 높을 때만 true (예: v1.2.0 > v1.1.2)
 function parseVer(v) {
   return String(v || "").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
 }
@@ -106,8 +103,6 @@ let dismissedVer = "";
 function enhanceBannerUI(banner, textEl, btn) {
   if (!banner || banner.dataset.v12Styled) return;
   banner.dataset.v12Styled = "1";
-
-  // 상단바(🏆 랭킹 · 골드 · ☰ 메뉴)를 절대 가리지 않도록 화면 최하단 슬림 플로팅 배치
   banner.style.top = "auto";
   banner.style.bottom = "12px";
   banner.style.left = "10px";
@@ -116,17 +111,9 @@ function enhanceBannerUI(banner, textEl, btn) {
   banner.style.borderRadius = "12px";
   banner.style.gap = "8px";
   banner.style.boxShadow = "0 8px 24px rgba(0, 0, 0, 0.55)";
-  if (textEl) {
-    textEl.style.fontSize = "12px";
-    textEl.style.lineHeight = "1.3";
-  }
-  if (btn) {
-    btn.style.padding = "6px 10px";
-    btn.style.fontSize = "12px";
-    btn.style.flexShrink = "0";
-  }
+  if (textEl) { textEl.style.fontSize = "12px"; textEl.style.lineHeight = "1.3"; }
+  if (btn) { btn.style.padding = "6px 10px"; btn.style.fontSize = "12px"; btn.style.flexShrink = "0"; }
 
-  // 닫기(✕) 버튼 추가
   if (!document.getElementById("btn-close-update-banner")) {
     const xBtn = document.createElement("button");
     xBtn.id = "btn-close-update-banner";
@@ -172,8 +159,6 @@ export function watchLiveVersion() {
     if (!snap.exists() || !banner) return;
     const data = snap.val() || {};
     const remoteVer = data.version || "";
-
-    // 서버 버전이 내 버전보다 '진짜 높을 때만' 표시 (구버전 v1.1.2 알림에 v1.2.0이 뜨는 버그 해결!)
     if (remoteVer && isNewerVersion(remoteVer, APP_VERSION)) {
       if (dismissedVer === remoteVer) return;
       banner.dataset.ver = remoteVer;
