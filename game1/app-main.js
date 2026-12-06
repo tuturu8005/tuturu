@@ -1,6 +1,6 @@
 import { db, rtdb } from "./firebase-config.js";
-import { collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import { collection, getDocs, doc, deleteDoc, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { ref, onValue, remove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { USER_COLLECTION, loginOrRegister, saveUserData } from "./auth-rank.js";
 import { MAX_SWORD_LV, AVATAR_CHANGE_COST, FAMILIES, ELEMENTS, rollNewSword, getSwordInfo, rollSwordEnhance } from "./sword-data.js";
 import { renderSwordStage, flashSwordStage } from "./sword-art.js";
@@ -13,40 +13,34 @@ import { ABYSS_LOOT } from "./chaos-fever.js";
 import { APP_VERSION, renderPatchNotes, showConfirm, showAlert, watchLiveVersion, publishLiveVersion } from "./patch-notes.js";
 import { playHammerHit, playEnhanceResult, playRerollTick, toggleMute, syncMuteButtons } from "./sound-engine.js";
 
+// ★ 도헌님 전용 관리자 코드 (원하는 코드로 수정해서 쓰세요)
+const ADMIN_CODE = "dh2026";
+
 const $ = (id) => document.getElementById(id);
 const viewer = createStageViewer();
 
-let isFirstAvatar = false, isLoggedIn = false, loggingIn = false, busy = false, rankMode = "max", codexTab = "fish";
+let isFirstAvatar = false, isLoggedIn = false, busy = false, rankMode = "max", codexTab = "fish";
 let rerollCdUntil = 0, rerollCdTimer = null;
+let adminUnlocked = false, adminUsersCache = [];
 let user = { nickname: "용사", gold: 100000, rodLevel: 1, bagCap: 50, swordLevel: 0, maxSword: 0, sword: null, avatar: null, basket: [], fishCodex: {}, bigFish: null, swordCodex: {} };
 let draftAvatar = { ...DEFAULT_AVATAR };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const safeRtdbKey = (s) => String(s || "").replace(/[.#$\[\]\/]/g, "_");
 
 function scrollChatsBottom() {
-  const go = () => {
-    ["home-chat-log", "sea-chat-log"].forEach((cid) => {
-      const box = $(cid);
-      if (box) box.scrollTop = box.scrollHeight;
-    });
-  };
-  requestAnimationFrame(() => { go(); requestAnimationFrame(go); });
-  setTimeout(go, 120);
-}
-
-function setLoginLoading(on, subText = "용사 정보를 불러오고 있습니다") {
-  const ov = $("login-loading");
-  if ($("login-loading-sub")) $("login-loading-sub").textContent = subText;
-  if (ov) ov.classList.toggle("hidden", !on);
-  if ($("btn-login")) $("btn-login").disabled = on;
+  ["home-chat-log", "sea-chat-log"].forEach((id) => {
+    const b = $(id);
+    if (b) b.scrollTop = b.scrollHeight;
+  });
 }
 
 function showScreen(id) {
   document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
   $(id).classList.add("active");
   if (id === "screen-avatar") viewer.mountTo($("avatar-stage"));
-  if (id === "screen-home" || id === "screen-sea") scrollChatsBottom();
+  setTimeout(scrollChatsBottom, 40);
 }
 
 function recordSwordCodex(lv, swMeta) {
@@ -81,6 +75,264 @@ function openPatchModal(fromHome = false) {
   $("patch-modal").classList.remove("hidden");
 }
 
+// === 🛡️ 관리자 도구 (메뉴창 코드 인증 → 유저 아이디 완전 삭제 & 채팅/전광판 로그 리셋) ===
+async function deleteRefsInBatches(refs) {
+  for (let i = 0; i < refs.length; i += 400) {
+    const batch = writeBatch(db);
+    refs.slice(i, i + 400).forEach((r) => batch.delete(r));
+    await batch.commit();
+  }
+}
+
+async function wipeCollection(colName) {
+  const snap = await getDocs(collection(db, colName));
+  if (snap.empty) return 0;
+  const refs = [];
+  snap.forEach((d) => refs.push(d.ref));
+  await deleteRefsInBatches(refs);
+  return refs.length;
+}
+
+async function deleteTargetUserCompletely(targetNick) {
+  const nick = String(targetNick || "").trim();
+  if (!nick) return { deletedLogs: 0 };
+
+  // 1. 유저 DB 문서 삭제
+  await deleteDoc(doc(db, USER_COLLECTION, nick));
+
+  // 2. 실시간 멀티/접속 노드 정리
+  const sk = safeRtdbKey(nick);
+  await remove(ref(rtdb, `rooms/west_sea/players/${sk}`)).catch(() => {});
+  await remove(ref(rtdb, `presence/${sk}`)).catch(() => {});
+
+  // 3. 채팅 & 강화 전광판/피드에서 해당 닉네임 흔적 일괄 제거
+  let deletedLogs = 0;
+  const targets = ["west_sea_chat", "game1_chat_v4", "sword_feed", "west_sea_feed"];
+  for (const colName of targets) {
+    try {
+      const snap = await getDocs(collection(db, colName));
+      const refs = [];
+      snap.forEach((d) => {
+        const v = d.data() || {};
+        const txt = String(v.text || "");
+        if (v.nickname === nick || txt.includes(`[${nick}]`) || txt.includes(nick)) {
+          refs.push(d.ref);
+        }
+      });
+      if (refs.length) {
+        await deleteRefsInBatches(refs);
+        deletedLogs += refs.length;
+      }
+    } catch (_) {}
+  }
+  return { deletedLogs };
+}
+
+function mountAdminUI() {
+  const sysModal = $("sys-modal");
+  if (sysModal) sysModal.style.zIndex = "9999";
+
+  // 1. ☰ 홈 메뉴 모달에 [🛡️ 관리자 도구] 버튼 자동 추가
+  const menuModal = $("home-menu-modal");
+  if (menuModal && !$("btn-home-admin")) {
+    const btn = document.createElement("button");
+    btn.id = "btn-home-admin";
+    btn.type = "button";
+    btn.className = "btn ghost full";
+    btn.style.cssText = "border-color:rgba(248,113,113,0.45);color:#fca5a5;margin-top:6px;";
+    btn.textContent = "🛡️ 관리자 도구 (코드 입력)";
+    const closeBtn = $("btn-close-menu");
+    if (closeBtn && closeBtn.parentElement) {
+      closeBtn.parentElement.insertBefore(btn, closeBtn);
+    } else {
+      const card = menuModal.querySelector(".modal-card, .card") || menuModal;
+      card.appendChild(btn);
+    }
+    btn.onclick = () => openAdminModal();
+  }
+
+  // 2. 관리자 모달 DOM 생성
+  if ($("admin-panel-modal")) return;
+  const wrap = document.createElement("div");
+  wrap.id = "admin-panel-modal";
+  wrap.className = "hidden";
+  wrap.style.cssText = "position:fixed;inset:0;z-index:9000;background:rgba(2,6,23,0.85);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:14px;";
+  wrap.innerHTML = `
+    <div style="width:100%;max-width:400px;max-height:88vh;overflow-y:auto;background:#0f172a;border:1.5px solid rgba(248,113,113,0.55);border-radius:16px;padding:16px;color:#f8fafc;box-shadow:0 20px 50px rgba(0,0,0,0.7);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="margin:0;font-size:16px;color:#fca5a5;">🛡️ 서버 관리자 도구</h3>
+        <button id="btn-close-admin" type="button" style="background:#334155;color:#fff;border:none;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:800;cursor:pointer;">닫기</button>
+      </div>
+
+      <!-- 코드 입력 화면 -->
+      <div id="admin-lock-view">
+        <div style="font-size:12px;color:#94a3b8;margin-bottom:8px;">관리자 코드를 입력하면 유저 삭제 및 채팅 리셋 기능이 열립니다.</div>
+        <input id="inp-admin-code" type="password" placeholder="관리자 코드 입력" autocomplete="off" style="width:100%;box-sizing:border-box;padding:11px 12px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:14px;margin-bottom:8px;">
+        <div id="admin-lock-err" style="font-size:12px;color:#fb7185;min-height:18px;margin-bottom:6px;"></div>
+        <button id="btn-admin-unlock" type="button" style="width:100%;padding:11px;border-radius:10px;border:none;background:linear-gradient(135deg,#dc2626,#ea580c);color:#fff;font-size:14px;font-weight:900;cursor:pointer;">🔓 관리자 인증</button>
+      </div>
+
+      <!-- 인증 완료 관리 화면 -->
+      <div id="admin-body-view" class="hidden">
+        <div id="admin-status-bar" style="font-size:12px;color:#fde047;background:rgba(30,41,59,0.9);border-radius:9px;padding:8px 10px;margin-bottom:10px;line-height:1.4;">관리자 모드 활성화됨</div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:12px;">
+          <button id="btn-admin-wipe-chat" type="button" style="padding:10px 8px;border-radius:10px;border:none;background:#b91c1c;color:#fff;font-size:12px;font-weight:900;cursor:pointer;">🧹 채팅 로그 리셋</button>
+          <button id="btn-admin-wipe-feed" type="button" style="padding:10px 8px;border-radius:10px;border:none;background:#9a3412;color:#fff;font-size:12px;font-weight:900;cursor:pointer;">📢 전광판·피드 리셋</button>
+        </div>
+
+        <div style="font-size:12px;font-weight:800;color:#cbd5e1;margin-bottom:6px;">👤 유저 아이디 삭제 (DB + 채팅/피드 흔적 동시 제거)</div>
+        <div style="display:flex;gap:6px;margin-bottom:8px;">
+          <input id="inp-admin-search" type="text" placeholder="닉네임 검색 또는 직접 입력..." style="flex:1;min-width:0;padding:8px 10px;border-radius:9px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;">
+          <button id="btn-admin-direct-del" type="button" style="padding:8px 10px;border-radius:9px;border:none;background:#dc2626;color:#fff;font-size:12px;font-weight:900;cursor:pointer;flex-shrink:0;">직접삭제</button>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <span id="admin-user-cnt" style="font-size:11px;color:#94a3b8;">유저 목록 불러오는 중...</span>
+          <button id="btn-admin-reload" type="button" style="background:#334155;color:#e2e8f0;border:none;border-radius:7px;padding:4px 8px;font-size:11px;cursor:pointer;">🔄 새로고침</button>
+        </div>
+        <div id="admin-user-list" style="display:flex;flex-direction:column;gap:6px;max-height:42vh;overflow-y:auto;"></div>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(wrap);
+
+  $("btn-close-admin").onclick = () => wrap.classList.add("hidden");
+  wrap.onclick = (e) => { if (e.target.id === "admin-panel-modal") wrap.classList.add("hidden"); };
+
+  const tryUnlock = () => {
+    const val = String($("inp-admin-code").value || "").trim();
+    if (val === ADMIN_CODE) {
+      adminUnlocked = true;
+      $("admin-lock-err").textContent = "";
+      $("inp-admin-code").value = "";
+      $("admin-lock-view").classList.add("hidden");
+      $("admin-body-view").classList.remove("hidden");
+      loadAdminUsers();
+    } else {
+      $("admin-lock-err").textContent = "❌ 관리자 코드가 올바르지 않습니다.";
+    }
+  };
+  $("btn-admin-unlock").onclick = tryUnlock;
+  $("inp-admin-code").onkeydown = (e) => { if (e.key === "Enter") tryUnlock(); };
+
+  $("inp-admin-search").oninput = () => renderAdminUserList($("inp-admin-search").value);
+  $("btn-admin-reload").onclick = () => loadAdminUsers();
+
+  $("btn-admin-direct-del").onclick = async () => {
+    const target = String($("inp-admin-search").value || "").trim();
+    if (!target) return;
+    await confirmAndDeleteUser(target);
+  };
+
+  $("btn-admin-wipe-chat").onclick = async () => {
+    const ok = await showConfirm("🧹 전체 채팅 로그 리셋", "서버의 모든 전체 채팅 기록을 완전히 삭제할까요?\n(삭제 후 복구 불가)", "전체 리셋", "취소");
+    if (!ok) return;
+    $("admin-status-bar").textContent = "⏳ 채팅 로그 삭제 중...";
+    try {
+      const c1 = await wipeCollection("west_sea_chat");
+      const c2 = await wipeCollection("game1_chat_v4").catch(() => 0);
+      ["home-chat-log", "sea-chat-log"].forEach((id) => { if ($(id)) $(id).innerHTML = ""; });
+      $("admin-status-bar").textContent = `✅ 채팅 로그 리셋 완료! (총 ${c1 + c2}개 메시지 삭제)`;
+    } catch (e) {
+      $("admin-status-bar").textContent = `⚠️ 채팅 삭제 실패: ${e.message}`;
+    }
+  };
+
+  $("btn-admin-wipe-feed").onclick = async () => {
+    const ok = await showConfirm("📢 전광판·피드 리셋", "상단 강화 전광판(sword_feed) 및 낚시 피드 기록을 모두 삭제할까요?", "리셋하기", "취소");
+    if (!ok) return;
+    $("admin-status-bar").textContent = "⏳ 전광판/피드 삭제 중...";
+    try {
+      const f1 = await wipeCollection("sword_feed");
+      const f2 = await wipeCollection("west_sea_feed").catch(() => 0);
+      if ($("sword-ticker")) {
+        $("sword-ticker").className = "sword-ticker";
+        $("sword-ticker").textContent = "📢 실시간 강화 전광판 (+1강부터 모두 표시됩니다)";
+      }
+      $("admin-status-bar").textContent = `✅ 전광판·피드 리셋 완료! (총 ${f1 + f2}건 삭제)`;
+    } catch (e) {
+      $("admin-status-bar").textContent = `⚠️ 피드 삭제 실패: ${e.message}`;
+    }
+  };
+}
+
+function openAdminModal() {
+  closeHomeMenu();
+  mountAdminUI();
+  $("admin-panel-modal").classList.remove("hidden");
+  if (adminUnlocked) {
+    $("admin-lock-view").classList.add("hidden");
+    $("admin-body-view").classList.remove("hidden");
+    loadAdminUsers();
+  } else {
+    $("admin-lock-view").classList.remove("hidden");
+    $("admin-body-view").classList.add("hidden");
+    $("admin-lock-err").textContent = "";
+    setTimeout(() => { if ($("inp-admin-code")) $("inp-admin-code").focus(); }, 60);
+  }
+}
+
+async function loadAdminUsers() {
+  $("admin-user-cnt").textContent = "불러오는 중...";
+  $("admin-user-list").innerHTML = "";
+  try {
+    const snap = await getDocs(collection(db, USER_COLLECTION));
+    const list = [];
+    snap.forEach((d) => list.push({ nick: d.id, ...d.data() }));
+    list.sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
+    adminUsersCache = list;
+    renderAdminUserList($("inp-admin-search") ? $("inp-admin-search").value : "");
+  } catch (e) {
+    $("admin-user-cnt").textContent = `불러오기 실패: ${e.message}`;
+  }
+}
+
+function renderAdminUserList(keyword = "") {
+  const q = String(keyword || "").trim().toLowerCase();
+  const filtered = q ? adminUsersCache.filter((u) => u.nick.toLowerCase().includes(q)) : adminUsersCache;
+  $("admin-user-cnt").textContent = `총 ${filtered.length}명 (최근 활동순)`;
+  const box = $("admin-user-list");
+  if (!filtered.length) {
+    box.innerHTML = `<div style="text-align:center;color:#64748b;font-size:12px;padding:16px;">해당하는 유저가 없습니다.</div>`;
+    return;
+  }
+  box.innerHTML = filtered.map((u) => `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:#1e293b;border:1px solid rgba(148,163,184,0.18);">
+      <div style="min-width:0;flex:1;">
+        <div style="font-size:13px;font-weight:900;color:${u.nick === user.nickname ? "#fde047" : "#f8fafc"};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(u.nick)}</div>
+        <div style="font-size:11px;color:#94a3b8;">현재 +${u.swordLevel || 0} · 최고 +${u.maxSword || 0} · ${(u.gold || 0).toLocaleString()}G</div>
+      </div>
+      <button type="button" data-del-nick="${esc(u.nick)}" style="padding:6px 10px;border-radius:8px;border:none;background:#dc2626;color:#fff;font-size:11px;font-weight:900;cursor:pointer;flex-shrink:0;">삭제</button>
+    </div>
+  `).join("");
+
+  box.onclick = (e) => {
+    const btn = e.target.closest("button[data-del-nick]");
+    if (!btn) return;
+    confirmAndDeleteUser(btn.dataset.delNick);
+  };
+}
+
+async function confirmAndDeleteUser(targetNick) {
+  const ok = await showConfirm(
+    "🗑️ 유저 아이디 완전 삭제",
+    `[${targetNick}] 계정을 서버 DB에서 삭제하고\n관련 채팅·전광판 흔적까지 전부 지울까요?`,
+    "완전 삭제",
+    "취소"
+  );
+  if (!ok) return;
+  $("admin-status-bar").textContent = `⏳ [${targetNick}] 계정 및 로그 삭제 중...`;
+  try {
+    const res = await deleteTargetUserCompletely(targetNick);
+    $("admin-status-bar").textContent = `✅ [${targetNick}] 삭제 완료! (관련 채팅/피드 ${res.deletedLogs}건 함께 제거)`;
+    if ($("inp-admin-search")) $("inp-admin-search").value = "";
+    await loadAdminUsers();
+  } catch (e) {
+    $("admin-status-bar").textContent = `⚠️ 삭제 실패: ${e.message}`;
+  }
+}
+
 function syncSellButton() {
   const btn = $("btn-sell-sword");
   if (!btn) return;
@@ -113,26 +365,6 @@ function startRerollCooldown() {
   }, 100);
 }
 
-// iOS 터치/레이아웃 안정화 (0강 파괴 후 버튼 먹통 방지)
-function stabilizeHomeButtons() {
-  const logEl = $("enhance-log");
-  if (logEl) {
-    logEl.style.whiteSpace = "nowrap";
-    logEl.style.overflow = "hidden";
-    logEl.style.textOverflow = "ellipsis";
-  }
-  ["btn-enhance", "btn-sell-sword"].forEach((id) => {
-    const b = $(id);
-    if (b) {
-      b.style.touchAction = "manipulation";
-      b.style.pointerEvents = "auto";
-      b.disabled = false;
-    }
-  });
-  const ov = $("sword-fx-ov");
-  if (ov) ov.style.pointerEvents = "none";
-}
-
 // 실시간 패치 알림 구독 + 낚시터 실시간 인원 구독
 watchLiveVersion();
 onValue(ref(rtdb, "rooms/west_sea/players"), (snap) => {
@@ -141,13 +373,15 @@ onValue(ref(rtdb, "rooms/west_sea/players"), (snap) => {
   if (el) el.textContent = `현재 ${cnt}명 접속중`;
 });
 
-$("btn-open-patch").textContent = `📋 ${APP_VERSION} 패치노트`;
+if ($("btn-open-patch")) {
+  $("btn-open-patch").textContent = `📋 ${APP_VERSION} 패치노트`;
+  $("btn-open-patch").onclick = () => openPatchModal(false);
+}
 if ($("menu-ver-tag")) $("menu-ver-tag").textContent = APP_VERSION;
-$("btn-open-patch").onclick = () => openPatchModal(false);
 if ($("btn-home-patch")) $("btn-home-patch").onclick = () => openPatchModal(true);
-$("btn-close-patch").onclick = () => $("patch-modal").classList.add("hidden");
+if ($("btn-close-patch")) $("btn-close-patch").onclick = () => $("patch-modal").classList.add("hidden");
 
-if ($("btn-home-menu")) $("btn-home-menu").onclick = () => $("home-menu-modal").classList.remove("hidden");
+if ($("btn-home-menu")) $("btn-home-menu").onclick = () => { mountAdminUI(); $("home-menu-modal").classList.remove("hidden"); };
 if ($("btn-close-menu")) $("btn-close-menu").onclick = closeHomeMenu;
 if ($("home-menu-modal")) {
   $("home-menu-modal").onclick = (e) => { if (e.target.id === "home-menu-modal") closeHomeMenu(); };
@@ -171,16 +405,22 @@ if ($("btn-pub-patch")) {
 document.querySelectorAll("button.btn-mute").forEach((b) => { b.onclick = () => toggleMute(); });
 syncMuteButtons();
 
-// 1. 로그인 (로딩 화면 + 중복 클릭 차단)
+// 1. 로그인 (중복 클릭 방지 로딩 처리)
+let loginBusy = false;
 $("inp-nick").value = localStorage.getItem("tuturu_nick_v4") || "";
 $("btn-login").onclick = async () => {
-  if (loggingIn) return;
+  if (loginBusy) return;
+  loginBusy = true;
   $("login-err").textContent = "";
-  loggingIn = true;
-  setLoginLoading(true, "계정 확인 중...");
+  const btn = $("btn-login");
+  const prevTxt = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "접속 중...";
+  const loadOv = $("login-loading");
+  if (loadOv) loadOv.classList.remove("hidden");
+
   try {
     const res = await loginOrRegister($("inp-nick").value, $("inp-pw").value);
-    setLoginLoading(true, "메인 화면을 준비하는 중...");
     isLoggedIn = true;
     user = { ...user, ...res.user };
     if (!user.sword) user.sword = rollNewSword();
@@ -193,8 +433,10 @@ $("btn-login").onclick = async () => {
   } catch (e) {
     $("login-err").textContent = e.message;
   } finally {
-    loggingIn = false;
-    setLoginLoading(false);
+    loginBusy = false;
+    btn.disabled = false;
+    btn.textContent = prevTxt;
+    if (loadOv) loadOv.classList.add("hidden");
   }
 };
 $("inp-pw").onkeydown = (e) => { if (e.key === "Enter") $("btn-login").click(); };
@@ -244,14 +486,12 @@ $("btn-cancel-avatar").onclick = () => openHome();
 function openHome() {
   if (!user.sword) user.sword = rollNewSword();
   showScreen("screen-home");
-  stabilizeHomeButtons();
+  mountAdminUI();
   renderSwordStage($("sword-stage"), user.swordLevel || 0, user.sword);
   refreshHomeUI();
-  scrollChatsBottom();
 }
 function setLog(msg, cls = "") {
   const el = $("enhance-log");
-  if (!el) return;
   el.className = `log-bar ${cls}`;
   el.style.whiteSpace = "nowrap";
   el.style.overflow = "hidden";
@@ -280,7 +520,7 @@ function refreshHomeUI() {
   syncSellButton();
 }
 
-// 무기 강화 (0~9강 빠르게 / 10~19강 기본 / 20~29강 묵직하게 + iOS 0강 먹통 원천 차단)
+// 무기 강화 (v1.1.2 iOS 0강 파괴 후 버튼 먹통 수정 유지)
 $("btn-enhance").onclick = async () => {
   if (busy) return;
   const sw = getSwordInfo(user.swordLevel, user.sword);
@@ -289,28 +529,21 @@ $("btn-enhance").onclick = async () => {
     playEnhanceResult("keep");
     return setLog(`💸 골드 부족! (${sw.cost.toLocaleString()}G 필요) → 낚시터로!`, "fail");
   }
-
   busy = true;
-  const ov = $("sword-fx-ov"), icon = $("sword-fx-icon"), txt = $("sword-fx-text"), bar = $("sword-fx-bar");
+  const enhBtn = $("btn-enhance");
   try {
     user.gold -= sw.cost;
     refreshHomeUI();
 
-    if (ov) {
-      ov.style.pointerEvents = "none";
-      ov.classList.remove("hidden");
-    }
-    if (icon) icon.textContent = "🔨";
-    if (txt) txt.textContent = `${sw.familyName} 담금질 중...`;
-    if (bar) bar.style.width = "0%";
-
+    const ov = $("sword-fx-ov"), icon = $("sword-fx-icon"), txt = $("sword-fx-text"), bar = $("sword-fx-bar");
+    ov.classList.remove("hidden"); icon.textContent = "🔨"; txt.textContent = `${sw.familyName} 담금질 중...`; bar.style.width = "0%";
     const hitDelay = sw.lv < 10 ? 220 : sw.lv < 20 ? 450 : 650;
     for (let i = 1; i <= 3; i++) {
       playHammerHit(sw.family, sw.element, sw.lv, i);
-      if (bar) bar.style.width = `${i * 33}%`;
+      bar.style.width = `${i * 33}%`;
       await sleep(hitDelay);
     }
-    if (ov) ov.classList.add("hidden");
+    ov.classList.add("hidden");
 
     const prevLv = user.swordLevel, prevFull = sw.fullName;
     const res = rollSwordEnhance(prevLv, user.sword);
@@ -322,7 +555,7 @@ $("btn-enhance").onclick = async () => {
       recordSwordCodex(user.swordLevel, user.sword);
       playEnhanceResult("success", next.family, next.element, next.lv);
       flashSwordStage($("sword-stage"), "ok");
-      setLog(`✨ +${next.lv}강 성공! [${next.visualTag}] 진화`, "ok");
+      setLog(`✨ +${next.lv}강 성공! [${next.visualTag}] 외형 진화!`, "ok");
       broadcastSwordEvent(user.nickname, "ok", next.lv, next.fullName);
     } else if (res.result === "break") {
       user.gold += res.bonus;
@@ -333,29 +566,24 @@ $("btn-enhance").onclick = async () => {
       flashSwordStage($("sword-stage"), "fail");
       setLog(`💥 +${prevLv} 파괴(+${res.bonus.toLocaleString()}G) → ${fresh.fullName}`, "fail");
       if (prevLv >= 1) broadcastSwordEvent(user.nickname, "break", prevLv, prevFull);
+      if (enhBtn) { enhBtn.blur(); void enhBtn.offsetHeight; }
     } else {
       playEnhanceResult("keep", sw.family, sw.element, prevLv);
-      setLog(`🛡️ 강화 실패 — +${user.swordLevel}강 유지!`);
+      setLog(`🛡️ 강화 실패... 천만다행으로 +${user.swordLevel}강 유지!`);
       if (prevLv >= 1) broadcastSwordEvent(user.nickname, "keep", prevLv, prevFull);
     }
 
     renderSwordStage($("sword-stage"), user.swordLevel, user.sword);
     refreshHomeUI();
-    saveUser(); // 비동기 저장 분리 (통신 지연 시 버튼 잠김 차단)
+    saveUser();
   } finally {
+    const ov = $("sword-fx-ov");
     if (ov) ov.classList.add("hidden");
     busy = false;
-    stabilizeHomeButtons();
-    // iOS Safari 파괴 직후 터치 히트박스 재계산 강제
-    const btn = $("btn-enhance");
-    if (btn) {
-      if (document.activeElement === btn) btn.blur();
-      void btn.offsetHeight;
-    }
   }
 };
 
-// 검 판매(커스텀 팝업) & 0강 즉시 교체 (4초 쿨타임)
+// 검 판매 & 0강 즉시 교체 (4초 쿨타임)
 $("btn-sell-sword").onclick = async () => {
   if (busy) return;
   const sw = getSwordInfo(user.swordLevel, user.sword);
@@ -377,12 +605,11 @@ $("btn-sell-sword").onclick = async () => {
   const fresh = getSwordInfo(0, user.sword);
   playEnhanceResult("success", fresh.family, fresh.element, fresh.element === "sun" ? 15 : 3);
   setLog(wasZero
-    ? `🎲 새 무기 [${fresh.fullName}] 획득! (${fresh.elDesc})`
-    : `💰 +${sw.sell.toLocaleString()}G 판매! 새 무기 [${fresh.fullName}]`, fresh.element === "sun" ? "ok" : "");
+    ? `🎲 새 무기 [${fresh.fullName}] 즉시 획득! (${fresh.elDesc})`
+    : `💰 +${sw.sell.toLocaleString()}G 판매! 새 무기 [${fresh.fullName}] 획득!`, fresh.element === "sun" ? "ok" : "");
   renderSwordStage($("sword-stage"), 0, user.sword);
   if (wasZero) startRerollCooldown();
   refreshHomeUI();
-  stabilizeHomeButtons();
   saveUser();
 };
 
@@ -487,5 +714,4 @@ buildAvatarUI();
 initKoreaMap(() => {
   showScreen("screen-sea");
   enterWestSea(user, () => { leaveWestSea(); openHome(); });
-  scrollChatsBottom();
 });
