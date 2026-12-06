@@ -14,7 +14,6 @@ import { APP_VERSION, renderPatchNotes, showConfirm, showAlert, watchLiveVersion
 import { playHammerHit, playEnhanceResult, playRerollTick, toggleMute, syncMuteButtons } from "./sound-engine.js";
 import { initSocialSystem, setMyActivity } from "./v12-social.js";
 import { openBattleHub, launchRealTimeMatch, refreshBattleLobbyIfOpen, checkPendingRealDuelPenalty } from "./v12-battle.js";
-import { openAdventureHub } from "./v12-adventure.js";
 
 // ★ 도헌님 전용 관리자 코드 (원하는 코드로 변경 가능)
 const ADMIN_CODE = "dh2026";
@@ -336,9 +335,10 @@ function mountHomeStageButtons() {
   dock.id = "v12-stage-dock";
   dock.className = "v12-stage-dock";
   dock.innerHTML = `
-    <button id="btn-v12-adv" class="v12-gn-btn adv" type="button">
+    <button id="btn-v12-adv" class="v12-gn-btn adv" type="button" style="opacity:0.78;">
       <span class="gn-ico">🗺️</span>
       <span class="gn-lbl">모험</span>
+      <span style="position:absolute;top:-5px;right:-4px;background:#1e293b;color:#7dd3fc;border:1px solid rgba(56,189,248,0.65);font-size:9px;font-weight:900;padding:1px 5px;border-radius:999px;line-height:1.2;">추후</span>
     </button>
     <button id="btn-v12-bat" class="v12-gn-btn bat" type="button">
       <span class="gn-ico">⚔️</span>
@@ -350,10 +350,10 @@ function mountHomeStageButtons() {
 
   $("btn-v12-adv").onclick = () => {
     if (busy) return;
-    openAdventureHub(user, {
-      onExit: () => openHome(),
-      onUserMutated: () => { renderSwordStage($("sword-stage"), user.swordLevel || 0, user.sword); refreshHomeUI(); }
-    });
+    showAlert(
+      "🗺️ 모험 (추후 업데이트 예정)",
+      "모험 콘텐츠는 완성도를 끌어올려\n추후 대규모 업데이트로 오픈될 예정입니다!\n\n지금은 [⚔️ 전투 — 콜로세움]을 먼저 즐겨주세요."
+    );
   };
   $("btn-v12-bat").onclick = () => {
     if (busy) return;
@@ -378,14 +378,7 @@ function mountExtraRankTabs() {
   pvpTab.textContent = "⚔️ 콜로세움";
   pvpTab.onclick = () => loadRanking("pvp");
 
-  const advTab = document.createElement("button");
-  advTab.id = "tab-rank-adv";
-  advTab.className = fishTab.className.replace(/\bon\b/g, "").trim();
-  advTab.textContent = "🗺️ 모험";
-  advTab.onclick = () => loadRanking("adv");
-
   bar.appendChild(pvpTab);
-  bar.appendChild(advTab);
 }
 
 function recordSwordCodex(lv, swMeta) {
