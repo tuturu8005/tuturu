@@ -1,60 +1,59 @@
-// v1.2 2D 사이드뷰 아바타 · 12종×8속성×30강 무기 진화 · 피 흘리는 복수 물고기 캔버스 렌더러
+// v1.2 2D 펜싱 다이나믹 검사 · 12종×8속성×30강 무기 진화 렌더러 (리마스터)
 import { getSwordInfo } from "./sword-data.js";
 import { DEFAULT_AVATAR } from "./avatar-3d.js";
 
-// 12종 무기 전투 스펙 (리치, 쿨타임 배율, 데미지 배율, 패링 창 보너스, 이동속도 배율)
 export const WEAPON_COMBAT_TRAITS = {
-  club:     { reach: 1.02, cdM: 1.12, dmgM: 1.16, parryBonus: 0.00, spdM: 0.96, desc: "묵직한 한 방 (+16% 피해)" },
-  knife:    { reach: 0.90, cdM: 0.84, dmgM: 0.98, parryBonus: 0.02, spdM: 1.05, desc: "쾌속 연격 (쿨 -16%)" },
-  sword:    { reach: 1.08, cdM: 1.00, dmgM: 1.05, parryBonus: 0.03, spdM: 1.00, desc: "완벽 밸런스 (긴 리치)" },
-  katana:   { reach: 1.12, cdM: 0.92, dmgM: 1.06, parryBonus: 0.02, spdM: 1.04, desc: "날카로운 발도 (리치·속도)" },
-  dagger:   { reach: 0.84, cdM: 0.76, dmgM: 0.94, parryBonus: 0.00, spdM: 1.12, desc: "초고속 기동 (이속+12%·쿨-24%)" },
-  trident:  { reach: 1.24, cdM: 1.10, dmgM: 1.06, parryBonus: -0.01, spdM: 0.98, desc: "최장 리치 (+24% 사거리)" },
-  scythe:   { reach: 1.18, cdM: 1.16, dmgM: 1.18, parryBonus: -0.02, spdM: 0.96, desc: "사신의 낫 (고피해·긴 사거리)" },
-  saber:    { reach: 1.10, cdM: 0.88, dmgM: 1.08, parryBonus: 0.02, spdM: 1.04, desc: "광선검 (빠르고 강력)" },
-  axe:      { reach: 1.00, cdM: 1.18, dmgM: 1.22, parryBonus: 0.00, spdM: 0.94, desc: "파괴력 최강 (+22% 피해)" },
-  umbrella: { reach: 1.04, cdM: 1.02, dmgM: 0.96, parryBonus: 0.09, spdM: 1.00, desc: "철벽 우산 (패링 판정 대폭↑)" },
-  leek:     { reach: 1.16, cdM: 0.94, dmgM: 1.02, parryBonus: 0.04, spdM: 1.05, desc: "탄력 대파 (긴 리치·경쾌함)" },
-  fish:     { reach: 1.06, cdM: 0.95, dmgM: 1.04, parryBonus: 0.03, spdM: 1.08, desc: "미끄러운 생선 (회피 스텝↑)" }
+  club:     { reach: 1.02, cdM: 1.12, dmgM: 1.16, parryBonus: 0.00, spdM: 0.96, tag: "강타 +16%" },
+  knife:    { reach: 0.90, cdM: 0.84, dmgM: 0.98, parryBonus: 0.02, spdM: 1.05, tag: "쾌속 쿨-16%" },
+  sword:    { reach: 1.08, cdM: 1.00, dmgM: 1.05, parryBonus: 0.03, spdM: 1.00, tag: "밸런스" },
+  katana:   { reach: 1.12, cdM: 0.92, dmgM: 1.06, parryBonus: 0.02, spdM: 1.04, tag: "발도 리치↑" },
+  dagger:   { reach: 0.84, cdM: 0.76, dmgM: 0.94, parryBonus: 0.00, spdM: 1.12, tag: "초고속 쿨-24%" },
+  trident:  { reach: 1.24, cdM: 1.10, dmgM: 1.06, parryBonus: -0.01, spdM: 0.98, tag: "최장 리치 +24%" },
+  scythe:   { reach: 1.18, cdM: 1.16, dmgM: 1.18, parryBonus: -0.02, spdM: 0.96, tag: "고피해·긴사거리" },
+  saber:    { reach: 1.10, cdM: 0.88, dmgM: 1.08, parryBonus: 0.02, spdM: 1.04, tag: "광선 쾌검" },
+  axe:      { reach: 1.00, cdM: 1.18, dmgM: 1.22, parryBonus: 0.00, spdM: 0.94, tag: "파괴 +22%" },
+  umbrella: { reach: 1.04, cdM: 1.02, dmgM: 0.96, parryBonus: 0.09, spdM: 1.00, tag: "철벽 패링↑↑" },
+  leek:     { reach: 1.16, cdM: 0.94, dmgM: 1.02, parryBonus: 0.04, spdM: 1.05, tag: "긴 리치·경쾌" },
+  fish:     { reach: 1.06, cdM: 0.95, dmgM: 1.04, parryBonus: 0.03, spdM: 1.08, tag: "스텝 이속↑" }
 };
 
 export function getWeaponCombatTrait(family) {
   return WEAPON_COMBAT_TRAITS[family] || WEAPON_COMBAT_TRAITS.sword;
 }
 
-// 12종 무기 × 8속성 × 0~30강 누적 외형 2D 그리기 (원점: 손잡이, +X 방향이 칼날 끝)
+// 12종 무기 × 8속성 × 0~30강 누적 외형 (원점: 손잡이, +X: 칼날 끝)
 export function drawSword2D(ctx, lv = 0, meta = null, time = 0, scale = 1) {
   const sw = getSwordInfo(lv, meta);
   const glow = sw.glow || "#64748b";
   const col = lv === 0 ? "#78716c" : sw.col;
-  const len = (44 + Math.min(lv, 30) * 1.45) * scale;
-  const thk = (["club", "knife", "axe", "fish"].includes(sw.shape) ? 10.5 : 6.8) * scale;
+  const len = (48 + Math.min(lv, 30) * 1.55) * scale;
+  const thk = (["club", "knife", "axe", "fish"].includes(sw.shape) ? 10.5 : 6.6) * scale;
 
   ctx.save();
 
   // 5강+ 오라 광채
   if (lv >= 5) {
     ctx.save();
-    ctx.globalAlpha = Math.min(0.65, 0.16 + lv * 0.017);
+    ctx.globalAlpha = Math.min(0.75, 0.2 + lv * 0.018);
     ctx.shadowColor = glow;
-    ctx.shadowBlur = 10 + lv * 0.7;
+    ctx.shadowBlur = 12 + lv * 0.85;
     ctx.strokeStyle = glow;
-    ctx.lineWidth = thk * (lv >= 15 ? 2.1 : 1.5);
+    ctx.lineWidth = thk * (lv >= 15 ? 2.2 : 1.55);
     ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.moveTo(6 * scale, 0);
+    ctx.moveTo(8 * scale, 0);
     ctx.lineTo(len, 0);
     ctx.stroke();
     ctx.restore();
   }
 
-  // 20강+ 회전 마법진(손잡이 뒤)
+  // 20강+ 회전 마법진
   if (lv >= 20) {
     ctx.save();
     ctx.translate(8 * scale, 0);
-    ctx.rotate(time * 2.2);
+    ctx.rotate(time * 2.8);
     ctx.strokeStyle = lv >= 25 ? "#fef08a" : glow;
-    ctx.lineWidth = 1.6 * scale;
+    ctx.lineWidth = 1.7 * scale;
     ctx.setLineDash([4 * scale, 3 * scale]);
     ctx.beginPath();
     ctx.arc(0, 0, (14 + (lv >= 25 ? 5 : 0)) * scale, 0, Math.PI * 2);
@@ -66,13 +65,13 @@ export function drawSword2D(ctx, lv = 0, meta = null, time = 0, scale = 1) {
   // 15강+ 영웅 날개 가드
   if (lv >= 15) {
     ctx.fillStyle = glow;
-    ctx.globalAlpha = 0.85;
+    ctx.globalAlpha = 0.88;
     ctx.beginPath();
     ctx.moveTo(6 * scale, -4 * scale);
-    ctx.quadraticCurveTo(-8 * scale, -18 * scale, 14 * scale, -16 * scale);
+    ctx.quadraticCurveTo(-9 * scale, -19 * scale, 15 * scale, -16 * scale);
     ctx.lineTo(10 * scale, -4 * scale);
     ctx.moveTo(6 * scale, 4 * scale);
-    ctx.quadraticCurveTo(-8 * scale, 18 * scale, 14 * scale, 16 * scale);
+    ctx.quadraticCurveTo(-9 * scale, 19 * scale, 15 * scale, 16 * scale);
     ctx.lineTo(10 * scale, 4 * scale);
     ctx.fill();
     ctx.globalAlpha = 1;
@@ -82,14 +81,13 @@ export function drawSword2D(ctx, lv = 0, meta = null, time = 0, scale = 1) {
   ctx.fillStyle = lv >= 10 ? "#d97706" : "#78350f";
   ctx.fillRect(-10 * scale, -3 * scale, 16 * scale, 6 * scale);
 
-  // 가드 (5강+ 강화)
+  // 가드
   if (sw.shape !== "fish" && sw.shape !== "leek") {
     ctx.fillStyle = lv >= 10 ? "#facc15" : "#475569";
-    const gh = (lv >= 7 ? 18 : lv >= 5 ? 14 : 10) * scale;
+    const gh = (lv >= 7 ? 19 : lv >= 5 ? 15 : 11) * scale;
     ctx.fillRect(4 * scale, -gh / 2, 4.5 * scale, gh);
   }
 
-  // 무기 12종 실루엣
   const grad = ctx.createLinearGradient(8 * scale, 0, len, 0);
   grad.addColorStop(0, lv === 0 ? "#57534e" : glow);
   grad.addColorStop(0.55, col);
@@ -146,7 +144,7 @@ export function drawSword2D(ctx, lv = 0, meta = null, time = 0, scale = 1) {
     ctx.fill(); ctx.stroke();
   } else if (sw.shape === "saber") {
     ctx.save();
-    ctx.shadowColor = glow; ctx.shadowBlur = 16 * scale;
+    ctx.shadowColor = glow; ctx.shadowBlur = 18 * scale;
     ctx.fillStyle = glow;
     ctx.fillRect(8 * scale, -4.6 * scale, len - 6 * scale, 9.2 * scale);
     ctx.fillStyle = "#ffffff";
@@ -198,20 +196,18 @@ export function drawSword2D(ctx, lv = 0, meta = null, time = 0, scale = 1) {
     ctx.fillStyle = "#0f172a";
     ctx.beginPath(); ctx.arc(len * 0.82, -2 * scale, 1.8 * scale, 0, Math.PI * 2); ctx.fill();
   } else {
-    // 장검 기본
     ctx.moveTo(8 * scale, -4.5 * scale);
-    ctx.lineTo(len * 0.84, -3.8 * scale);
+    ctx.lineTo(len * 0.84, -3.6 * scale);
     ctx.lineTo(len, 0);
-    ctx.lineTo(len * 0.84, 3.8 * scale);
+    ctx.lineTo(len * 0.84, 3.6 * scale);
     ctx.lineTo(8 * scale, 4.5 * scale);
     ctx.closePath();
     ctx.fill(); ctx.stroke();
   }
 
-  // 8강+ 룬 각인 / 14강+ 부유 수정 / 22강+ 호위검 / 29강+ 왕관
   if (lv >= 8) {
     ctx.strokeStyle = "#ffffff";
-    ctx.globalAlpha = 0.85;
+    ctx.globalAlpha = 0.88;
     ctx.lineWidth = 1.4 * scale;
     ctx.beginPath(); ctx.moveTo(14 * scale, 0); ctx.lineTo(len * 0.78, 0); ctx.stroke();
     ctx.globalAlpha = 1;
@@ -220,7 +216,7 @@ export function drawSword2D(ctx, lv = 0, meta = null, time = 0, scale = 1) {
     const cnt = lv >= 17 ? 3 : 2;
     for (let i = 0; i < cnt; i++) {
       const ox = len * (0.35 + i * 0.24);
-      const oy = Math.sin(time * 5 + i * 2.1) * 11 * scale;
+      const oy = Math.sin(time * 5.5 + i * 2.1) * 11 * scale;
       ctx.fillStyle = i % 2 ? "#fef08a" : col;
       ctx.beginPath();
       ctx.moveTo(ox, oy - 3.5 * scale); ctx.lineTo(ox + 3 * scale, oy);
@@ -242,306 +238,362 @@ export function drawSword2D(ctx, lv = 0, meta = null, time = 0, scale = 1) {
   ctx.restore();
 }
 
-// 2D 사이드뷰 로우폴리 피규어 아바타 + 손에 든 강화 검
-export function drawFighter2D(ctx, fighter, time = 0) {
+// 관절형 다리/팔 유틸
+function drawLimb(ctx, x1, y1, x2, y2, x3, y3, w, fillCol) {
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#090d16";
+  ctx.lineWidth = w + 3.5;
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.stroke();
+  ctx.strokeStyle = fillCol;
+  ctx.lineWidth = w;
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.stroke();
+  ctx.restore();
+}
+
+// 2D 사이드뷰 펜싱 검사 (포즈·선딜·런지·페이크·패링·스턴·착지 스쿼시 풀 구현)
+export function drawFighter2D(ctx, fighter, time = 0, ghostAlpha = 1) {
   const cfg = fighter.avatar || DEFAULT_AVATAR;
   const sp = cfg.species || "shiba";
   const mainCol = cfg.color || "#e59a4b";
-  const dir = fighter.dir || 1; // 1: 오른쪽, -1: 왼쪽
-  const x = fighter.x, y = fighter.y; // y: 발바닥 기준
+  const dir = fighter.dir || 1;
+  const x = fighter.x, y = fighter.y;
+  const sw = getSwordInfo(fighter.swordLevel || 0, fighter.sword);
+
+  // 모션 위상 계산
+  const st = fighter.state || "idle";
+  const t = fighter.stateT || 0;
+  const airborne = (fighter.y || 248) < 246;
+  const breath = Math.sin(time * 5.2 + (fighter.side || 0) * 2) * 2.2;
+  const moveSpd = (fighter.vx || 0) * dir; // +면 전진, -면 후퇴
+
+  // 포즈 파라미터 (몸체 낮춤, 기울기, 앞/뒷발 벌림, 오른팔 위치, 검 각도)
+  let hipDrop = 0;
+  let bodyLean = moveSpd * 0.0007;
+  let lungeShift = 0;
+  let frontFootX = 15, backFootX = -14;
+  let handX = 24, handY = -37, swRot = -0.06;
+  let backArmX = -20, backArmY = -44;
+  let thrustPhase = 0; // 0: 없음, 1: 선딜(당김), 2: 폭발 런지, 3: 회수
+  let flashTip = false;
+
+  if (fighter.stun > 0) {
+    // 패링 당해 뒤로 젖혀진 무방비 스턴
+    bodyLean = -0.34;
+    hipDrop = 3;
+    lungeShift = -8;
+    handX = 6; handY = -56; swRot = -2.25;
+    backArmX = -22; backArmY = -30;
+  } else if (st === "thrust") {
+    if (t < 0.075) {
+      // 1단계 선딜: 칼을 몸 뒤로 쫙 당겨 힘 모으기!
+      const p = t / 0.075;
+      thrustPhase = 1;
+      hipDrop = 6 * p;
+      bodyLean = -0.14 * p;
+      lungeShift = -6 * p;
+      frontFootX = 16; backFootX = -18;
+      handX = 16 - 16 * p;
+      handY = -35 + 3 * p;
+      swRot = -0.04;
+      backArmX = -18 - 6 * p; backArmY = -40;
+      if (p > 0.45) flashTip = true;
+    } else if (t < 0.21) {
+      // 2단계 폭발 펜싱 런지! (앞다리 깊게 뻗고 몸 낮추며 풀 신장)
+      const p = Math.min(1, (t - 0.075) / 0.065);
+      thrustPhase = 2;
+      hipDrop = 11 * p;
+      bodyLean = 0.28 * p;
+      lungeShift = 22 * p;
+      frontFootX = 16 + 22 * p;
+      backFootX = -18 - 10 * p;
+      handX = 18 + 30 * p;
+      handY = -33 + 5 * p;
+      swRot = 0.01;
+      backArmX = -28 * p - 14; backArmY = -34;
+    } else {
+      // 3단계 회수
+      const p = Math.min(1, (t - 0.21) / 0.11);
+      thrustPhase = 3;
+      hipDrop = 11 * (1 - p);
+      bodyLean = 0.28 * (1 - p);
+      lungeShift = 22 * (1 - p);
+      frontFootX = 38 - 22 * p;
+      backFootX = -28 + 14 * p;
+      handX = 48 - 24 * p;
+      handY = -28 - 9 * p;
+      swRot = -0.06 * p;
+    }
+  } else if (st === "fake") {
+    // 페이크: 초반 0.08초는 진짜 찌르기 선딜과 똑같이 당기고 번쩍임 → 슥 회수!
+    if (t < 0.085) {
+      const p = t / 0.085;
+      hipDrop = 6 * p;
+      bodyLean = -0.14 * p;
+      lungeShift = -5 * p;
+      frontFootX = 17; backFootX = -18;
+      handX = 16 - 14 * p;
+      handY = -35 + 3 * p;
+      swRot = -0.04;
+      if (p > 0.4) flashTip = true;
+    } else {
+      const p = Math.min(1, (t - 0.085) / 0.135);
+      const jab = Math.sin(p * Math.PI);
+      hipDrop = 5 * (1 - p);
+      bodyLean = 0.12 * jab;
+      lungeShift = 8 * jab;
+      handX = 18 + 12 * jab;
+      handY = -36;
+      swRot = -0.15 * p;
+    }
+  } else if (st === "parry") {
+    // 패링: 검을 사선으로 세워 올려막는 철벽 가드
+    const p = Math.min(1, t / 0.06);
+    hipDrop = 5 * p;
+    bodyLean = -0.18 * p;
+    frontFootX = 18; backFootX = -16;
+    handX = 22;
+    handY = -44;
+    swRot = -1.32 * p;
+    backArmX = -16; backArmY = -34;
+  } else if (st === "parryMiss") {
+    // 헛패링 후딜: 칼끝이 바닥으로 툭 떨어지고 상체 무방비 노출
+    hipDrop = 4;
+    bodyLean = 0.22;
+    handX = 16; handY = -24;
+    swRot = 0.92;
+    backArmX = -14; backArmY = -26;
+  } else {
+    // 기본 펜싱 앙가르드(En Garde) 스텝 자세
+    const step = Math.sin(fighter.walk || 0);
+    hipDrop = 3 + breath * 0.5;
+    frontFootX = 15 + step * 7;
+    backFootX = -14 - step * 7;
+    handX = 23 + Math.cos(time * 5.2) * 1.6;
+    handY = -37 + breath * 0.6;
+    swRot = -0.07 + Math.sin(time * 4) * 0.03;
+    backArmX = -21; backArmY = -45 + breath * 0.8;
+  }
+
+  // 공중 점프 자세
+  if (airborne) {
+    frontFootX = 10; backFootX = -12;
+  }
+  // 착지 스쿼시
+  const landSq = fighter.landT > 0 ? Math.sin((fighter.landT / 0.12) * Math.PI) * 5 : 0;
+  hipDrop += landSq;
 
   ctx.save();
+  ctx.globalAlpha = ghostAlpha;
   ctx.translate(x, y);
 
-  // 바닥 그림자
-  ctx.fillStyle = "rgba(0,0,0,0.38)";
-  ctx.beginPath();
-  ctx.ellipse(0, 2, 22, 6, 0, 0, Math.PI * 2);
-  ctx.fill();
+  // 바닥 그림자 (공중일수록 작고 흐려짐)
+  if (ghostAlpha > 0.8) {
+    const heightGap = Math.max(0, 248 - y);
+    const shScale = Math.max(0.45, 1 - heightGap / 180);
+    ctx.fillStyle = `rgba(0,0,0,${0.48 * shScale})`;
+    ctx.beginPath();
+    ctx.ellipse(lungeShift * 0.4 * dir, 2 + heightGap, 28 * shScale, 6.5 * shScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
-  // 스턴 / 화상 / 빙결 / 맹독 상태 표시
-  if (fighter.stun > 0) {
-    for (let i = 0; i < 3; i++) {
-      const a = time * 6 + i * 2.09;
-      ctx.fillStyle = "#fde047";
-      ctx.font = "13px sans-serif";
-      ctx.fillText("⭐", Math.cos(a) * 18 - 6, -78 + Math.sin(a) * 5);
+  // 상태 표식 (스턴 별 / 헛패링 붉은 ! / 화상 / 빙결)
+  if (ghostAlpha > 0.8) {
+    if (fighter.stun > 0) {
+      for (let i = 0; i < 3; i++) {
+        const a = time * 8 + i * 2.09;
+        ctx.fillStyle = "#fde047";
+        ctx.font = "13px sans-serif";
+        ctx.fillText("⚡", Math.cos(a) * 18 - 6, -84 + Math.sin(a) * 5);
+      }
+    } else if (st === "parryMiss") {
+      ctx.fillStyle = "#ef4444";
+      ctx.font = "900 18px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("!", 0, -84);
     }
   }
 
   ctx.scale(dir, 1);
 
-  // 피격/경직 흔들림
   if (fighter.hurt > 0) {
-    ctx.translate(Math.sin(time * 65) * 4, 0);
+    ctx.translate(Math.sin(time * 75) * 5, 0);
   }
-  const lean = fighter.state === "thrust" ? 0.24 : fighter.state === "fake" ? 0.14 : fighter.state === "parry" ? -0.14 : fighter.stun > 0 ? -0.22 : 0;
-  ctx.rotate(lean);
 
-  const legSwing = Math.sin(fighter.walk || 0) * 8;
+  const hipX = lungeShift * 0.45;
+  const hipY = -22 + hipDrop;
   const legCol = sp === "panda" ? "#111827" : (sp === "chick" || sp === "duck" || sp === "penguin") ? "#f97316" : sp === "human" ? "#1e3a8a" : mainCol;
 
-  // 뒷다리 / 앞다리
-  ctx.fillStyle = legCol;
-  ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 2;
-  ctx.fillRect(-10 - legSwing * 0.5, -18, 9, 18); ctx.strokeRect(-10 - legSwing * 0.5, -18, 9, 18);
-  ctx.fillRect(2 + legSwing * 0.5, -18, 9, 18); ctx.strokeRect(2 + legSwing * 0.5, -18, 9, 18);
+  // 뒷다리 (펜싱 지지발)
+  const bFootY = airborne ? -6 : 0;
+  const bKneeX = (hipX + backFootX) * 0.5 - 3;
+  const bKneeY = (hipY + bFootY) * 0.5 - 2;
+  drawLimb(ctx, hipX - 4, hipY, bKneeX, bKneeY, backFootX, bFootY, 7.5, legCol);
+
+  // 앞다리 (펜싱 런지발)
+  const fFootY = airborne ? -10 : 0;
+  const fKneeX = (hipX + frontFootX) * 0.5 + 5;
+  const fKneeY = (hipY + fFootY) * 0.5 - 3;
+  drawLimb(ctx, hipX + 4, hipY, fKneeX, fKneeY, frontFootX, fFootY, 8, legCol);
+
+  // 상체 그룹 (엉덩이 기준 회전)
+  ctx.save();
+  ctx.translate(hipX, hipY);
+  ctx.rotate(bodyLean);
+
+  // 펜싱 밸런스 뒷팔 (뒤로 우아하게 치켜듦)
+  drawLimb(ctx, -6, -18, backArmX * 0.6, backArmY + 22, backArmX, backArmY + 18, 6, sp === "panda" ? "#111827" : mainCol);
 
   // 꼬리 (동물)
   if (["shiba", "cat", "fox", "rabbit"].includes(sp)) {
     ctx.fillStyle = sp === "fox" || sp === "rabbit" ? "#f8fafc" : mainCol;
-    ctx.fillRect(-20, -32, sp === "fox" ? 14 : 9, 8);
-    ctx.strokeRect(-20, -32, sp === "fox" ? 14 : 9, 8);
+    ctx.strokeStyle = "#090d16"; ctx.lineWidth = 2;
+    ctx.fillRect(-19, -11, sp === "fox" ? 13 : 9, 7);
+    ctx.strokeRect(-19, -11, sp === "fox" ? 13 : 9, 7);
   }
 
-  // 몸통
-  ctx.fillStyle = sp === "human" ? "#2563eb" : mainCol;
-  ctx.fillRect(-13, -44, 26, 27); ctx.strokeRect(-13, -44, 26, 27);
+  // 몸통 (약간 날렵한 펜싱 튜닉 느낌)
+  ctx.fillStyle = fighter.hurt > 0 ? "#fecaca" : (sp === "human" ? "#2563eb" : mainCol);
+  ctx.strokeStyle = "#090d16"; ctx.lineWidth = 2.2;
+  ctx.fillRect(-12, -26, 24, 27);
+  ctx.strokeRect(-12, -26, 24, 27);
   if (["penguin", "shiba", "fox", "frog"].includes(sp)) {
     ctx.fillStyle = sp === "frog" ? "#bef264" : "#f8fafc";
-    ctx.fillRect(2, -41, 10, 20);
+    ctx.fillRect(2, -23, 9, 19);
   }
 
   // 머리
-  ctx.fillStyle = sp === "human" ? "#fed7aa" : mainCol;
-  ctx.fillRect(-14, -70, 29, 27); ctx.strokeRect(-14, -70, 29, 27);
+  ctx.fillStyle = fighter.hurt > 0 ? "#fecaca" : (sp === "human" ? "#fed7aa" : mainCol);
+  ctx.fillRect(-13, -52, 27, 26);
+  ctx.strokeRect(-13, -52, 27, 26);
 
-  // 귀/부리/입/눈 (사이드뷰)
+  // 종족 디테일
   if (sp === "human") {
-    ctx.fillStyle = mainCol;
-    ctx.fillRect(-15, -72, 31, 9);
+    ctx.fillStyle = mainCol; ctx.fillRect(-14, -54, 29, 9);
   } else if (["shiba", "cat", "fox"].includes(sp)) {
     ctx.fillStyle = sp === "fox" ? "#1e293b" : mainCol;
-    ctx.fillRect(-8, -79, 8, 10); ctx.strokeRect(-8, -79, 8, 10);
-    ctx.fillStyle = "#f8fafc"; ctx.fillRect(13, -55, 8, 7);
-    ctx.fillStyle = "#0f172a"; ctx.fillRect(19, -55, 3, 3);
+    ctx.fillRect(-8, -61, 8, 10); ctx.strokeRect(-8, -61, 8, 10);
+    ctx.fillStyle = "#f8fafc"; ctx.fillRect(12, -37, 8, 7);
+    ctx.fillStyle = "#0f172a"; ctx.fillRect(18, -37, 3, 3);
   } else if (["chick", "duck", "penguin"].includes(sp)) {
-    ctx.fillStyle = "#f97316";
-    ctx.fillRect(14, -56, sp === "duck" ? 11 : 7, 5);
+    ctx.fillStyle = "#f97316"; ctx.fillRect(13, -38, sp === "duck" ? 11 : 7, 5);
   } else if (sp === "rabbit") {
-    ctx.fillStyle = mainCol;
-    ctx.fillRect(-6, -88, 7, 19); ctx.strokeRect(-6, -88, 7, 19);
+    ctx.fillStyle = mainCol; ctx.fillRect(-6, -70, 7, 19); ctx.strokeRect(-6, -70, 7, 19);
   } else if (sp === "bear" || sp === "panda") {
     ctx.fillStyle = sp === "panda" ? "#111827" : mainCol;
-    ctx.fillRect(-10, -77, 9, 9); ctx.strokeRect(-10, -77, 9, 9);
+    ctx.fillRect(-10, -59, 9, 9); ctx.strokeRect(-10, -59, 9, 9);
   } else if (sp === "capybara") {
-    ctx.fillStyle = "#78350f"; ctx.fillRect(13, -56, 7, 9);
-    ctx.fillStyle = "#f97316"; ctx.fillRect(-2, -78, 10, 8); // 귤
-    ctx.fillStyle = "#22c55e"; ctx.fillRect(2, -81, 3, 3);
+    ctx.fillStyle = "#78350f"; ctx.fillRect(12, -38, 7, 9);
+    ctx.fillStyle = "#f97316"; ctx.fillRect(-2, -60, 10, 8);
+    ctx.fillStyle = "#22c55e"; ctx.fillRect(2, -63, 3, 3);
   }
 
-  // 눈
-  ctx.fillStyle = "#0f172a";
+  // 눈 (집중한 날카로운 눈빛)
+  ctx.fillStyle = "#090d16";
   if (fighter.hurt > 0 || fighter.stun > 0) {
-    ctx.font = "bold 11px sans-serif"; ctx.fillText("×", 4, -56);
+    ctx.font = "900 12px sans-serif"; ctx.fillText("×", 4, -37);
   } else {
-    ctx.fillRect(5, -61, 4, sp === "capybara" ? 2 : 5);
+    ctx.fillRect(5, -43, 4.5, sp === "capybara" ? 2 : 5);
+    // 찌르기/패링 시 눈빛 안광
+    if (st === "thrust" || st === "parry") {
+      ctx.fillStyle = st === "parry" ? "#38bdf8" : "#fde047";
+      ctx.fillRect(6, -42, 3, 2);
+    }
   }
 
-  // 모자/선글라스
+  // 모자
   if (cfg.hat === "beanie") {
-    ctx.fillStyle = "#e11d48"; ctx.fillRect(-15, -75, 31, 9);
-    ctx.fillStyle = "#fff"; ctx.fillRect(-3, -81, 7, 7);
+    ctx.fillStyle = "#e11d48"; ctx.fillRect(-14, -57, 29, 9);
+    ctx.fillStyle = "#fff"; ctx.fillRect(-3, -63, 7, 7);
   } else if (cfg.hat === "straw") {
-    ctx.fillStyle = "#eab308"; ctx.fillRect(-21, -72, 43, 4);
-    ctx.fillStyle = "#facc15"; ctx.fillRect(-12, -80, 25, 8);
-    ctx.fillStyle = "#dc2626"; ctx.fillRect(-12, -74, 25, 2.5);
+    ctx.fillStyle = "#eab308"; ctx.fillRect(-20, -54, 41, 4);
+    ctx.fillStyle = "#facc15"; ctx.fillRect(-11, -62, 23, 8);
+    ctx.fillStyle = "#dc2626"; ctx.fillRect(-11, -56, 23, 2.5);
   } else if (cfg.hat === "crown") {
-    ctx.fillStyle = "#facc15"; ctx.fillRect(-10, -79, 21, 9);
-    ctx.fillStyle = "#ef4444"; ctx.fillRect(-2, -77, 5, 5);
+    ctx.fillStyle = "#facc15"; ctx.fillRect(-10, -61, 21, 9);
+    ctx.fillStyle = "#ef4444"; ctx.fillRect(-2, -59, 5, 5);
   } else if (cfg.hat === "glasses") {
-    ctx.fillStyle = "#0f172a"; ctx.fillRect(1, -63, 14, 6);
+    ctx.fillStyle = "#0f172a"; ctx.fillRect(1, -45, 14, 6);
   }
 
-  // 팔 + 검 자세 (기본 펜싱 가드 / 찌르기 돌진 / 페이크 움찔 / 패링 올려막기 / 헛패링 후딜)
-  let armX = 11, armY = -34, swRot = -0.12;
-  if (fighter.state === "thrust") {
-    const p = Math.min(1, fighter.stateT / 0.14);
-    armX = 11 + p * 26;
-    armY = -35;
-    swRot = 0;
-  } else if (fighter.state === "fake") {
-    const p = Math.sin(Math.min(1, fighter.stateT / 0.22) * Math.PI);
-    armX = 11 + p * 12;
-    armY = -36;
-    swRot = -0.18 * (1 - p);
-  } else if (fighter.state === "parry") {
-    armX = 14;
-    armY = -42;
-    swRot = -1.25;
-  } else if (fighter.state === "parryMiss") {
-    armX = 4;
-    armY = -28;
-    swRot = 0.85;
-  } else if (fighter.stun > 0) {
-    armX = 2;
-    armY = -24;
-    swRot = 1.1;
-  }
+  // 앞팔 (검을 쥔 팔 — 어깨에서 손까지 관절 연결)
+  const shX = 6, shY = -18;
+  const locHandX = handX - hipX;
+  const locHandY = handY - hipY;
+  const elbX = (shX + locHandX) * 0.5 - (thrustPhase === 1 ? 6 : 2);
+  const elbY = (shY + locHandY) * 0.5 + (thrustPhase === 2 ? 0 : 4);
+  drawLimb(ctx, shX, shY, elbX, elbY, locHandX, locHandY, 6.5, sp === "panda" ? "#111827" : mainCol);
 
-  // 팔
-  ctx.fillStyle = sp === "panda" ? "#111827" : mainCol;
-  ctx.fillRect(2, armY - 4, armX + 4, 8);
-  ctx.strokeRect(2, armY - 4, armX + 4, 8);
+  // 검 본체
+  ctx.save();
+  ctx.translate(locHandX, locHandY);
+  ctx.rotate(swRot);
+  drawSword2D(ctx, fighter.swordLevel || 0, fighter.sword, time, 1.05);
 
-  // 패링 방어막 반짝임
-  if (fighter.state === "parry") {
+  // 선딜/페이크 칼끝 찰나 안광 (십자 별빛)
+  if (flashTip && ghostAlpha > 0.8) {
     ctx.save();
-    ctx.strokeStyle = "#38bdf8";
-    ctx.lineWidth = 4;
-    ctx.shadowColor = "#38bdf8";
+    ctx.translate(48 + Math.min(fighter.swordLevel || 0, 30) * 1.4, 0);
+    ctx.fillStyle = "#ffffff";
+    ctx.shadowColor = "#fef08a";
     ctx.shadowBlur = 16;
     ctx.beginPath();
-    ctx.arc(armX + 8, armY - 4, 28, -1.1, 1.1);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // 검 렌더링 (12종×8속성×30강 그대로!)
-  ctx.save();
-  ctx.translate(armX + 4, armY);
-  ctx.rotate(swRot);
-  drawSword2D(ctx, fighter.swordLevel || 0, fighter.sword, time, 1.0);
-  ctx.restore();
-
-  // 찌르기 잔상 이펙트
-  if (fighter.state === "thrust" && fighter.stateT < 0.16) {
-    const sw = getSwordInfo(fighter.swordLevel || 0, fighter.sword);
-    ctx.save();
-    ctx.globalAlpha = 0.72;
-    ctx.fillStyle = sw.glow || "#f8fafc";
-    ctx.beginPath();
-    ctx.moveTo(armX + 18, armY - 8);
-    ctx.lineTo(armX + 95, armY);
-    ctx.lineTo(armX + 18, armY + 8);
+    ctx.moveTo(0, -14); ctx.lineTo(3, -3); ctx.lineTo(14, 0); ctx.lineTo(3, 3);
+    ctx.lineTo(0, 14); ctx.lineTo(-3, 3); ctx.lineTo(-14, 0); ctx.lineTo(-3, -3);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
   }
-
   ctx.restore();
-}
 
-// 모험 전용: 입에 미끼(지렁이+바늘)를 물고 피를 흘리며 복수하러 오는 로우폴리 물고기 렌더러
-export function drawRevengeFish2D(ctx, x, y, r = 24, opts = {}, time = 0) {
-  const {
-    bodyCol = "#64748b",
-    finCol = "#334155",
-    eyeCol = "#ef4444",
-    dir = -1,
-    boss = false,
-    hurt = 0,
-    angry = true
-  } = opts;
-
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(dir, 1);
-  if (hurt > 0) ctx.translate(Math.sin(time * 70) * 4, 0);
-
-  const wag = Math.sin(time * (boss ? 7 : 12)) * r * 0.16;
-
-  // 로우폴리 꼬리
-  ctx.fillStyle = finCol;
-  ctx.strokeStyle = "#0f172a";
-  ctx.lineWidth = boss ? 3 : 2;
-  ctx.beginPath();
-  ctx.moveTo(-r * 0.8, 0);
-  ctx.lineTo(-r * 1.45, -r * 0.55 + wag);
-  ctx.lineTo(-r * 1.45, r * 0.55 + wag);
-  ctx.closePath();
-  ctx.fill(); ctx.stroke();
-
-  // 각진 로우폴리 몸통 (육각형 컷)
-  ctx.fillStyle = hurt > 0 ? "#fecaca" : bodyCol;
-  ctx.beginPath();
-  ctx.moveTo(r * 1.05, 0);
-  ctx.lineTo(r * 0.45, -r * 0.68);
-  ctx.lineTo(-r * 0.45, -r * 0.58);
-  ctx.lineTo(-r * 0.92, 0);
-  ctx.lineTo(-r * 0.45, r * 0.58);
-  ctx.lineTo(r * 0.45, r * 0.68);
-  ctx.closePath();
-  ctx.fill(); ctx.stroke();
-
-  // 플랫 셰이딩 하이라이트 삼각형
-  ctx.fillStyle = "rgba(255,255,255,0.18)";
-  ctx.beginPath();
-  ctx.moveTo(r * 1.0, 0);
-  ctx.lineTo(r * 0.42, -r * 0.62);
-  ctx.lineTo(-r * 0.35, -r * 0.08);
-  ctx.closePath();
-  ctx.fill();
-
-  // 등지느러미
-  ctx.fillStyle = finCol;
-  ctx.beginPath();
-  ctx.moveTo(r * 0.1, -r * 0.62);
-  ctx.lineTo(-r * 0.2, -r * 1.05);
-  ctx.lineTo(-r * 0.48, -r * 0.56);
-  ctx.closePath();
-  ctx.fill(); ctx.stroke();
-
-  // 복수심 불타는 눈 + 찡그린 눈썹
-  ctx.fillStyle = "#fff";
-  ctx.beginPath(); ctx.arc(r * 0.48, -r * 0.18, r * 0.18, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = eyeCol;
-  ctx.beginPath(); ctx.arc(r * 0.54, -r * 0.18, r * 0.1, 0, Math.PI * 2); ctx.fill();
-  if (angry) {
-    ctx.strokeStyle = "#0f172a";
-    ctx.lineWidth = Math.max(2, r * 0.09);
+  // 폭발 런지 검기 창살 이펙트
+  if (thrustPhase === 2 && ghostAlpha > 0.8) {
+    ctx.save();
+    ctx.translate(locHandX + 14, locHandY);
+    const reachPx = 88 * (fighter.trait ? fighter.trait.reach : 1) + Math.min(fighter.swordLevel || 0, 30) * 0.8;
+    const beam = ctx.createLinearGradient(0, 0, reachPx, 0);
+    beam.addColorStop(0, "rgba(255,255,255,0)");
+    beam.addColorStop(0.35, sw.glow || "#f43f5e");
+    beam.addColorStop(1, "#ffffff");
+    ctx.fillStyle = beam;
+    ctx.globalAlpha = 0.85;
     ctx.beginPath();
-    ctx.moveTo(r * 0.25, -r * 0.42);
-    ctx.lineTo(r * 0.72, -r * 0.24);
-    ctx.stroke();
+    ctx.moveTo(0, -10);
+    ctx.lineTo(reachPx, 0);
+    ctx.lineTo(0, 10);
+    ctx.lineTo(18, 0);
+    ctx.closePath();
+    ctx.fill();
+    // 날카로운 중심 속도선
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(reachPx + 12, 0); ctx.stroke();
+    ctx.restore();
   }
 
-  // 입에 꽂힌 낚싯바늘 + 늘어진 낚싯줄 + 지렁이 미끼
-  ctx.strokeStyle = "#e2e8f0";
-  ctx.lineWidth = Math.max(1.8, r * 0.07);
-  ctx.beginPath();
-  ctx.moveTo(r * 0.96, r * 0.06);
-  ctx.quadraticCurveTo(r * 1.32, r * 0.24, r * 1.15, r * 0.42);
-  ctx.stroke();
-  // 끊어진 낚싯줄 위로 흔들림
-  ctx.strokeStyle = "rgba(226, 232, 240, 0.7)";
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(r * 1.18, r * 0.2);
-  ctx.quadraticCurveTo(r * 1.45, -r * 0.35 + wag, r * 1.28, -r * 0.85);
-  ctx.stroke();
-  // 미끼 지렁이
-  ctx.strokeStyle = "#f472b6";
-  ctx.lineWidth = Math.max(2.5, r * 0.11);
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(r * 0.92, r * 0.14);
-  ctx.quadraticCurveTo(r * 1.28, r * 0.32 + wag * 0.5, r * 1.12, r * 0.56);
-  ctx.stroke();
-
-  // 입에서 똑똑 흐르는 피 (복수 콘셉트)
-  const drip = (time * 36) % (r * 0.75);
-  ctx.fillStyle = "#dc2626";
-  ctx.beginPath(); ctx.arc(r * 0.86, r * 0.18, r * 0.1, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(r * 0.9, r * 0.24 + drip, r * 0.075, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(r * 0.72, r * 0.28 + ((drip + r * 0.35) % (r * 0.65)), r * 0.06, 0, Math.PI * 2); ctx.fill();
-
-  // 보스 왕관
-  if (boss) {
-    ctx.fillStyle = "#facc15";
-    ctx.strokeStyle = "#92400e";
+  // 패링 에너지 아크 실드
+  if (st === "parry" && ghostAlpha > 0.8) {
+    ctx.save();
+    ctx.translate(locHandX + 8, locHandY - 6);
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 4.5;
+    ctx.shadowColor = "#38bdf8";
+    ctx.shadowBlur = 18;
+    ctx.beginPath();
+    ctx.arc(0, 0, 34, -1.15, 1.15);
+    ctx.stroke();
+    ctx.strokeStyle = "#e0f2fe";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(-r * 0.15, -r * 0.68);
-    ctx.lineTo(-r * 0.25, -r * 1.05);
-    ctx.lineTo(0, -r * 0.86);
-    ctx.lineTo(r * 0.18, -r * 1.12);
-    ctx.lineTo(r * 0.35, -r * 0.86);
-    ctx.lineTo(r * 0.5, -r * 1.02);
-    ctx.lineTo(r * 0.42, -r * 0.68);
-    ctx.closePath();
-    ctx.fill(); ctx.stroke();
+    ctx.arc(4, 0, 29, -0.95, 0.95);
+    ctx.stroke();
+    ctx.restore();
   }
 
+  ctx.restore(); // 상체 끝
   ctx.restore();
 }
+
+// 호환성 유지용 export
+export function drawRevengeFish2D() {}

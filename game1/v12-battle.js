@@ -1,7 +1,7 @@
-// v1.2 콜로세움 2D 사이드뷰 실시간 펜싱 엔진 (AI 1:1 유령전 & 실시간 1:1 진검승부/친선전)
+// v1.2 콜로세움 2D 사이드뷰 실시간 펜싱 엔진 (리마스터: 5-4-3-2-1 VS 인트로 · 히트스톱 · 슬로우 KO · 다이나믹 카메라)
 import { db, rtdb } from "./firebase-config.js";
 import { collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { ref, set, update, remove, onValue, onDisconnect, get } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import { ref, set, update, onValue, onDisconnect, get } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { USER_COLLECTION, saveUserData } from "./auth-rank.js";
 import { getSwordInfo, rollNewSword } from "./sword-data.js";
 import { DEFAULT_AVATAR } from "./avatar-3d.js";
@@ -12,19 +12,18 @@ import { showAlert } from "./patch-notes.js";
 
 const AI_DAILY_LIMIT = 12;
 const MATCH_DURATION = 30;
+const INTRO_SECONDS = 5;
 const ARENA_W = 540;
 const ARENA_H = 300;
 const FLOOR_Y = 248;
-const GRAVITY = 1580;
+const GRAVITY = 1650;
 
-// 상대 검 강화별 AI 승리 상금 (1강 1G ~ 17강 125만G ~ 30강)
 const AI_REWARD_TABLE = [
   0, 1, 12, 35, 75, 160, 380, 850, 1800, 3600, 7200,
   14000, 28000, 52000, 95000, 220000, 540000, 1250000, 2800000, 6000000, 15000000,
   35000000, 80000000, 180000000, 400000000, 900000000, 2000000000, 4500000000, 10000000000, 25000000000, 50000000000
 ];
 
-// DB 유저 수가 적을 때 매칭 보조용 공식 콜로세움 유령 NPC
 const FALLBACK_NPCS = [
   { nick: "방파제초보", swordLevel: 1, sword: { family: "club", element: "normal" }, avatar: { species: "chick", color: "#facc15", hat: "none" } },
   { nick: "갯벌단검객", swordLevel: 5, sword: { family: "dagger", element: "water" }, avatar: { species: "frog", color: "#22c55e", hat: "straw" } },
@@ -40,45 +39,119 @@ let mounted = false;
 let curUser = null;
 let onExitCb = null;
 let onUserMutatedCb = null;
-let lobbyTab = "ai"; // ai | pvp | inbox
+let lobbyTab = "ai";
 let cachedUsers = [];
 
-// 실시간 전투 루프 상태
 let inMatch = false;
 let matchRaf = 0;
-let matchMode = "ai"; // ai | friendly | real
-let matchId = null;
-let isHost = true;
 let roomUnsubs = [];
 let myRoomRef = null;
 let lastSyncAt = 0;
 let pingMs = 0;
 
-// Web Audio 검격 효과음
+// === 리마스터 Web Audio (심장박동 · 콜로세움 징 · 금속 깡!! 패링 · 칼바람 찌르기 · 묵직한 참격) ===
 let sfxCtx = null;
+function getAudio() {
+  if (!sfxCtx) sfxCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (sfxCtx.state === "suspended") sfxCtx.resume();
+  return sfxCtx;
+}
+
 function playDuelSfx(type) {
   try {
-    if (!sfxCtx) sfxCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (sfxCtx.state === "suspended") sfxCtx.resume();
-    const t = sfxCtx.currentTime;
-    const o = sfxCtx.createOscillator(), g = sfxCtx.createGain();
-    if (type === "thrust") {
-      o.type = "sawtooth"; o.frequency.setValueAtTime(520, t); o.frequency.exponentialRampToValueAtTime(140, t + 0.11);
-      g.gain.setValueAtTime(0.11, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-    } else if (type === "parry") {
-      o.type = "triangle"; o.frequency.setValueAtTime(1250, t); o.frequency.exponentialRampToValueAtTime(1850, t + 0.14);
-      g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-    } else if (type === "hit") {
-      o.type = "square"; o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(65, t + 0.15);
-      g.gain.setValueAtTime(0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
-    } else if (type === "fake") {
-      o.type = "sine"; o.frequency.setValueAtTime(360, t); o.frequency.exponentialRampToValueAtTime(280, t + 0.08);
-      g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
-    } else {
-      o.type = "sine"; o.frequency.setValueAtTime(660, t); o.frequency.exponentialRampToValueAtTime(990, t + 0.22);
-      g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+    const ac = getAudio();
+    const t = ac.currentTime;
+
+    if (type === "heartbeat") {
+      // 5-4-3-2-1 긴장 심장박동 (쿵-쿵)
+      [0, 0.14].forEach((off, i) => {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = "sine";
+        o.frequency.setValueAtTime(i === 0 ? 78 : 62, t + off);
+        o.frequency.exponentialRampToValueAtTime(34, t + off + 0.12);
+        g.gain.setValueAtTime(i === 0 ? 0.24 : 0.16, t + off);
+        g.gain.exponentialRampToValueAtTime(0.001, t + off + 0.14);
+        o.connect(g); g.connect(ac.destination);
+        o.start(t + off); o.stop(t + off + 0.15);
+      });
+      return;
     }
-    o.connect(g); g.connect(sfxCtx.destination); o.start(t); o.stop(t + 0.26);
+
+    if (type === "gong") {
+      // FIGHT! 콜로세움 징 타격음
+      [140, 212, 318, 495].forEach((freq, i) => {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = i % 2 ? "triangle" : "sawtooth";
+        o.frequency.setValueAtTime(freq, t);
+        o.frequency.exponentialRampToValueAtTime(freq * 0.94, t + 0.7);
+        g.gain.setValueAtTime(0.11 / (i + 1), t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.72);
+        o.connect(g); g.connect(ac.destination);
+        o.start(t); o.stop(t + 0.75);
+      });
+      return;
+    }
+
+    if (type === "parry") {
+      // 철검 깡!! 고주파 금속 충돌 배음
+      [1480, 2340, 3680].forEach((f, i) => {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = "triangle";
+        o.frequency.setValueAtTime(f, t);
+        o.frequency.exponentialRampToValueAtTime(f * 0.88, t + 0.28);
+        g.gain.setValueAtTime(0.16 / (i + 1), t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+        o.connect(g); g.connect(ac.destination);
+        o.start(t); o.stop(t + 0.32);
+      });
+      return;
+    }
+
+    if (type === "thrust") {
+      // 날카로운 칼바람 + 휙!
+      const buf = ac.createBuffer(1, ac.sampleRate * 0.12, ac.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+      const src = ac.createBufferSource(); src.buffer = buf;
+      const flt = ac.createBiquadFilter(); flt.type = "bandpass"; flt.frequency.setValueAtTime(1900, t); flt.frequency.exponentialRampToValueAtTime(520, t + 0.11);
+      const g = ac.createGain(); g.gain.setValueAtTime(0.22, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+      src.connect(flt); flt.connect(g); g.connect(ac.destination);
+      src.start(t);
+      return;
+    }
+
+    if (type === "hit" || type === "crit") {
+      // 묵직한 베기 임팩트
+      const isCrit = type === "crit";
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(isCrit ? 320 : 210, t);
+      o.frequency.exponentialRampToValueAtTime(42, t + (isCrit ? 0.24 : 0.15));
+      g.gain.setValueAtTime(isCrit ? 0.28 : 0.2, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + (isCrit ? 0.26 : 0.16));
+      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.28);
+      return;
+    }
+
+    if (type === "ko") {
+      // KO 저음 충격파
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(150, t);
+      o.frequency.exponentialRampToValueAtTime(28, t + 0.55);
+      g.gain.setValueAtTime(0.32, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.58);
+      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.6);
+      return;
+    }
+
+    // fake / guard raise
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(type === "guard" ? 720 : 420, t);
+    o.frequency.exponentialRampToValueAtTime(type === "guard" ? 980 : 290, t + 0.08);
+    g.gain.setValueAtTime(0.1, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.1);
   } catch (_) {}
 }
 
@@ -96,7 +169,6 @@ function getAiUsedToday() {
   return curUser.aiDaily.count || 0;
 }
 
-// 재접속 시 미결 진검승부 이탈 페널티 자동 집행 (강제종료 꼼수 100% 차단)
 export async function checkPendingRealDuelPenalty(user) {
   if (!user || !user.activeRealDuel || !user.activeRealDuel.matchId) return false;
   const pen = user.activeRealDuel;
@@ -116,10 +188,7 @@ export async function checkPendingRealDuelPenalty(user) {
       }
       await saveUserData(user).catch(() => {});
       if (oldLv > 0) {
-        await showAlert(
-          "💀 진검승부 이탈 패배 처리",
-          `지난 [${pen.opponent}]님과의 진검승부 도중 이탈이 감지되어\n서약서에 따라 검(+${oldLv}강)이 0강으로 초기화되었습니다.`
-        );
+        await showAlert("💀 이탈 패배 처리", `[${pen.opponent}] 진검승부 도중 이탈하여\n+${oldLv}강 검이 0강으로 초기화되었습니다.`);
         return true;
       }
     } else {
@@ -130,15 +199,8 @@ export async function checkPendingRealDuelPenalty(user) {
   return false;
 }
 
-// === 동시 입력 멀티터치 컨트롤러 (이동·점프 중 찌르기/패링/페이크 100% 동시 입력 보장) ===
-const inputState = {
-  left: false,
-  right: false,
-  jumpQueued: false,
-  thrustQueued: false,
-  parryQueued: false,
-  fakeQueued: false
-};
+// === 이동·점프 중 동시 입력 멀티터치 컨트롤러 ===
+const inputState = { left: false, right: false, jumpQueued: false, thrustQueued: false, parryQueued: false, fakeQueued: false };
 const activePointers = { left: new Set(), right: new Set() };
 const kbState = {};
 
@@ -159,13 +221,13 @@ function mountBattleDOM() {
   el.innerHTML = `
     <div id="v12-bat-lobby" style="display:flex;flex-direction:column;height:100%;">
       <div class="v12-topbar">
-        <button id="v12-bat-back" class="v12-pill">← 홈으로</button>
-        <h3>⚔️ 콜로세움 펜싱장</h3>
+        <button id="v12-bat-back" class="v12-pill">← 홈</button>
+        <h3>⚔️ 콜로세움</h3>
         <span id="v12-bat-gold" class="v12-pill gold">0 G</span>
       </div>
       <div class="v12-tabs">
-        <button id="v12-btab-ai" class="v12-tab on">🤖 AI 유령전</button>
-        <button id="v12-btab-pvp" class="v12-tab">🔥 실시간 1:1</button>
+        <button id="v12-btab-ai" class="v12-tab on">🤖 AI 대전</button>
+        <button id="v12-btab-pvp" class="v12-tab">🔥 1:1 대전</button>
         <button id="v12-btab-inbox" class="v12-tab">✉️ 도전장 <span id="v12-inbox-cnt"></span></button>
       </div>
       <div id="v12-bat-body" class="v12-scroll"></div>
@@ -174,28 +236,49 @@ function mountBattleDOM() {
     <div id="v12-arena-wrap" class="hidden">
       <div class="v12-fight-hud">
         <div class="v12-hp-side left">
-          <div id="v12-p1-name" class="v12-hp-name">나</div>
-          <div class="v12-hp-bar-bg"><div id="v12-p1-hp" class="v12-hp-fill"></div></div>
-          <div id="v12-p1-sub" class="v12-hp-sub">+0</div>
+          <div class="v12-hp-top">
+            <span id="v12-p1-name" class="v12-hp-name">나</span>
+            <span id="v12-p1-lv" class="v12-hp-lv">+0</span>
+          </div>
+          <div class="v12-hp-bar-bg">
+            <div id="v12-p1-trail" class="v12-hp-trail"></div>
+            <div id="v12-p1-hp" class="v12-hp-fill"></div>
+          </div>
+          <div id="v12-p1-sub" class="v12-hp-sub"></div>
         </div>
-        <div class="v12-timer-box">
+        <div id="v12-timer-box" class="v12-timer-box">
           <div id="v12-timer-num" class="v12-timer-num">30</div>
-          <div id="v12-timer-tag" class="v12-timer-tag">AI전</div>
+          <div id="v12-timer-tag" class="v12-timer-tag">AI</div>
         </div>
         <div class="v12-hp-side right">
-          <div id="v12-p2-name" class="v12-hp-name">상대</div>
-          <div class="v12-hp-bar-bg"><div id="v12-p2-hp" class="v12-hp-fill"></div></div>
-          <div id="v12-p2-sub" class="v12-hp-sub">+0</div>
+          <div class="v12-hp-top">
+            <span id="v12-p2-name" class="v12-hp-name">상대</span>
+            <span id="v12-p2-lv" class="v12-hp-lv">+0</span>
+          </div>
+          <div class="v12-hp-bar-bg">
+            <div id="v12-p2-trail" class="v12-hp-trail"></div>
+            <div id="v12-p2-hp" class="v12-hp-fill"></div>
+          </div>
+          <div id="v12-p2-sub" class="v12-hp-sub"></div>
         </div>
       </div>
 
-      <canvas id="v12-battle-canvas"></canvas>
+      <div class="v12-stage-area">
+        <canvas id="v12-battle-canvas"></canvas>
+
+        <!-- 5-4-3-2-1 카운트다운 + 상대 닉네임·검 정보 대면 오버레이 -->
+        <div id="v12-vs-intro" class="v12-vs-intro hidden">
+          <div id="v12-vs-stake" class="v12-vs-stake"></div>
+          <div id="v12-vs-cards" class="v12-vs-cards"></div>
+          <div id="v12-cd-num" class="v12-cd-num">5</div>
+        </div>
+      </div>
 
       <div class="v12-controls">
         <div class="v12-ctrl-left">
-          <button id="btn-f-jump" class="v12-pad-btn jump">⬆️ 점프 <small>공중 액션 가능</small></button>
-          <button id="btn-f-left" class="v12-pad-btn">◀ 뒤로</button>
-          <button id="btn-f-right" class="v12-pad-btn">앞으로 ▶</button>
+          <button id="btn-f-jump" class="v12-pad-btn jump">⬆️ 점프</button>
+          <button id="btn-f-left" class="v12-pad-btn">◀</button>
+          <button id="btn-f-right" class="v12-pad-btn">▶</button>
         </div>
         <div class="v12-ctrl-right">
           <button id="btn-f-thrust" class="v12-pad-btn thrust">
@@ -203,11 +286,11 @@ function mountBattleDOM() {
             <span id="cd-thrust" class="v12-cd-mask hidden"></span>
           </button>
           <button id="btn-f-parry" class="v12-pad-btn parry">
-            🛡️ 패링<small>성공시 스턴</small>
+            🛡️ 패링
             <span id="cd-parry" class="v12-cd-mask hidden"></span>
           </button>
           <button id="btn-f-fake" class="v12-pad-btn fake">
-            🎭 페이크<small>패링 낚시</small>
+            🎭 페이크
             <span id="cd-fake" class="v12-cd-mask hidden"></span>
           </button>
         </div>
@@ -216,10 +299,13 @@ function mountBattleDOM() {
 
     <div id="v12-bat-result" class="v12-modal-bg hidden">
       <div class="v12-modal-box" style="text-align:center;">
-        <div id="v12-res-ico" style="font-size:48px;margin-bottom:6px;">🏆</div>
-        <h3 id="v12-res-title" style="margin:0 0 6px;font-size:20px;">승리!</h3>
+        <div id="v12-res-ico" style="font-size:46px;margin-bottom:6px;">🏆</div>
+        <h3 id="v12-res-title" style="margin:0 0 8px;font-size:21px;font-weight:900;">승리</h3>
         <div id="v12-res-desc" style="font-size:13px;color:#cbd5e1;line-height:1.55;margin-bottom:14px;"></div>
-        <button id="v12-res-ok" class="v12-btn-big red">콜로세움으로 돌아가기</button>
+        <div id="v12-res-btns" style="display:flex;gap:8px;">
+          <button id="v12-res-ok" class="v12-btn-big gray" style="flex:1;">로비</button>
+          <button id="v12-res-again" class="v12-btn-big red hidden" style="flex:1.4;">⚔️ 다시 매칭</button>
+        </div>
       </div>
     </div>
   `;
@@ -230,7 +316,6 @@ function mountBattleDOM() {
   document.getElementById("v12-btab-pvp").onclick = () => { lobbyTab = "pvp"; loadAllUsers().then(renderLobby); };
   document.getElementById("v12-btab-inbox").onclick = () => { lobbyTab = "inbox"; renderLobby(); };
 
-  // 멀티터치 hold 버튼 바인딩 (좌/우 이동은 독립 pointerId Set으로 추적 -> 액션 버튼과 완벽 동시 입력!)
   const bindHold = (id, key) => {
     const btn = document.getElementById(id);
     const down = (e) => {
@@ -254,14 +339,13 @@ function mountBattleDOM() {
   bindHold("btn-f-left", "left");
   bindHold("btn-f-right", "right");
 
-  // 즉시 발동 액션 버튼 (점프·찌르기·패링·페이크 — 이동 버튼 누른 채로도 100% 즉시 발동!)
   const bindTap = (id, queueKey) => {
     const btn = document.getElementById(id);
     btn.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       btn.classList.add("active");
       inputState[queueKey] = true;
-      setTimeout(() => btn.classList.remove("active"), 110);
+      setTimeout(() => btn.classList.remove("active"), 100);
     }, { passive: false });
   };
   bindTap("btn-f-jump", "jumpQueued");
@@ -269,7 +353,6 @@ function mountBattleDOM() {
   bindTap("btn-f-parry", "parryQueued");
   bindTap("btn-f-fake", "fakeQueued");
 
-  // 키보드 지원 (이동 중 동시 액션 포함)
   window.addEventListener("keydown", (e) => {
     if (!inMatch) return;
     const k = e.key.toLowerCase();
@@ -324,11 +407,12 @@ export function refreshBattleLobbyIfOpen() {
   if (scr && !scr.classList.contains("hidden") && !inMatch) renderLobby();
 }
 
+// === 로비 UI (사족 100% 제거) ===
 function renderLobby() {
   if (!curUser) return;
   const sw = getSwordInfo(curUser.swordLevel || 0, curUser.sword);
-  const trait = getWeaponCombatTrait(sw.family);
-  const bs = curUser.battleStats || { wins: 0, losses: 0, streak: 0, rating: 1000, realWins: 0, realLosses: 0 };
+  const tr = getWeaponCombatTrait(sw.family);
+  const bs = curUser.battleStats || { wins: 0, losses: 0, streak: 0, rating: 1000, realWins: 0 };
   const invites = getInboxInvites();
 
   document.getElementById("v12-bat-gold").textContent = `${(curUser.gold || 0).toLocaleString()} G`;
@@ -343,40 +427,22 @@ function renderLobby() {
     const used = getAiUsedToday();
     const left = Math.max(0, AI_DAILY_LIMIT - used);
     body.innerHTML = `
-      <div class="v12-card hot">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-          <b style="font-size:14px;">⚔️ 내 출전 무기</b>
-          <span class="v12-pill gold">레이팅 ${bs.rating} · ${bs.wins}승 ${bs.losses}패</span>
+      <div class="v12-my-banner">
+        <div class="v12-my-lv">+${sw.lv}</div>
+        <div class="v12-my-meta">
+          <div class="v12-my-name" style="color:${sw.col};">${esc(sw.fullName)}</div>
+          <div class="v12-stat-chips">
+            <span class="v12-chip">${tr.tag}</span>
+            <span class="v12-chip gold">${bs.rating}pt</span>
+            <span class="v12-chip hot">${bs.wins}승 ${bs.losses}패</span>
+          </div>
         </div>
-        <div style="font-size:15px;font-weight:900;color:${sw.col};">+${sw.lv} ${esc(sw.fullName)}</div>
-        <div style="font-size:11px;color:#cbd5e1;margin-top:3px;">무기 특성: ${trait.desc} · 속성: ${sw.elEmoji} ${sw.elDesc}</div>
-        ${sw.lv < 1 ? `<div style="margin-top:8px;padding:8px;border-radius:8px;background:rgba(239,68,68,0.22);font-size:12px;color:#fecaca;font-weight:800;">⚠️ 0강 무기는 참가 불가! 홈에서 +1강 이상 강화 후 도전하세요.</div>` : ""}
       </div>
 
-      <div class="v12-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-          <b style="font-size:14px;">🤖 AI 1:1 유령 자동매칭</b>
-          <span class="v12-pill ${left > 0 ? "blue" : "red"}">오늘 남은 횟수 ${left}/${AI_DAILY_LIMIT}</span>
-        </div>
-        <div style="font-size:12px;color:#94a3b8;line-height:1.5;margin-bottom:10px;">
-          • 실제 유저들의 아바타·현재 검과 실시간 2D 펜싱 단판(30초)!<br>
-          • 1강 친구부터 고강화 괴수까지 랜덤 매칭 — <b>상대 강화가 높을수록 상금 기하급수 폭증</b> (1강 1G ~ 15강 22만G ~ 17강 125만G)<br>
-          • 1~2강 차이는 페이크·패링 컨트롤로 역전 가능, 3강 이상 차이는 극악!
-        </div>
-        <button id="v12-btn-start-ai" class="v12-btn-big red" ${sw.lv < 1 || left <= 0 ? "disabled" : ""}>
-          ${sw.lv < 1 ? "0강 참가 불가" : left <= 0 ? "오늘 AI 도전 횟수 소진 (내일 리셋)" : "⚔️ AI 자동매칭 시작!"}
-        </button>
-      </div>
-
-      <div class="v12-card">
-        <b style="font-size:13px;">📖 펜싱 심리전 조작 가이드</b>
-        <div style="font-size:11px;color:#94a3b8;line-height:1.6;margin-top:6px;">
-          • <b>이동/점프 + 동시 액션:</b> 앞뒤 스텝·점프 체공 중에도 찌르기·패링·페이크 동시 입력 가능!<br>
-          • <b>⚔️ 찌르기:</b> 빠른 직선 일격 (쿨타임 존재)<br>
-          • <b>🛡️ 패링:</b> 적 찌르기 막아내면 <b>상대 1.15초 스턴</b> → 직접 찌르기 확정 크리티컬! 단, 헛패링 시 무방비 후딜!<br>
-          • <b>🎭 페이크:</b> 찌르는 척 움찔해서 상대의 헛패링을 유도하는 심리전 기술!
-        </div>
-      </div>
+      <button id="v12-btn-start-ai" class="v12-ai-cta" ${sw.lv < 1 || left <= 0 ? "disabled" : ""}>
+        <b>${sw.lv < 1 ? "0강 참가 불가" : left <= 0 ? "오늘 도전 소진" : "⚔️ AI 자동매칭"}</b>
+        <span>${sw.lv < 1 ? "+1강 이상 필요" : `남은 횟수 ${left} / ${AI_DAILY_LIMIT}`}</span>
+      </button>
     `;
     const btn = document.getElementById("v12-btn-start-ai");
     if (btn) btn.onclick = () => startAiMatchmaking();
@@ -393,14 +459,6 @@ function renderLobby() {
       });
 
     body.innerHTML = `
-      <div class="v12-card hot">
-        <b style="font-size:13px;color:#fda4af;">🩸 실시간 1:1 진검승부 규칙</b>
-        <div style="font-size:11px;color:#e2e8f0;line-height:1.5;margin-top:4px;">
-          • <b>진검승부:</b> 패배/이탈 시 검 <b>0강 초기화</b> · 승자는 패자 검 판매가의 <b style="color:#fde047;">1.5배 골드</b> 획득! (양측 서약서 체크 필수)<br>
-          • <b>친선전:</b> 검 손실/골드 변동 없는 순수 자존심 대결.<br>
-          • 신청 걸어두고 나와서 낚시/강화 가능 · 오프라인 상대에게도 도발 편지 발송 가능!
-        </div>
-      </div>
       <div id="v12-pvp-list" style="display:flex;flex-direction:column;gap:7px;">
         ${others.length ? others.map((u) => {
           const pres = formatPresence(u.nick);
@@ -412,17 +470,18 @@ function renderLobby() {
                 <div class="v12-user-name">
                   <span class="${pres.online ? "v12-dot-on" : "v12-dot-off"}"></span>
                   <span>${esc(u.nick)}</span>
-                  <span style="font-size:11px;color:#fde047;">+${uSw.lv} ${uSw.elEmoji}${uSw.familyName}</span>
+                  <span style="font-size:12px;color:#fde047;">+${uSw.lv}</span>
+                  <span style="font-size:11px;color:${uSw.col};">${uSw.elEmoji}${uSw.familyName}</span>
                 </div>
-                <div class="v12-user-sub">${esc(pres.text)} · 진검보상 ${Math.round(uSw.sell * 1.5).toLocaleString()}G</div>
+                <div class="v12-user-sub">${esc(pres.text)} · 진검 +${Math.round(uSw.sell * 1.5).toLocaleString()}G</div>
               </div>
               <div class="v12-row-btns">
-                <button class="v12-mini-btn real" data-act="real" data-nick="${esc(u.nick)}" ${canDuel ? "" : "disabled style='opacity:0.4'"}>🔥진검</button>
-                <button class="v12-mini-btn friendly" data-act="friendly" data-nick="${esc(u.nick)}" ${canDuel ? "" : "disabled style='opacity:0.4'"}>🤝친선</button>
+                <button class="v12-mini-btn real" data-act="real" data-nick="${esc(u.nick)}" ${canDuel ? "" : "disabled style='opacity:0.35'"}>🔥진검</button>
+                <button class="v12-mini-btn friendly" data-act="friendly" data-nick="${esc(u.nick)}" ${canDuel ? "" : "disabled style='opacity:0.35'"}>🤝친선</button>
               </div>
             </div>
           `;
-        }).join("") : `<div style="text-align:center;color:#94a3b8;padding:30px 0;">아직 다른 유저가 없습니다.</div>`}
+        }).join("") : `<div style="text-align:center;color:#64748b;padding:40px 0;font-size:13px;">상대 없음</div>`}
       </div>
     `;
     const listEl = document.getElementById("v12-pvp-list");
@@ -437,26 +496,25 @@ function renderLobby() {
     return;
   }
 
-  // inbox 탭
   body.innerHTML = invites.length
     ? invites.map((inv) => {
         const isReal = inv.mode === "real";
         const pres = formatPresence(inv.fromNick);
         return `
           <div class="v12-card ${isReal ? "hot" : "sky"}">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-              <b style="font-size:13px;">${isReal ? "🔥 진검승부" : "🤝 친선전"} · ${esc(inv.fromNick)} (+${inv.fromLv})</b>
-              <span style="font-size:11px;color:${pres.online ? "#4ade80" : "#94a3b8"};">${pres.online ? "🟢 접속중" : "⚫ 오프라인"}</span>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+              <b style="font-size:13px;">${isReal ? "🔥 진검" : "🤝 친선"} · ${esc(inv.fromNick)} <span style="color:#fde047;">+${inv.fromLv}</span></b>
+              <span style="font-size:11px;color:${pres.online ? "#4ade80" : "#94a3b8"};">${pres.online ? "🟢 온라인" : "⚫ 오프라인"}</span>
             </div>
-            <div style="font-size:12px;color:#fde047;margin:6px 0;padding:8px;background:rgba(0,0,0,0.28);border-radius:8px;">"${esc(inv.taunt)}"</div>
+            <div style="font-size:12px;color:#fde047;margin:6px 0 9px;padding:7px 9px;background:rgba(0,0,0,0.32);border-radius:8px;">"${esc(inv.taunt)}"</div>
             <div style="display:flex;gap:6px;">
-              <button class="v12-mini-btn real" style="flex:1;padding:9px;" data-inv-ok="${inv.id}">수락 (서약서 열기)</button>
-              <button class="v12-mini-btn cancel" style="padding:9px 12px;" data-inv-no="${inv.id}">거절</button>
+              <button class="v12-mini-btn real" style="flex:1;padding:9px;" data-inv-ok="${inv.id}">수락</button>
+              <button class="v12-mini-btn cancel" style="padding:9px 14px;" data-inv-no="${inv.id}">거절</button>
             </div>
           </div>
         `;
       }).join("")
-    : `<div class="v12-card" style="text-align:center;color:#94a3b8;padding:32px 12px;">도착한 도전장이 없습니다.<br><small>실시간 1:1 탭에서 친구에게 먼저 도발 편지를 보내보세요!</small></div>`;
+    : `<div style="text-align:center;color:#64748b;padding:44px 0;font-size:13px;">도착한 도전장 없음</div>`;
 
   body.onclick = (e) => {
     const okBtn = e.target.closest("[data-inv-ok]");
@@ -469,7 +527,6 @@ function renderLobby() {
   };
 }
 
-// === AI 매칭 풀 선정 (저강 30% + 내 근처 ±2강 45% + 고강 25%, 0강 제외) ===
 async function startAiMatchmaking() {
   if (!curUser || (curUser.swordLevel || 0) < 1) return;
   if (getAiUsedToday() >= AI_DAILY_LIMIT) return;
@@ -490,7 +547,6 @@ async function startAiMatchmaking() {
 
   const pick = bucket[Math.floor(Math.random() * bucket.length)] || FALLBACK_NPCS[0];
 
-  // 일일 도전 횟수 차감 저장
   curUser.aiDaily = { date: getTodayStr(), count: getAiUsedToday() + 1 };
   saveUserData(curUser).catch(() => {});
 
@@ -503,7 +559,6 @@ async function startAiMatchmaking() {
   });
 }
 
-// 서약서 완료 후 실시간 PvP 진입
 export function launchRealTimeMatch(user, matchInfo, callbacks) {
   curUser = user;
   if (callbacks && callbacks.onExit) onExitCb = callbacks.onExit;
@@ -529,19 +584,18 @@ function stopMatchCleanup() {
   resetInputs();
 }
 
-// === 전투 스탯 계산 (1~2강 차이 컨트롤 가능 / 3강↑ 극악) ===
 function buildFighter(info, side) {
   const sw = getSwordInfo(info.lv || 1, info.sword);
   const tr = getWeaponCombatTrait(sw.family);
   return {
     nick: info.nick,
-    side, // 0: left(host), 1: right(guest)
+    side,
     swordLevel: sw.lv,
     sword: info.sword || null,
     swInfo: sw,
     trait: tr,
     avatar: info.avatar || DEFAULT_AVATAR,
-    x: side === 0 ? 140 : ARENA_W - 140,
+    x: side === 0 ? 128 : ARENA_W - 128,
     y: FLOOR_Y,
     vx: 0,
     vy: 0,
@@ -549,7 +603,7 @@ function buildFighter(info, side) {
     hp: 100,
     maxHp: 100,
     walk: 0,
-    state: "idle", // idle | thrust | parry | parryMiss | fake
+    state: "idle",
     stateT: 0,
     thrustHitDone: false,
     cdThrust: 0,
@@ -557,25 +611,25 @@ function buildFighter(info, side) {
     cdFake: 0,
     stun: 0,
     hurt: 0,
+    landT: 0,
+    wasAir: false,
     burnT: 0,
     poisonStacks: 0,
     poisonT: 0,
-    slowT: 0
+    slowT: 0,
+    afterimages: []
   };
 }
 
-// 1~2강 차이는 비비기 가능, 3강 이상부터 기하급수 격차
 function calcHitDamagePct(att, def, isCritStun = false) {
   const diff = (att.swordLevel || 1) - (def.swordLevel || 1);
-  // 기본 21% × 1.32^diff -> diff=0:21%, +1:27.7%, +2:36.6%, +3:48.3%, -1:15.9%, -2:12%, -3:9.1%
   let dmg = 21 * Math.pow(1.32, Math.max(-8, Math.min(8, diff)));
   dmg *= att.trait.dmgM;
-  // 속성 공격력 보정
   const el = att.swInfo.element;
   if (el === "fire") dmg *= 1.08;
   if (el === "dark") dmg *= (Math.random() < 0.34 ? 1.48 : 1.12);
   if (el === "sun") dmg *= 1.20;
-  if (isCritStun) dmg *= 1.38;
+  if (isCritStun) dmg *= 1.42;
   return Math.max(2.2, Math.min(96, dmg));
 }
 
@@ -583,10 +637,7 @@ function calcHitDamagePct(att, def, isCritStun = false) {
 function launchArena({ mode, matchId: mId, isHost: hostFlag, p1, p2 }) {
   stopMatchCleanup();
   inMatch = true;
-  matchMode = mode;
-  matchId = mId;
-  isHost = hostFlag;
-  setMyActivity(mode === "real" ? "🔥 진검승부 중" : mode === "friendly" ? "🤝 친선전 중" : "🤖 콜로세움 AI전");
+  setMyActivity(mode === "real" ? "🔥 진검승부" : mode === "friendly" ? "🤝 친선전" : "⚔️ 콜로세움");
 
   document.getElementById("v12-bat-lobby").classList.add("hidden");
   document.getElementById("v12-bat-result").classList.add("hidden");
@@ -597,11 +648,10 @@ function launchArena({ mode, matchId: mId, isHost: hostFlag, p1, p2 }) {
   const myF = isHost ? f1 : f2;
   const oppF = isHost ? f2 : f1;
 
-  // 진검승부 입장 시 즉시 Firestore에 이탈 방지 락 저장!
-  if (mode === "real" && matchId && curUser) {
+  if (mode === "real" && mId && curUser) {
     const oppSw = getSwordInfo(oppF.swordLevel, oppF.sword);
     curUser.activeRealDuel = {
-      matchId,
+      matchId: mId,
       opponent: oppF.nick,
       mySwordLv: myF.swordLevel,
       oppSellReward: Math.round(oppSw.sell * 1.5),
@@ -610,12 +660,46 @@ function launchArena({ mode, matchId: mId, isHost: hostFlag, p1, p2 }) {
     saveUserData(curUser).catch(() => {});
   }
 
-  // HUD 초기화
-  document.getElementById("v12-p1-name").textContent = `${f1.nick}${isHost ? " (나)" : ""}`;
-  document.getElementById("v12-p1-sub").textContent = `+${f1.swordLevel} ${f1.swInfo.elEmoji}${f1.swInfo.familyName}`;
-  document.getElementById("v12-p2-name").textContent = `${f2.nick}${!isHost ? " (나)" : ""}`;
-  document.getElementById("v12-p2-sub").textContent = `+${f2.swordLevel} ${f2.swInfo.elEmoji}${f2.swInfo.familyName}`;
+  // 상단 철권식 HUD 세팅
+  document.getElementById("v12-p1-name").textContent = f1.nick;
+  document.getElementById("v12-p1-lv").textContent = `+${f1.swordLevel}`;
+  document.getElementById("v12-p1-sub").textContent = `${f1.swInfo.elEmoji} ${f1.swInfo.name}`;
+  document.getElementById("v12-p2-name").textContent = f2.nick;
+  document.getElementById("v12-p2-lv").textContent = `+${f2.swordLevel}`;
+  document.getElementById("v12-p2-sub").textContent = `${f2.swInfo.elEmoji} ${f2.swInfo.name}`;
+  document.getElementById("v12-p1-hp").style.width = "100%";
+  document.getElementById("v12-p1-trail").style.width = "100%";
+  document.getElementById("v12-p2-hp").style.width = "100%";
+  document.getElementById("v12-p2-trail").style.width = "100%";
+  const timerBox = document.getElementById("v12-timer-box");
+  timerBox.classList.remove("urgent");
   document.getElementById("v12-timer-tag").textContent = mode === "real" ? "🔥진검" : mode === "friendly" ? "🤝친선" : "🤖AI";
+
+  // === 5-4-3-2-1 카운트다운 VS 대면 오버레이 세팅 ===
+  const vsIntro = document.getElementById("v12-vs-intro");
+  const vsStake = document.getElementById("v12-vs-stake");
+  const vsCards = document.getElementById("v12-vs-cards");
+  const cdNumEl = document.getElementById("v12-cd-num");
+
+  const oppPrizeAi = AI_REWARD_TABLE[Math.max(1, Math.min(30, oppF.swordLevel))] || 1;
+  const oppPrizeReal = Math.round(oppF.swInfo.sell * 1.5);
+  vsStake.className = mode === "real" ? "v12-vs-stake real" : "v12-vs-stake";
+  vsStake.textContent = mode === "real"
+    ? `🩸 생사결 진검승부 · 승리 +${oppPrizeReal.toLocaleString()}G / 패배 0강`
+    : mode === "friendly"
+      ? `🤝 친선 단판 승부 (30초)`
+      : `💰 승리 상금 +${oppPrizeAi.toLocaleString()} G`;
+
+  const cardHtml = (f, isOpp) => `
+    <div class="v12-vs-card ${isOpp ? "opp" : ""}">
+      <div class="v12-vs-nick">${esc(f.nick)}</div>
+      <div class="v12-vs-lv">+${f.swordLevel}</div>
+      <div class="v12-vs-sw" style="color:${f.swInfo.col};">${f.swInfo.elEmoji} ${esc(f.swInfo.name)}</div>
+      <div class="v12-vs-tr">${f.swInfo.familyName} · ${f.trait.tag}</div>
+    </div>
+  `;
+  vsCards.innerHTML = `${cardHtml(myF, false)}<div class="v12-vs-mid">VS</div>${cardHtml(oppF, true)}`;
+  vsIntro.classList.remove("hidden");
 
   const canvas = document.getElementById("v12-battle-canvas");
   const ctx = canvas.getContext("2d");
@@ -626,42 +710,69 @@ function launchArena({ mode, matchId: mId, isHost: hostFlag, p1, p2 }) {
   };
   resizeCanvas();
 
+  let phase = "intro"; // intro (5..1) -> fight -> koSlow -> ended
+  let introLeft = INTRO_SECONDS;
+  let lastIntroSec = INTRO_SECONDS + 1;
   let timeLeft = MATCH_DURATION;
+  let lastUrgentSec = 11;
   let matchEnded = false;
-  let bannerTxt = "FIGHT!";
-  let bannerTimer = 1.1;
-  let shakeT = 0;
+  let hitstopT = 0;
+  let slowMoT = 0;
+  let flashT = 0;
+  let flashCol = "#ffffff";
+  let shakeMag = 0;
+  let koBannerT = 0;
+  let koSlash = null;
+  let camZoom = 1.0;
+  let camX = ARENA_W / 2;
+
   const popups = [];
   const sparks = [];
-  const addPop = (x, y, text, col = "#fef08a") => popups.push({ x, y, text, col, t: 0.85 });
-  const addSparks = (x, y, col, cnt = 12) => {
+  const dusts = [];
+  const rings = [];
+
+  const addPop = (x, y, text, col = "#fef08a", big = false) => popups.push({ x, y, text, col, big, t: big ? 1.05 : 0.78 });
+  const addSparks = (x, y, col, cnt = 14, speed = 220) => {
     for (let i = 0; i < cnt; i++) {
-      const a = Math.random() * Math.PI * 2, s = 80 + Math.random() * 190;
-      sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 40, col, t: 0.35 + Math.random() * 0.25 });
+      const a = Math.random() * Math.PI * 2, s = speed * (0.4 + Math.random() * 0.9);
+      sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 50, col, t: 0.28 + Math.random() * 0.28, sz: 2.5 + Math.random() * 3 });
     }
   };
+  const addDust = (x, y, vx = 0, cnt = 5) => {
+    for (let i = 0; i < cnt; i++) {
+      dusts.push({
+        x: x + (Math.random() - 0.5) * 14,
+        y: y - Math.random() * 4,
+        vx: vx + (Math.random() - 0.5) * 60,
+        vy: -15 - Math.random() * 35,
+        r: 4 + Math.random() * 5,
+        t: 0.35 + Math.random() * 0.2
+      });
+    }
+  };
+  const addRing = (x, y, col, maxR = 68) => rings.push({ x, y, col, r: 8, maxR, t: 0.28 });
 
-  // === 실시간 PvP RTDB 방 연결 ===
+  // 실시간 PvP RTDB 연결
   let remoteTarget = { x: oppF.x, y: oppF.y, vx: 0, vy: 0, dir: oppF.dir, state: "idle", stateT: 0, hp: 100, stun: 0 };
   let lastEvSeq = 0;
 
   const sendRealtimeEvent = (ev) => {
-    if (mode === "ai" || !matchId) return;
+    if (mode === "ai" || !mId) return;
     const myKey = safeKey(curUser.nickname);
-    update(ref(rtdb, `duel_rooms/${matchId}/events`), {
+    update(ref(rtdb, `duel_rooms/${mId}/events`), {
       seq: Date.now() + Math.floor(Math.random() * 1000),
       from: myKey,
       ...ev
     }).catch(() => {});
   };
 
-  if (mode !== "ai" && matchId) {
+  if (mode !== "ai" && mId) {
     const myKey = safeKey(curUser.nickname);
     const oppKey = safeKey(oppF.nick);
-    myRoomRef = ref(rtdb, `duel_rooms/${matchId}/players/${myKey}`);
-    const oppRoomRef = ref(rtdb, `duel_rooms/${matchId}/players/${oppKey}`);
-    const evRef = ref(rtdb, `duel_rooms/${matchId}/events`);
-    const rootRef = ref(rtdb, `duel_rooms/${matchId}`);
+    myRoomRef = ref(rtdb, `duel_rooms/${mId}/players/${myKey}`);
+    const oppRoomRef = ref(rtdb, `duel_rooms/${mId}/players/${oppKey}`);
+    const evRef = ref(rtdb, `duel_rooms/${mId}/events`);
+    const rootRef = ref(rtdb, `duel_rooms/${mId}`);
 
     set(myRoomRef, { x: myF.x, y: myF.y, vx: 0, vy: 0, dir: myF.dir, state: "idle", hp: 100, stun: 0, disconnected: false, t: Date.now() }).catch(() => {});
     onDisconnect(myRoomRef).update({ disconnected: true, leftAt: Date.now() }).catch(() => {});
@@ -670,7 +781,7 @@ function launchArena({ mode, matchId: mId, isHost: hostFlag, p1, p2 }) {
       const d = snap.val();
       if (!d) return;
       if (d.disconnected && !matchEnded) {
-        finishMatch(myF.nick, "상대가 경기 도중 이탈하여 몰수승 처리되었습니다!");
+        triggerMatchEnd(myF.nick, "상대 이탈 몰수승");
         return;
       }
       remoteTarget = { ...remoteTarget, ...d };
@@ -686,43 +797,46 @@ function launchArena({ mode, matchId: mId, isHost: hostFlag, p1, p2 }) {
       if (!ev || ev.seq === lastEvSeq || ev.from === myKey) return;
       lastEvSeq = ev.seq;
       if (ev.type === "hit") {
-        // 내가 피격됨
         myF.hp = Math.max(0, myF.hp - (ev.dmg || 0));
         myF.hurt = 0.28;
-        shakeT = 0.22;
-        playDuelSfx("hit");
-        addPop(myF.x, myF.y - 84, ev.crit ? `CRIT -${Math.round(ev.dmg)}` : `-${Math.round(ev.dmg)}`, ev.crit ? "#facc15" : "#fb7185");
-        addSparks(myF.x, myF.y - 42, "#fb7185", 14);
+        hitstopT = ev.crit ? 0.09 : 0.045;
+        shakeMag = ev.crit ? 14 : 8;
+        flashT = 0.1; flashCol = ev.crit ? "#facc15" : "#ef4444";
+        playDuelSfx(ev.crit ? "crit" : "hit");
+        addPop(myF.x, myF.y - 86, ev.crit ? `CRIT -${Math.round(ev.dmg)}` : `-${Math.round(ev.dmg)}`, ev.crit ? "#fde047" : "#fb7185", !!ev.crit);
+        addSparks(myF.x, myF.y - 42, "#fb7185", ev.crit ? 24 : 14);
         if (ev.el === "fire") myF.burnT = 2.6;
         if (ev.el === "ice") myF.slowT = 2.4;
         if (ev.el === "poison") { myF.poisonStacks = Math.min(4, myF.poisonStacks + 1); myF.poisonT = 3.2; }
         if (myF.hp <= 0 && !matchEnded) {
-          update(rootRef, { winner: oppF.nick, reason: "KO 승리!" }).catch(() => {});
-          finishMatch(oppF.nick, "KO 패배!");
+          update(rootRef, { winner: oppF.nick, reason: "K.O." }).catch(() => {});
+          triggerKoFinish(oppF, myF, "K.O.");
         }
       } else if (ev.type === "parried") {
-        // 내 찌르기가 상대 패링에 막힘 -> 내가 스턴!
         myF.stun = 1.15;
         myF.state = "idle";
-        myF.vx = -myF.dir * 240;
-        shakeT = 0.2;
+        myF.vx = -myF.dir * 260;
+        hitstopT = 0.11;
+        shakeMag = 12;
+        flashT = 0.14; flashCol = "#38bdf8";
         playDuelSfx("parry");
-        addPop(myF.x, myF.y - 90, "⚡ 패링당함! 스턴!", "#38bdf8");
-        addSparks((myF.x + oppF.x) / 2, myF.y - 44, "#38bdf8", 18);
+        addRing((myF.x + oppF.x) / 2, myF.y - 44, "#38bdf8", 76);
+        addPop(myF.x, myF.y - 92, "⚡ 패링당함!", "#38bdf8", true);
+        addSparks((myF.x + oppF.x) / 2, myF.y - 44, "#38bdf8", 24, 280);
       } else if (ev.type === "ko") {
-        if (!matchEnded) finishMatch(ev.winner, ev.reason || "KO 승부!");
+        if (!matchEnded) triggerMatchEnd(ev.winner, ev.reason || "K.O.");
       }
     }));
 
     roomUnsubs.push(onValue(rootRef, (snap) => {
       const r = snap.val();
       if (r && r.winner && !matchEnded) {
-        finishMatch(r.winner, r.reason || "경기 종료");
+        triggerMatchEnd(r.winner, r.reason || "종료");
       }
     }));
   }
 
-  // === 액션 발동 함수 (이동/점프 상태와 완전 독립!) ===
+  // 액션 발동 (이동/점프와 완전 분리!)
   function tryTriggerAction(f, act) {
     if (f.stun > 0 || f.state === "parryMiss") return false;
     const isLightning = f.swInfo.element === "thunder";
@@ -733,32 +847,31 @@ function launchArena({ mode, matchId: mId, isHost: hostFlag, p1, p2 }) {
       f.stateT = 0;
       f.thrustHitDone = false;
       f.cdThrust = 0.72 * cdMul;
-      // 찌르기 약간의 전진 런지 (공중에서도 자연스럽게 전진!)
-      f.vx += f.dir * 135;
+      f.vx += f.dir * 195;
+      addDust(f.x - f.dir * 12, FLOOR_Y, -f.dir * 80, 6);
       playDuelSfx("thrust");
       return true;
     }
     if (act === "parry" && f.cdParry <= 0 && f.state === "idle") {
       f.state = "parry";
       f.stateT = 0;
-      f.cdParry = 1.18 * cdMul;
-      playDuelSfx("fake");
+      f.cdParry = 1.16 * cdMul;
+      playDuelSfx("guard");
       return true;
     }
     if (act === "fake" && f.cdFake <= 0 && f.state === "idle") {
       f.state = "fake";
       f.stateT = 0;
-      f.cdFake = 0.55 * cdMul;
-      f.vx += f.dir * 55;
+      f.cdFake = 0.52 * cdMul;
+      f.vx += f.dir * 68;
       playDuelSfx("fake");
-      addPop(f.x, f.y - 82, "🎭 페이크!", "#c084fc");
       return true;
     }
     return false;
   }
 
-  // === 고수 AI 두뇌 (동강화 기준 빡센 간격 조절 · 반응 패링 · 페이크 낚시 · 페이크에 속기도 함) ===
-  const aiMem = { thinkT: 0.25, moveDir: 0, reactParryCd: 0 };
+  // 고수 AI (간격 재기 · 반응 패링 · 페이크 심리전)
+  const aiMem = { thinkT: 0.22, moveDir: 0, reactParryCd: 0 };
   function updateAI(dt) {
     const ai = oppF, pl = myF;
     aiMem.thinkT -= dt;
@@ -766,122 +879,120 @@ function launchArena({ mode, matchId: mId, isHost: hostFlag, p1, p2 }) {
     if (ai.stun > 0 || ai.state === "parryMiss") return;
 
     const dist = Math.abs(pl.x - ai.x);
-    const idealDist = 92 * ai.trait.reach;
+    const idealDist = 96 * ai.trait.reach;
     const toPlayer = pl.x >= ai.x ? 1 : -1;
 
-    // 1) 플레이어 찌르기/페이크 감지 -> 빡센 반응 패링 (페이크에도 42% 확률로 낚여서 헛패링!)
-    if (aiMem.reactParryCd <= 0 && dist < 135 * pl.trait.reach && ai.cdParry <= 0 && ai.state === "idle") {
-      if (pl.state === "thrust" && pl.stateT < 0.09 && Math.random() < 0.46) {
+    // 선딜/페이크 감지 반응 패링 (페이크에도 46% 낚임!)
+    if (aiMem.reactParryCd <= 0 && dist < 142 * pl.trait.reach && ai.cdParry <= 0 && ai.state === "idle") {
+      if (pl.state === "thrust" && pl.stateT < 0.085 && Math.random() < 0.48) {
         tryTriggerAction(ai, "parry");
-        aiMem.reactParryCd = 0.7;
+        aiMem.reactParryCd = 0.68;
         return;
       }
-      if (pl.state === "fake" && pl.stateT < 0.12 && Math.random() < 0.44) {
-        // 유저의 페이크에 낚임! -> 헛패링 후딜 노출!
+      if (pl.state === "fake" && pl.stateT < 0.11 && Math.random() < 0.46) {
         tryTriggerAction(ai, "parry");
-        aiMem.reactParryCd = 0.9;
+        aiMem.reactParryCd = 0.85;
         return;
       }
     }
 
-    // 2) 플레이어 스턴 또는 헛패링 후딜 포착 -> 즉시 돌진 찌르기 확정타!
     if ((pl.stun > 0 || pl.state === "parryMiss") && ai.cdThrust <= 0) {
-      if (dist <= 118 * ai.trait.reach) {
-        tryTriggerAction(ai, "thrust");
-      } else {
-        aiMem.moveDir = toPlayer;
-      }
+      if (dist <= 124 * ai.trait.reach) tryTriggerAction(ai, "thrust");
+      else aiMem.moveDir = toPlayer;
       return;
     }
 
-    // 3) 주기적 간격 재기 & 심리전
     if (aiMem.thinkT <= 0) {
-      aiMem.thinkT = 0.14 + Math.random() * 0.16;
-      if (dist > idealDist + 24) {
-        aiMem.moveDir = toPlayer;
-      } else if (dist < idealDist - 28) {
-        aiMem.moveDir = Math.random() < 0.65 ? -toPlayer : 0;
-      } else {
-        aiMem.moveDir = Math.random() < 0.35 ? toPlayer : Math.random() < 0.5 ? -toPlayer : 0;
-      }
-      // 가끔 점프 스텝
-      if (ai.y >= FLOOR_Y - 1 && Math.random() < 0.09) ai.vy = -480;
+      aiMem.thinkT = 0.13 + Math.random() * 0.15;
+      if (dist > idealDist + 24) aiMem.moveDir = toPlayer;
+      else if (dist < idealDist - 26) aiMem.moveDir = Math.random() < 0.65 ? -toPlayer : 0;
+      else aiMem.moveDir = Math.random() < 0.35 ? toPlayer : Math.random() < 0.5 ? -toPlayer : 0;
 
-      // 공격/페이크 선택
-      if (dist <= 118 * ai.trait.reach && ai.state === "idle") {
+      if (ai.y >= FLOOR_Y - 1 && Math.random() < 0.08) {
+        ai.vy = -500;
+        addDust(ai.x, FLOOR_Y, 0, 4);
+      }
+
+      if (dist <= 122 * ai.trait.reach && ai.state === "idle") {
         const roll = Math.random();
         if (roll < 0.48 && ai.cdThrust <= 0) tryTriggerAction(ai, "thrust");
-        else if (roll < 0.70 && ai.cdFake <= 0) tryTriggerAction(ai, "fake");
+        else if (roll < 0.72 && ai.cdFake <= 0) tryTriggerAction(ai, "fake");
       }
     }
 
-    const spd = 215 * ai.trait.spdM * (ai.slowT > 0 ? 0.68 : 1.0);
-    ai.vx += (aiMem.moveDir * spd - ai.vx) * Math.min(1, dt * 12);
+    const spd = 220 * ai.trait.spdM * (ai.slowT > 0 ? 0.68 : 1.0);
+    ai.vx += (aiMem.moveDir * spd - ai.vx) * Math.min(1, dt * 13);
   }
 
-  // === 공격 판정 처리 (찌르기 vs 패링 / 스턴 / 적중) ===
   function checkAttackCollision(att, def, isMyAttack) {
     if (att.state !== "thrust" || att.thrustHitDone) return;
-    if (att.stateT < 0.06 || att.stateT > 0.22) return;
+    if (att.stateT < 0.075 || att.stateT > 0.22) return;
 
-    const reach = 108 * att.trait.reach + Math.min(att.swordLevel, 30) * 0.7;
+    const reach = 114 * att.trait.reach + Math.min(att.swordLevel, 30) * 0.75;
     const dx = (def.x - att.x) * att.dir;
     const dy = Math.abs(def.y - att.y);
-    if (dx < -10 || dx > reach || dy > 78) return;
+    if (dx < -12 || dx > reach || dy > 82) return;
 
     att.thrustHitDone = true;
 
-    // 상대가 패링 중인지 체크!
     const parryWin = 0.30 + def.trait.parryBonus;
     if (def.state === "parry" && def.stateT <= parryWin) {
-      // 패링 성공!! -> 공격자 1.15초 스턴! 방어자는 즉시 찌르기 가능!
+      // 퍼펙트 패링!! 히트스톱 + 깡!! + 청백 플래시 + 충격파 링
       att.stun = 1.15;
       att.state = "idle";
-      att.vx = -att.dir * 250;
+      att.vx = -att.dir * 270;
       def.state = "idle";
-      def.cdThrust = Math.min(def.cdThrust, 0.05);
-      shakeT = 0.22;
+      def.cdThrust = Math.min(def.cdThrust, 0.04);
+      hitstopT = 0.11;
+      shakeMag = 13;
+      flashT = 0.14;
+      flashCol = "#38bdf8";
       playDuelSfx("parry");
-      addPop(def.x, def.y - 92, "🛡️ PERFECT PARRY!", "#38bdf8");
-      addPop(att.x, att.y - 78, "⚡ 경직! (확정타 기회)", "#fde047");
-      addSparks((att.x + def.x) / 2, att.y - 44, "#38bdf8", 22);
-      if (mode !== "ai" && !isMyAttack) {
-        // 내가 패링 성공해서 상대를 스턴시킴
-        sendRealtimeEvent({ type: "parried" });
-      }
+      const mx = (att.x + def.x) / 2, my = att.y - 44;
+      addRing(mx, my, "#38bdf8", 78);
+      addRing(mx, my, "#ffffff", 46);
+      addPop(def.x, def.y - 96, "🛡️ PARRY!", "#38bdf8", true);
+      addPop(att.x, att.y - 78, "⚡ STUN!", "#fde047", false);
+      addSparks(mx, my, "#38bdf8", 24, 290);
+      addSparks(mx, my, "#ffffff", 10, 220);
+      if (mode !== "ai" && !isMyAttack) sendRealtimeEvent({ type: "parried" });
       return;
     }
 
-    // 적중! (상대가 스턴이거나 헛패링 후딜 중이면 확정 크리티컬!)
     const isCrit = def.stun > 0 || def.state === "parryMiss";
     const dmg = calcHitDamagePct(att, def, isCrit);
     def.hp = Math.max(0, def.hp - dmg);
-    def.hurt = 0.26;
+    def.hurt = 0.28;
     def.stun = 0;
-    def.vx = att.dir * (isCrit ? 260 : 170);
-    shakeT = isCrit ? 0.28 : 0.16;
-    playDuelSfx("hit");
+    def.vx = att.dir * (isCrit ? 290 : 185);
+    hitstopT = isCrit ? 0.095 : 0.048;
+    shakeMag = isCrit ? 15 : 8;
+    flashT = isCrit ? 0.12 : 0.06;
+    flashCol = isCrit ? "#fde047" : "#fb7185";
+    playDuelSfx(isCrit ? "crit" : "hit");
 
-    // 8대 속성 특수 효과 발동
     const el = att.swInfo.element;
     if (el === "fire") def.burnT = 2.6;
     if (el === "ice") def.slowT = 2.4;
     if (el === "poison") { def.poisonStacks = Math.min(4, def.poisonStacks + 1); def.poisonT = 3.2; }
-    if (el === "water") { att.hp = Math.min(100, att.hp + dmg * 0.22); addPop(att.x, att.y - 84, `+${Math.round(dmg * 0.22)}💧`, "#38bdf8"); }
-
-    addPop(def.x, def.y - 86, isCrit ? `💥 확정타 -${Math.round(dmg)}` : `-${Math.round(dmg)}`, isCrit ? "#facc15" : "#fb7185");
-    addSparks(def.x, def.y - 42, att.swInfo.glow || "#fb7185", isCrit ? 22 : 12);
-
-    if (mode !== "ai" && isMyAttack) {
-      sendRealtimeEvent({ type: "hit", dmg, crit: isCrit, el });
+    if (el === "water") {
+      const heal = dmg * 0.22;
+      att.hp = Math.min(100, att.hp + heal);
+      addPop(att.x, att.y - 84, `+${Math.round(heal)}💧`, "#38bdf8", false);
     }
+
+    addPop(def.x, def.y - 88, isCrit ? `💥 -${Math.round(dmg)}` : `-${Math.round(dmg)}`, isCrit ? "#fde047" : "#fb7185", isCrit);
+    addSparks(def.x, def.y - 42, att.swInfo.glow || "#fb7185", isCrit ? 26 : 14, isCrit ? 290 : 210);
+    if (isCrit) addRing(def.x, def.y - 42, "#fde047", 64);
+
+    if (mode !== "ai" && isMyAttack) sendRealtimeEvent({ type: "hit", dmg, crit: isCrit, el });
 
     if (def.hp <= 0 && !matchEnded) {
       if (mode !== "ai" && isMyAttack) {
-        update(ref(rtdb, `duel_rooms/${matchId}`), { winner: att.nick, reason: "KO 승리!" }).catch(() => {});
-        sendRealtimeEvent({ type: "ko", winner: att.nick, reason: "KO 승리!" });
+        update(ref(rtdb, `duel_rooms/${mId}`), { winner: att.nick, reason: "K.O." }).catch(() => {});
+        sendRealtimeEvent({ type: "ko", winner: att.nick, reason: "K.O." });
       }
-      finishMatch(att.nick, "KO 승리!");
+      triggerKoFinish(att, def, "K.O.");
     }
   }
 
@@ -892,50 +1003,84 @@ function launchArena({ mode, matchId: mId, isHost: hostFlag, p1, p2 }) {
     f.hurt = Math.max(0, f.hurt - dt);
     f.stun = Math.max(0, f.stun - dt);
     f.slowT = Math.max(0, f.slowT - dt);
+    f.landT = Math.max(0, f.landT - dt);
 
-    // 화염 화상 & 맹독 도트
     if (f.burnT > 0) { f.burnT -= dt; f.hp = Math.max(1, f.hp - 2.6 * dt); }
     if (f.poisonT > 0) { f.poisonT -= dt; f.hp = Math.max(1, f.hp - (1.4 * f.poisonStacks) * dt); }
 
+    // 런지 중 잔상 기록
+    if (f.state === "thrust" && f.stateT >= 0.075 && f.stateT <= 0.21) {
+      if (!f.afterimages.length || Math.abs(f.x - f.afterimages[f.afterimages.length - 1].x) > 10) {
+        f.afterimages.push({ x: f.x, y: f.y, dir: f.dir, state: f.state, stateT: f.stateT, avatar: f.avatar, swordLevel: f.swordLevel, sword: f.sword, alpha: 0.45 });
+      }
+    }
+    for (let i = f.afterimages.length - 1; i >= 0; i--) {
+      f.afterimages[i].alpha -= dt * 2.4;
+      if (f.afterimages[i].alpha <= 0) f.afterimages.splice(i, 1);
+    }
+
     if (f.state !== "idle") {
       f.stateT += dt;
-      if (f.state === "thrust" && f.stateT >= 0.28) f.state = "idle";
+      if (f.state === "thrust" && f.stateT >= 0.32) f.state = "idle";
       else if (f.state === "fake" && f.stateT >= 0.22) f.state = "idle";
       else if (f.state === "parry") {
         const parryWin = 0.30 + f.trait.parryBonus;
         if (f.stateT >= parryWin) {
-          // 헛패링 페널티 -> 0.62초 무방비 후딜!
           f.state = "parryMiss";
           f.stateT = 0;
-          addPop(f.x, f.y - 82, "💦 헛패링 빈틈!", "#94a3b8");
+          addPop(f.x, f.y - 84, "빈틈!", "#fca5a5", false);
         }
       } else if (f.state === "parryMiss" && f.stateT >= 0.62) {
         f.state = "idle";
       }
     }
 
-    // 물리 이동 & 점프 중력 (액션 상태와 무관하게 계속 작동!)
     f.vy += GRAVITY * dt;
     f.x += f.vx * dt;
     f.y += f.vy * dt;
-    if (f.y >= FLOOR_Y) { f.y = FLOOR_Y; f.vy = 0; }
-    f.x = Math.max(44, Math.min(ARENA_W - 44, f.x));
-    if (Math.abs(f.vx) > 25 && f.y >= FLOOR_Y - 1) f.walk += dt * 15;
+    const isAir = f.y < FLOOR_Y - 1;
+    if (f.y >= FLOOR_Y) {
+      f.y = FLOOR_Y;
+      f.vy = 0;
+      if (f.wasAir) {
+        f.landT = 0.12;
+        addDust(f.x, FLOOR_Y, 0, 6);
+      }
+    }
+    f.wasAir = isAir;
+    f.x = Math.max(46, Math.min(ARENA_W - 46, f.x));
+    if (Math.abs(f.vx) > 25 && !isAir) {
+      f.walk += dt * 16;
+      if (Math.random() < dt * 14) addDust(f.x, FLOOR_Y, -f.vx * 0.2, 1);
+    }
   }
 
-  // === 승패 정산 ===
-  async function finishMatch(winnerNick, reasonTxt) {
+  function triggerKoFinish(att, def, reason) {
+    if (matchEnded) return;
+    phase = "koSlow";
+    slowMoT = 0.75;
+    koBannerT = 1.2;
+    shakeMag = 20;
+    flashT = 0.2;
+    flashCol = "#ffffff";
+    koSlash = { x: def.x, y: def.y - 44, col: att.swInfo.glow || "#f43f5e", t: 0.75 };
+    playDuelSfx("ko");
+    addSparks(def.x, def.y - 44, "#fde047", 36, 360);
+    addRing(def.x, def.y - 44, "#ef4444", 120);
+    triggerMatchEnd(att.nick, reason, 820);
+  }
+
+  async function triggerMatchEnd(winnerNick, reasonTxt, delayMs = 600) {
     if (matchEnded) return;
     matchEnded = true;
     const iWon = winnerNick === curUser.nickname;
-    playDuelSfx(iWon ? "win" : "hit");
 
     const bs = curUser.battleStats || { wins: 0, losses: 0, streak: 0, bestStreak: 0, rating: 1000, realWins: 0, realLosses: 0 };
     curUser.battleStats = bs;
-    curUser.activeRealDuel = null; // 정상 종료 시 이탈 락 해제
+    curUser.activeRealDuel = null;
 
-    let title = iWon ? "🏆 콜로세움 승리!" : "💀 콜로세움 패배...";
-    let desc = `${reasonTxt}<br>`;
+    let title = iWon ? "🏆 VICTORY" : "💀 DEFEAT";
+    let desc = "";
 
     if (mode === "ai") {
       if (iWon) {
@@ -945,18 +1090,16 @@ function launchArena({ mode, matchId: mId, isHost: hostFlag, p1, p2 }) {
         curUser.gold += prize;
         bs.wins++; bs.streak++; bs.bestStreak = Math.max(bs.bestStreak || 0, bs.streak);
         bs.rating = (bs.rating || 1000) + (upset ? 28 : 14);
-        desc += `상대 <b>[${esc(oppF.nick)} +${oppLv}강]</b> 격파!<br>` +
-          `<b style="color:#fde047;font-size:17px;">💰 +${prize.toLocaleString()} G 획득!</b>`;
+        desc = `<b>${esc(oppF.nick)} (+${oppLv})</b> 격파 · ${reasonTxt}<br>` +
+          `<b style="color:#fde047;font-size:20px;">+${prize.toLocaleString()} G</b>` +
+          (upset ? `<br><b style="color:#fb7185;">🔥 하극상 잭팟!</b>` : "");
         if (upset) {
-          desc += `<br><b style="color:#fb7185;">🔥 하극상 잭팟 달성!! (+${myF.swordLevel}강 → +${oppLv}강 격파)</b>`;
-          sendGlobalChat("", `🔥 [콜로세움 하극상] ${curUser.nickname}(+${myF.swordLevel}강)이(가) AI ${oppF.nick}(+${oppLv}강)을 꺾고 ${prize.toLocaleString()}G 잭팟!`, true);
-        } else if (oppLv === 1) {
-          desc += `<br><small style="color:#94a3b8;">"야 ${esc(oppF.nick)}, 1강이 뭐냐 강화 좀 해라 😂"</small>`;
+          sendGlobalChat("", `🔥 [콜로세움 하극상] ${curUser.nickname}(+${myF.swordLevel}) → ${oppF.nick}(+${oppLv}) 격파 (+${prize.toLocaleString()}G)`, true);
         }
       } else {
         bs.losses++; bs.streak = 0;
         bs.rating = Math.max(600, (bs.rating || 1000) - 10);
-        desc += `AI <b>[${esc(oppF.nick)} +${oppF.swordLevel}강]</b>에게 패배했습니다.<br><small>AI전은 검이 파괴되지 않습니다. 페이크로 패링을 낚아보세요!</small>`;
+        desc = `<b>${esc(oppF.nick)} (+${oppF.swordLevel})</b>에게 패배 · ${reasonTxt}`;
       }
     } else if (mode === "real") {
       const oppSw = getSwordInfo(oppF.swordLevel, oppF.sword);
@@ -967,24 +1110,21 @@ function launchArena({ mode, matchId: mId, isHost: hostFlag, p1, p2 }) {
         bs.wins++; bs.realWins = (bs.realWins || 0) + 1; bs.streak++;
         bs.bestStreak = Math.max(bs.bestStreak || 0, bs.streak);
         bs.rating = (bs.rating || 1000) + 40;
-        title = "🚨🔥 생사결 진검승부 승리!!";
-        desc += `<b>[${esc(oppF.nick)}]</b>의 +${oppSw.lv}강 검을 분쇄했습니다!<br>` +
-          `<b style="color:#fde047;font-size:18px;">💰 상대 검 판매가 1.5배: +${prize.toLocaleString()} G!</b>`;
-        sendGlobalChat("", `🚨⚔️ [진검승부] ${curUser.nickname}(+${mySw.lv})이(가) ${oppF.nick}(+${oppSw.lv})을 처단! 0강 리셋 & +${prize.toLocaleString()}G 획득!`, true);
+        title = "🔥 진검승부 승리!";
+        desc = `<b>${esc(oppF.nick)} (+${oppSw.lv})</b> 처단<br><b style="color:#fde047;font-size:20px;">+${prize.toLocaleString()} G (1.5배)</b>`;
+        sendGlobalChat("", `🚨⚔️ [진검승부] ${curUser.nickname}(+${mySw.lv}) 승! ${oppF.nick}(+${oppSw.lv}) 0강 리셋 · +${prize.toLocaleString()}G`, true);
       } else {
         const lostLv = curUser.swordLevel || 0;
         curUser.swordLevel = 0;
         curUser.sword = rollNewSword();
         bs.losses++; bs.realLosses = (bs.realLosses || 0) + 1; bs.streak = 0;
         bs.rating = Math.max(600, (bs.rating || 1000) - 30);
-        title = "💀 진검승부 패배... 검 0강 초기화";
-        desc += `<b>[${esc(oppF.nick)}]</b>에게 패배하여 <b>+${lostLv}강 검이 0강으로 초기화</b>되었습니다.<br>` +
-          `<small>서약은 지켜졌습니다... 다시 낚시터로...</small>`;
+        title = "💀 진검승부 패배";
+        desc = `<b>+${lostLv}강 검 → 0강 초기화</b>`;
       }
     } else {
-      // 친선전
-      if (iWon) { bs.wins++; desc += `🤝 친선전 승리! (골드/검 변동 없음)`; }
-      else { bs.losses++; desc += `🤝 친선전 패배! (골드/검 변동 없음)`; }
+      if (iWon) { bs.wins++; desc = `🤝 친선전 승리 · ${reasonTxt}`; }
+      else { bs.losses++; desc = `🤝 친선전 패배 · ${reasonTxt}`; }
     }
 
     await saveUserData(curUser).catch(() => {});
@@ -995,7 +1135,13 @@ function launchArena({ mode, matchId: mId, isHost: hostFlag, p1, p2 }) {
       document.getElementById("v12-res-ico").textContent = iWon ? "🏆" : "💀";
       document.getElementById("v12-res-title").textContent = title;
       document.getElementById("v12-res-desc").innerHTML = desc;
-      document.getElementById("v12-bat-result").classList.remove("hidden");
+      const againBtn = document.getElementById("v12-res-again");
+      const canAgain = mode === "ai" && (curUser.swordLevel || 0) >= 1 && getAiUsedToday() < AI_DAILY_LIMIT;
+      againBtn.classList.toggle("hidden", !canAgain);
+      againBtn.onclick = () => {
+        document.getElementById("v12-bat-result").classList.add("hidden");
+        startAiMatchmaking();
+      };
       document.getElementById("v12-res-ok").onclick = () => {
         document.getElementById("v12-bat-result").classList.add("hidden");
         document.getElementById("v12-arena-wrap").classList.add("hidden");
@@ -1003,7 +1149,8 @@ function launchArena({ mode, matchId: mId, isHost: hostFlag, p1, p2 }) {
         setMyActivity("콜로세움 로비");
         renderLobby();
       };
-    }, 650);
+      document.getElementById("v12-bat-result").classList.remove("hidden");
+    }, delayMs);
   }
 
   // === 60FPS 메인 루프 ===
@@ -1011,93 +1158,128 @@ function launchArena({ mode, matchId: mId, isHost: hostFlag, p1, p2 }) {
   const loop = (now) => {
     if (!inMatch) return;
     matchRaf = requestAnimationFrame(loop);
-    const dt = Math.min(0.04, (now - lastT) / 1000);
+    const rawDt = Math.min(0.04, (now - lastT) / 1000);
     lastT = now;
     const sec = now / 1000;
 
-    if (!matchEnded) {
-      timeLeft = Math.max(0, timeLeft - dt);
-      if (bannerTimer > 0) bannerTimer -= dt;
-      if (shakeT > 0) shakeT -= dt;
+    if (flashT > 0) flashT = Math.max(0, flashT - rawDt);
+    if (shakeMag > 0) shakeMag = Math.max(0, shakeMag - rawDt * 55);
+    if (koBannerT > 0) koBannerT = Math.max(0, koBannerT - rawDt);
+    if (koSlash) { koSlash.t -= rawDt; if (koSlash.t <= 0) koSlash = null; }
 
-      // 내 캐릭터: 이동(좌/우) & 점프와 액션(찌르기/패링/페이크) 완전 병렬 처리!
-      const moveDir = (inputState.right ? 1 : 0) - (inputState.left ? 1 : 0);
-      const mySpd = 235 * myF.trait.spdM * (myF.slowT > 0 ? 0.68 : 1.0);
-      if (myF.stun <= 0 && myF.state !== "parryMiss") {
-        // 이동 입력 즉시 반영 (찌르기/패링/페이크 중에도 관성+미세이동 허용)
-        const ctrlFactor = myF.state === "idle" ? 14 : 6;
-        myF.vx += (moveDir * mySpd - myF.vx) * Math.min(1, dt * ctrlFactor);
-        // 점프 (바닥일 때)
-        if (inputState.jumpQueued && myF.y >= FLOOR_Y - 1) {
-          myF.vy = -510;
-        }
-        // 액션 입력 (이동/점프 중 100% 동시 처리!)
-        if (inputState.thrustQueued) tryTriggerAction(myF, "thrust");
-        if (inputState.parryQueued) tryTriggerAction(myF, "parry");
-        if (inputState.fakeQueued) tryTriggerAction(myF, "fake");
-      } else {
-        myF.vx *= Math.pow(0.05, dt);
+    // 1) 5-4-3-2-1 카운트다운 인트로 페이즈
+    if (phase === "intro") {
+      introLeft -= rawDt;
+      const curSec = Math.ceil(introLeft);
+      if (curSec !== lastIntroSec && curSec >= 1) {
+        lastIntroSec = curSec;
+        cdNumEl.className = "v12-cd-num";
+        cdNumEl.textContent = String(curSec);
+        void cdNumEl.offsetWidth; // 팝 애니메이션 재트리거
+        playDuelSfx("heartbeat");
+        shakeMag = curSec <= 2 ? 4 : 2;
       }
-      inputState.jumpQueued = false;
-      inputState.thrustQueued = false;
-      inputState.parryQueued = false;
-      inputState.fakeQueued = false;
-
-      // 상대방 방향 항상 서로 마주보기
-      myF.dir = oppF.x >= myF.x ? 1 : -1;
-      oppF.dir = myF.x >= oppF.x ? 1 : -1;
-
-      if (mode === "ai") {
-        updateAI(dt);
-        updateFighterState(myF, dt);
-        updateFighterState(oppF, dt);
-        checkAttackCollision(myF, oppF, true);
-        checkAttackCollision(oppF, myF, false);
-      } else {
-        updateFighterState(myF, dt);
-        // 실시간 상대 보간
-        const a = 1 - Math.exp(-18 * dt);
-        oppF.x += ((remoteTarget.x ?? oppF.x) - oppF.x) * a;
-        oppF.y += ((remoteTarget.y ?? oppF.y) - oppF.y) * a;
-        oppF.stun = remoteTarget.stun || 0;
-        if (oppF.state !== "idle") oppF.stateT += dt;
-        // 내 찌르기만 권위 판정(지연 없는 손맛!)
-        checkAttackCollision(myF, oppF, true);
-
-        // 50ms마다 내 상태 RTDB 송신
-        if (now - lastSyncAt >= 50 && myRoomRef) {
-          lastSyncAt = now;
-          const t0 = performance.now();
-          update(myRoomRef, {
-            x: +myF.x.toFixed(1),
-            y: +myF.y.toFixed(1),
-            vx: +myF.vx.toFixed(1),
-            dir: myF.dir,
-            state: myF.state,
-            hp: +myF.hp.toFixed(1),
-            stun: +myF.stun.toFixed(2),
-            t: Date.now()
-          }).then(() => { pingMs = Math.round(performance.now() - t0); }).catch(() => {});
-        }
+      if (introLeft <= 0) {
+        phase = "fight";
+        cdNumEl.className = "v12-cd-num fight";
+        cdNumEl.textContent = "FIGHT!";
+        playDuelSfx("gong");
+        shakeMag = 10;
+        flashT = 0.14; flashCol = "#fef08a";
+        resetInputs();
+        setTimeout(() => vsIntro.classList.add("hidden"), 420);
+      }
+    } else {
+      // 히트스톱 & KO 슬로우모션 시간 배율
+      let dt = rawDt;
+      if (hitstopT > 0) {
+        hitstopT -= rawDt;
+        dt = 0;
+      } else if (slowMoT > 0) {
+        slowMoT -= rawDt;
+        dt = rawDt * 0.22;
       }
 
-      // 30초 시간 초과 -> 남은 HP 우세 승!
-      if (timeLeft <= 0 && !matchEnded) {
-        const w = f1.hp >= f2.hp ? f1.nick : f2.nick;
-        if (mode !== "ai" && isHost) {
-          update(ref(rtdb, `duel_rooms/${matchId}`), { winner: w, reason: "⏱️ 30초 판정승 (HP 우세)" }).catch(() => {});
+      if (!matchEnded && dt > 0) {
+        timeLeft = Math.max(0, timeLeft - dt);
+        const ceilT = Math.ceil(timeLeft);
+        if (ceilT <= 10 && ceilT >= 1 && ceilT !== lastUrgentSec) {
+          lastUrgentSec = ceilT;
+          timerBox.classList.add("urgent");
+          playDuelSfx("heartbeat");
         }
-        finishMatch(w, `⏱️ 30초 시간 종료! HP 판정 (${Math.round(f1.hp)}% vs ${Math.round(f2.hp)}%)`);
+
+        // 이동/점프 + 액션 완전 병렬 입력 처리
+        const moveDir = (inputState.right ? 1 : 0) - (inputState.left ? 1 : 0);
+        const mySpd = 242 * myF.trait.spdM * (myF.slowT > 0 ? 0.68 : 1.0);
+        if (myF.stun <= 0 && myF.state !== "parryMiss") {
+          const ctrlFactor = myF.state === "idle" ? 15 : 6.5;
+          myF.vx += (moveDir * mySpd - myF.vx) * Math.min(1, dt * ctrlFactor);
+          if (inputState.jumpQueued && myF.y >= FLOOR_Y - 1) {
+            myF.vy = -525;
+            addDust(myF.x, FLOOR_Y, 0, 5);
+          }
+          if (inputState.thrustQueued) tryTriggerAction(myF, "thrust");
+          if (inputState.parryQueued) tryTriggerAction(myF, "parry");
+          if (inputState.fakeQueued) tryTriggerAction(myF, "fake");
+        } else {
+          myF.vx *= Math.pow(0.05, dt);
+        }
+        inputState.jumpQueued = false;
+        inputState.thrustQueued = false;
+        inputState.parryQueued = false;
+        inputState.fakeQueued = false;
+
+        myF.dir = oppF.x >= myF.x ? 1 : -1;
+        oppF.dir = myF.x >= oppF.x ? 1 : -1;
+
+        if (mode === "ai") {
+          updateAI(dt);
+          updateFighterState(myF, dt);
+          updateFighterState(oppF, dt);
+          checkAttackCollision(myF, oppF, true);
+          checkAttackCollision(oppF, myF, false);
+        } else {
+          updateFighterState(myF, dt);
+          const a = 1 - Math.exp(-18 * dt);
+          oppF.x += ((remoteTarget.x ?? oppF.x) - oppF.x) * a;
+          oppF.y += ((remoteTarget.y ?? oppF.y) - oppF.y) * a;
+          oppF.stun = remoteTarget.stun || 0;
+          if (oppF.state !== "idle") oppF.stateT += dt;
+          checkAttackCollision(myF, oppF, true);
+
+          if (now - lastSyncAt >= 50 && myRoomRef) {
+            lastSyncAt = now;
+            const t0 = performance.now();
+            update(myRoomRef, {
+              x: +myF.x.toFixed(1), y: +myF.y.toFixed(1), vx: +myF.vx.toFixed(1),
+              dir: myF.dir, state: myF.state, hp: +myF.hp.toFixed(1), stun: +myF.stun.toFixed(2), t: Date.now()
+            }).then(() => { pingMs = Math.round(performance.now() - t0); }).catch(() => {});
+          }
+        }
+
+        if (timeLeft <= 0 && !matchEnded) {
+          const w = f1.hp >= f2.hp ? f1.nick : f2.nick;
+          if (mode !== "ai" && isHost) {
+            update(ref(rtdb, `duel_rooms/${mId}`), { winner: w, reason: "판정승" }).catch(() => {});
+          }
+          triggerMatchEnd(w, `판정 (${Math.round(f1.hp)}% vs ${Math.round(f2.hp)}%)`, 500);
+        }
+      } else if (dt > 0) {
+        updateFighterState(f1, dt);
+        updateFighterState(f2, dt);
       }
     }
 
-    // HUD & 쿨타임 마스크 갱신
-    document.getElementById("v12-p1-hp").style.width = `${Math.max(0, Math.min(100, f1.hp))}%`;
-    document.getElementById("v12-p2-hp").style.width = `${Math.max(0, Math.min(100, f2.hp))}%`;
+    // HUD & 딜레이 트레일 HP바 갱신
+    const p1Pct = `${Math.max(0, Math.min(100, f1.hp))}%`;
+    const p2Pct = `${Math.max(0, Math.min(100, f2.hp))}%`;
+    document.getElementById("v12-p1-hp").style.width = p1Pct;
+    document.getElementById("v12-p1-trail").style.width = p1Pct;
+    document.getElementById("v12-p2-hp").style.width = p2Pct;
+    document.getElementById("v12-p2-trail").style.width = p2Pct;
     document.getElementById("v12-timer-num").textContent = String(Math.ceil(timeLeft));
-    if (mode !== "ai" && pingMs > 0) {
-      document.getElementById("v12-timer-tag").textContent = `${pingMs}ms`;
-    }
+    if (mode !== "ai" && pingMs > 0) document.getElementById("v12-timer-tag").textContent = `${pingMs}ms`;
 
     const syncCd = (id, val) => {
       const el = document.getElementById(id);
@@ -1108,105 +1290,186 @@ function launchArena({ mode, matchId: mId, isHost: hostFlag, p1, p2 }) {
     syncCd("cd-parry", myF.cdParry);
     syncCd("cd-fake", myF.cdFake);
 
-    // === 콜로세움 2D 캔버스 렌더링 ===
+    // === 다이나믹 카메라 (가까울수록 줌인 → 숨 막히는 긴장감!) ===
+    const dist = Math.abs(f1.x - f2.x);
+    const targetZoom = phase === "koSlow" ? 1.24 : Math.max(1.0, Math.min(1.18, 1.24 - dist / 950));
+    const targetCamX = Math.max(ARENA_W * 0.36, Math.min(ARENA_W * 0.64, (f1.x + f2.x) / 2));
+    camZoom += (targetZoom - camZoom) * Math.min(1, rawDt * 7);
+    camX += (targetCamX - camX) * Math.min(1, rawDt * 8);
+
+    // === 콜로세움 2D 렌더링 ===
     const cw = canvas.width, ch = canvas.height;
-    const scaleX = cw / ARENA_W, scaleY = ch / ARENA_H;
-    const sc = Math.min(scaleX, scaleY);
-    const ox = (cw - ARENA_W * sc) / 2, oy = (ch - ARENA_H * sc) / 2;
+    const baseSc = Math.min(cw / ARENA_W, ch / ARENA_H);
+    const sc = baseSc * camZoom;
 
     ctx.clearRect(0, 0, cw, ch);
     ctx.save();
-    if (shakeT > 0) ctx.translate((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 8);
-    ctx.translate(ox, oy);
+    ctx.translate(cw / 2, ch * 0.56);
+    if (shakeMag > 0.2) ctx.translate((Math.random() - 0.5) * shakeMag * 2, (Math.random() - 0.5) * shakeMag * 1.4);
     ctx.scale(sc, sc);
+    ctx.translate(-camX, -ARENA_H * 0.56);
 
-    // 콜로세움 석양 배경
-    const sky = ctx.createLinearGradient(0, 0, 0, FLOOR_Y);
-    sky.addColorStop(0, mode === "real" ? "#2a0814" : "#111827");
-    sky.addColorStop(0.65, mode === "real" ? "#5c1424" : "#1e293b");
-    sky.addColorStop(1, "#451a03");
+    // 콜로세움 석양/혈월 하늘
+    const sky = ctx.createLinearGradient(0, -40, 0, FLOOR_Y);
+    sky.addColorStop(0, mode === "real" ? "#1c040b" : "#0b1120");
+    sky.addColorStop(0.6, mode === "real" ? "#581122" : "#1e293b");
+    sky.addColorStop(1, mode === "real" ? "#7c2d12" : "#451a03");
     ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, ARENA_W, ARENA_H);
+    ctx.fillRect(-120, -60, ARENA_W + 240, ARENA_H + 140);
 
-    // 콜로세움 원형 아치 기둥 실루엣
-    ctx.fillStyle = "rgba(15, 23, 42, 0.55)";
-    ctx.fillRect(0, 128, ARENA_W, 120);
-    for (let i = 0; i < 8; i++) {
+    // 거대한 달 / 태양 실루엣
+    ctx.save();
+    ctx.fillStyle = mode === "real" ? "rgba(239, 68, 68, 0.22)" : "rgba(251, 191, 36, 0.16)";
+    ctx.beginPath(); ctx.arc(ARENA_W / 2, 115, 76, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // 콜로세움 아치 기둥 & 관중석 실루엣
+    ctx.fillStyle = "rgba(9, 13, 24, 0.72)";
+    ctx.fillRect(-120, 126, ARENA_W + 240, 122);
+    for (let i = -1; i < 9; i++) {
       const ax = 34 + i * 68;
-      ctx.fillStyle = mode === "real" ? "#7f1d1d" : "#334155";
+      ctx.fillStyle = mode === "real" ? "#6b121c" : "#273449";
       ctx.beginPath();
-      ctx.arc(ax, 178, 22, Math.PI, 0);
-      ctx.lineTo(ax + 22, 248);
-      ctx.lineTo(ax - 22, 248);
-      ctx.closePath();
-      ctx.fill();
+      ctx.arc(ax, 176, 22, Math.PI, 0);
+      ctx.lineTo(ax + 22, 248); ctx.lineTo(ax - 22, 248);
+      ctx.closePath(); ctx.fill();
     }
-    // 횃불 2개
+    // 흔들리는 횃불
     [68, ARENA_W - 68].forEach((tx) => {
-      const fl = 8 + Math.sin(sec * 18 + tx) * 3;
+      const fl = 9 + Math.sin(sec * 20 + tx) * 3;
+      const g = ctx.createRadialGradient(tx, 146, 2, tx, 146, 36);
+      g.addColorStop(0, "rgba(251, 146, 60, 0.5)");
+      g.addColorStop(1, "rgba(251, 146, 60, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(tx, 146, 36, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#f97316";
-      ctx.beginPath(); ctx.arc(tx, 148, fl, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(tx, 146, fl, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#fef08a";
-      ctx.beginPath(); ctx.arc(tx, 148, fl * 0.45, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(tx, 146, fl * 0.45, 0, Math.PI * 2); ctx.fill();
     });
 
-    // 콜로세움 모래 경기장 바닥
-    const sand = ctx.createLinearGradient(0, FLOOR_Y, 0, ARENA_H);
-    sand.addColorStop(0, "#a16207");
-    sand.addColorStop(1, "#451a03");
+    // 모래 바닥 + 경기장 경계선
+    const sand = ctx.createLinearGradient(0, FLOOR_Y, 0, ARENA_H + 80);
+    sand.addColorStop(0, "#92400e");
+    sand.addColorStop(0.4, "#57280a");
+    sand.addColorStop(1, "#1c0f06");
     ctx.fillStyle = sand;
-    ctx.fillRect(0, FLOOR_Y, ARENA_W, ARENA_H - FLOOR_Y);
+    ctx.fillRect(-120, FLOOR_Y, ARENA_W + 240, 140);
     ctx.strokeStyle = "#facc15";
     ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(0, FLOOR_Y); ctx.lineTo(ARENA_W, FLOOR_Y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-120, FLOOR_Y); ctx.lineTo(ARENA_W + 120, FLOOR_Y); ctx.stroke();
 
-    // 중앙 펜싱 라인
-    ctx.strokeStyle = "rgba(255,255,255,0.28)";
+    ctx.strokeStyle = "rgba(255,255,255,0.24)";
     ctx.setLineDash([6, 6]);
-    ctx.beginPath(); ctx.moveTo(ARENA_W / 2, FLOOR_Y); ctx.lineTo(ARENA_W / 2, ARENA_H); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ARENA_W / 2, FLOOR_Y); ctx.lineTo(ARENA_W / 2, ARENA_H + 40); ctx.stroke();
     ctx.setLineDash([]);
 
-    // 두 검사 렌더링
-    drawFighter2D(ctx, f1, sec);
-    drawFighter2D(ctx, f2, sec);
+    // 모래 먼지
+    for (let i = dusts.length - 1; i >= 0; i--) {
+      const d = dusts[i];
+      d.t -= rawDt; d.x += d.vx * rawDt; d.y += d.vy * rawDt; d.r += rawDt * 12;
+      if (d.t <= 0) { dusts.splice(i, 1); continue; }
+      ctx.fillStyle = `rgba(217, 169, 110, ${Math.min(0.45, d.t)})`;
+      ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill();
+    }
 
-    // 스파크 파티클
+    // 런지 잔상 먼저 렌더
+    f1.afterimages.forEach((g) => drawFighter2D(ctx, g, sec, g.alpha));
+    f2.afterimages.forEach((g) => drawFighter2D(ctx, g, sec, g.alpha));
+
+    // 두 검사 렌더링
+    drawFighter2D(ctx, f1, sec, 1);
+    drawFighter2D(ctx, f2, sec, 1);
+
+    // 충격파 링
+    for (let i = rings.length - 1; i >= 0; i--) {
+      const rg = rings[i];
+      rg.t -= rawDt;
+      if (rg.t <= 0) { rings.splice(i, 1); continue; }
+      const p = 1 - rg.t / 0.28;
+      ctx.save();
+      ctx.strokeStyle = rg.col;
+      ctx.lineWidth = Math.max(1, 5 * (1 - p));
+      ctx.globalAlpha = 1 - p;
+      ctx.beginPath(); ctx.arc(rg.x, rg.y, rg.r + (rg.maxR - rg.r) * p, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+
+    // KO 일도양단 참격선
+    if (koSlash) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, koSlash.t * 2);
+      ctx.strokeStyle = koSlash.col;
+      ctx.lineWidth = 14;
+      ctx.shadowColor = "#fff"; ctx.shadowBlur = 20;
+      ctx.beginPath(); ctx.moveTo(koSlash.x - 160, koSlash.y + 85); ctx.lineTo(koSlash.x + 160, koSlash.y - 85); ctx.stroke();
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(koSlash.x - 160, koSlash.y + 85); ctx.lineTo(koSlash.x + 160, koSlash.y - 85); ctx.stroke();
+      ctx.restore();
+    }
+
+    // 스파크 파티클 (속도선 형태)
     for (let i = sparks.length - 1; i >= 0; i--) {
       const s = sparks[i];
-      s.t -= dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 420 * dt;
+      s.t -= rawDt; s.x += s.vx * rawDt; s.y += s.vy * rawDt; s.vy += 480 * rawDt;
       if (s.t <= 0) { sparks.splice(i, 1); continue; }
-      ctx.fillStyle = s.col;
-      ctx.globalAlpha = Math.min(1, s.t * 2.5);
-      ctx.fillRect(s.x - 2.5, s.y - 2.5, 5, 5);
+      ctx.save();
+      ctx.strokeStyle = s.col;
+      ctx.lineWidth = s.sz;
+      ctx.lineCap = "round";
+      ctx.globalAlpha = Math.min(1, s.t * 2.6);
+      ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx * 0.03, s.y - s.vy * 0.03); ctx.stroke();
+      ctx.restore();
     }
-    ctx.globalAlpha = 1;
 
-    // 데미지/상태 팝업 텍스트
+    // 데미지/상태 팝업
     for (let i = popups.length - 1; i >= 0; i--) {
       const p = popups[i];
-      p.t -= dt; p.y -= 38 * dt;
+      p.t -= rawDt; p.y -= 42 * rawDt;
       if (p.t <= 0) { popups.splice(i, 1); continue; }
-      ctx.globalAlpha = Math.min(1, p.t * 2);
-      ctx.font = "900 15px sans-serif";
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, p.t * 2.2);
+      ctx.font = p.big ? "900 20px sans-serif" : "900 15px sans-serif";
       ctx.textAlign = "center";
-      ctx.strokeStyle = "#000"; ctx.lineWidth = 3;
+      ctx.strokeStyle = "#000"; ctx.lineWidth = 4;
       ctx.strokeText(p.text, p.x, p.y);
       ctx.fillStyle = p.col;
       ctx.fillText(p.text, p.x, p.y);
+      ctx.restore();
     }
-    ctx.globalAlpha = 1;
 
-    // 시작 배너
-    if (bannerTimer > 0) {
-      ctx.font = "900 44px sans-serif";
+    ctx.restore(); // 월드 좌표 끝
+
+    // 스크린 효과: 10초 이하 붉은 심장박동 비네팅
+    if (phase === "fight" && timeLeft <= 10 && !matchEnded) {
+      const pulse = 0.22 + Math.abs(Math.sin(sec * 6.5)) * 0.25;
+      const vg = ctx.createRadialGradient(cw / 2, ch / 2, cw * 0.22, cw / 2, ch / 2, cw * 0.65);
+      vg.addColorStop(0, "rgba(0,0,0,0)");
+      vg.addColorStop(1, `rgba(220, 38, 38, ${pulse})`);
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, cw, ch);
+    }
+
+    // 스크린 플래시 (패링/치명타/KO)
+    if (flashT > 0) {
+      ctx.fillStyle = flashCol;
+      ctx.globalAlpha = Math.min(0.45, flashT * 3);
+      ctx.fillRect(0, 0, cw, ch);
+      ctx.globalAlpha = 1;
+    }
+
+    // K.O.! 대형 스탬프
+    if (koBannerT > 0) {
+      ctx.save();
+      ctx.font = `900 italic ${Math.round(cw * 0.16)}px sans-serif`;
       ctx.textAlign = "center";
-      ctx.strokeStyle = "#000"; ctx.lineWidth = 6;
-      ctx.strokeText(bannerTxt, ARENA_W / 2, 130);
+      ctx.textBaseline = "middle";
+      ctx.strokeStyle = "#000"; ctx.lineWidth = 10;
+      ctx.strokeText("K.O.!", cw / 2, ch * 0.42);
       ctx.fillStyle = "#fde047";
-      ctx.fillText(bannerTxt, ARENA_W / 2, 130);
+      ctx.fillText("K.O.!", cw / 2, ch * 0.42);
+      ctx.restore();
     }
-
-    ctx.restore();
   };
   matchRaf = requestAnimationFrame(loop);
 }
