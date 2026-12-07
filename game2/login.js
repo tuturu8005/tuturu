@@ -1,7 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import { getDatabase, ref, set, get, onValue, update, child } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 
-// 사장님 Firebase 설정 (기존과 동일)
 const firebaseConfig = {
   apiKey: "AIzaSyBuaJPiHSgszDEOruRYy_dna3HKDcr6maw",
   authDomain: "quizrace-8005.firebaseapp.com",
@@ -16,30 +15,34 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
 
-// DOM 요소들
 const loginContainer = document.getElementById('login-container');
 const loadingScreen = document.getElementById('loading-screen');
 const gameContainer = document.getElementById('game-container');
 const btnLogin = document.getElementById('btn-login');
 const errorMsg = document.getElementById('error-msg');
 const bgm = document.getElementById('plaza-bgm');
+const exitPopup = document.getElementById('exit-popup');
 
-// 내 캐릭터 상태
 let myNickname = "";
 let isPlaying = false;
-let myState = {
-  x: window.innerWidth / 2 - 100, // 스폰 위치
-  y: window.innerHeight / 2,
-  angle: 0,
-  mode: 'avatar', // 'avatar' (걷기) 또는 'kart' (탑승)
-  speed: 0
-};
+let myState = { x: window.innerWidth / 2 - 100, y: window.innerHeight / 2, angle: 0, mode: 'avatar', speed: 0 };
 
-// 광장 카트 고정 위치
 const kartSpawnX = window.innerWidth / 2;
 const kartSpawnY = window.innerHeight / 2;
 document.getElementById('public-kart').style.left = kartSpawnX + 'px';
 document.getElementById('public-kart').style.top = kartSpawnY + 'px';
+
+// 강제 전체화면 함수 (await 제거하여 멈춤 버그 해결)
+function forceFullscreen() {
+  try {
+    if (document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().catch(e => console.log(e));
+    }
+    if (screen.orientation && screen.orientation.lock) {
+      screen.orientation.lock('landscape').catch(e => console.log(e));
+    }
+  } catch(e) {}
+}
 
 // 1. 로그인 이벤트
 btnLogin.addEventListener('click', async () => {
@@ -54,17 +57,12 @@ btnLogin.addEventListener('click', async () => {
   errorMsg.textContent = '접속 중...';
   btnLogin.disabled = true;
 
-  // 전체화면 및 가로모드 강제 적용 (클릭 이벤트 안에서 실행해야 브라우저가 허용함)
-  try {
-    if (document.documentElement.requestFullscreen) {
-      await document.documentElement.requestFullscreen();
-    }
-    if (screen.orientation && screen.orientation.lock) {
-      await screen.orientation.lock('landscape');
-    }
-  } catch(e) { console.log("전체화면 지원 안 됨:", e); }
+  // 클릭 즉시 화면 전환 시도 (멈추지 않음)
+  forceFullscreen();
 
-  // DB 확인 및 접속
+  // 뒤로가기 가로채기를 위한 가짜 히스토리 추가
+  history.pushState({ page: 'game' }, '', '#playing');
+
   try {
     const dbRef = ref(db);
     const snapshot = await get(child(dbRef, `users/${nickname}`));
@@ -78,9 +76,25 @@ btnLogin.addEventListener('click', async () => {
     }
     startLoading(nickname);
   } catch (error) {
-    errorMsg.textContent = '서버 에러가 발생했습니다.';
+    errorMsg.textContent = '서버 접속 실패';
     btnLogin.disabled = false;
   }
+});
+
+// 뒤로가기(모바일 백버튼) 감지 이벤트
+window.addEventListener('popstate', () => {
+  exitPopup.style.display = 'flex'; // 종료 팝업 띄우기
+  history.pushState({ page: 'game' }, '', '#playing'); // 실수로 다시 눌러서 나가는 것 방지
+});
+
+// 팝업 버튼 제어
+document.getElementById('btn-exit-yes').addEventListener('click', () => {
+  window.location.href = '../index.html'; // 오락실 로비로 탈출
+});
+
+document.getElementById('btn-exit-no').addEventListener('click', () => {
+  exitPopup.style.display = 'none'; // 팝업 닫기
+  forceFullscreen(); // 모바일 백버튼 누를때 풀려버린 전체화면 다시 강제 복구!
 });
 
 // 2. 로딩 및 광장 진입
@@ -93,22 +107,19 @@ function startLoading(nickname) {
     loadingScreen.style.display = 'none';
     gameContainer.style.display = 'block';
     bgm.volume = 0.5;
-    bgm.play().catch(e=>console.log("BGM 재생 대기"));
+    bgm.play().catch(e=>console.log("BGM 대기"));
     initGame();
-  }, 2000); // 2초 로딩 연출
+  }, 2000);
 }
 
-// 3. 게임 조작 로직 (조이스틱 & 카트 버튼)
+// 3. 조이스틱 및 카트 버튼
 let joyActive = false, joyX = 0, joyY = 0;
 const joyZone = document.getElementById('joystick-zone');
 const joyKnob = document.getElementById('joystick-knob');
 
 joyZone.addEventListener('pointerdown', (e) => { joyActive = true; updateJoy(e); });
 window.addEventListener('pointermove', (e) => { if(joyActive) updateJoy(e); });
-window.addEventListener('pointerup', () => { 
-  joyActive = false; joyX = 0; joyY = 0; 
-  joyKnob.style.transform = `translate(-50%, -50%)`; 
-});
+window.addEventListener('pointerup', () => { joyActive = false; joyX = 0; joyY = 0; joyKnob.style.transform = `translate(-50%, -50%)`; });
 
 function updateJoy(e) {
   const rect = joyZone.getBoundingClientRect();
@@ -131,7 +142,6 @@ const addBtnEvent = (id, key) => {
 addBtnEvent('btn-left', 'left'); addBtnEvent('btn-right', 'right');
 addBtnEvent('btn-accel', 'accel'); addBtnEvent('btn-brake', 'brake');
 
-// 상호작용 (타기/내리기)
 const btnAction = document.getElementById('btn-action');
 btnAction.addEventListener('pointerdown', () => {
   if (myState.mode === 'avatar') {
@@ -150,20 +160,11 @@ btnAction.addEventListener('pointerdown', () => {
   }
 });
 
-// 4. 게임 메인 루프 & 멀티플레이 동기화
+// 4. 게임 루프 & 멀티플레이
 function initGame() {
   isPlaying = true;
-  
-  // 다른 유저 데이터 수신
-  onValue(ref(db, 'game2/players'), (snapshot) => {
-    renderPlayers(snapshot.val());
-  });
-
-  // 내 데이터 송신 (1초에 10번)
-  setInterval(() => {
-    update(ref(db, `game2/players/${myNickname}`), myState);
-  }, 100);
-
+  onValue(ref(db, 'game2/players'), (snapshot) => { renderPlayers(snapshot.val()); });
+  setInterval(() => { update(ref(db, `game2/players/${myNickname}`), myState); }, 100);
   gameLoop();
 }
 
@@ -172,36 +173,26 @@ function gameLoop() {
   requestAnimationFrame(gameLoop);
 
   if (myState.mode === 'avatar') {
-    // 조이스틱 걷기
-    if (joyActive) {
-      myState.x += joyX * 4;
-      myState.y += joyY * 4;
-    }
-    // 카트 근처 판정
+    if (joyActive) { myState.x += joyX * 4; myState.y += joyY * 4; }
     const dist = Math.sqrt(Math.pow(myState.x - kartSpawnX, 2) + Math.pow(myState.y - kartSpawnY, 2));
     btnAction.style.display = (dist < 80) ? 'block' : 'none';
-
   } else if (myState.mode === 'kart') {
-    // 카트 운전 (마찰력 및 가속)
     if (keys.left) myState.angle -= 0.05;
     if (keys.right) myState.angle += 0.05;
     if (keys.accel) myState.speed += 0.2;
     else if (keys.brake) myState.speed -= 0.3;
     
-    myState.speed *= 0.95; // 마찰력
+    myState.speed *= 0.95; 
     if (myState.speed > 10) myState.speed = 10;
     if (myState.speed < -5) myState.speed = -5;
-
     myState.x += Math.cos(myState.angle) * myState.speed;
     myState.y += Math.sin(myState.angle) * myState.speed;
   }
 
-  // 화면 이탈 방지
   if(myState.x < 30) myState.x = 30; if(myState.x > window.innerWidth-30) myState.x = window.innerWidth-30;
   if(myState.y < 30) myState.y = 30; if(myState.y > window.innerHeight-30) myState.y = window.innerHeight-30;
 }
 
-// 화면에 모든 유저 그리기
 function renderPlayers(players) {
   const layer = document.getElementById('players-layer');
   layer.innerHTML = '';
@@ -226,7 +217,6 @@ function renderPlayers(players) {
     } else {
       const body = document.createElement('div');
       body.className = 'kart-body';
-      // 카트는 바라보는 각도로 회전
       body.style.transform = `rotate(${p.angle}rad)`;
       div.appendChild(body);
     }
