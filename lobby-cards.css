@@ -1,6 +1,6 @@
 /* ====================================================================
    로비 확장 카드 전용 스타일시트 (개정안 1조 - 300줄 분할 원칙 준수)
-   - 기존 lobby.css를 보존하고 신규 카드(game4~) 및 전체 스크롤을 담당
+   - 기존 lobby.css를 보존하고 신규 카드(game4~), 전체 스크롤, SOON 바리게이트 담당
    ==================================================================== */
 
 /* 버튼 증가 시 화면 전체 자연 스크롤 보장 */
@@ -36,7 +36,6 @@ html, body {
     inset 0 -2px 14px rgba(250, 204, 21, 0.22);
 }
 
-/* 우주 행성 궤도 · 변신 육각 코어 링 · 하이퍼슈트 메카 실루엣 SVG */
 .game-card.bout-theme::before {
   content: "";
   position: absolute;
@@ -48,7 +47,6 @@ html, body {
   z-index: 1;
 }
 
-/* 하이테크 변신 에너지 스캔 광택 */
 .game-card.bout-theme::after {
   content: "";
   position: absolute;
@@ -91,14 +89,6 @@ html, body {
     0 0 18px rgba(34, 211, 238, 0.85);
 }
 
-.game-card.bout-theme .game-badge.soon {
-  background: linear-gradient(135deg, rgba(8, 17, 54, 0.92) 0%, rgba(14, 116, 144, 0.85) 100%);
-  color: #fef08a;
-  border: 1px solid rgba(34, 211, 238, 0.8);
-  letter-spacing: 0.8px;
-  box-shadow: 0 0 12px rgba(34, 211, 238, 0.45);
-}
-
 /* ====================================================================
    ⚔️ GAME 05 전용: 다크폴 (Darkfall — 핏빛 황혼 · 폐허 성채 · 대검 & 불티)
    ==================================================================== */
@@ -121,7 +111,6 @@ html, body {
     inset 0 -3px 16px rgba(234, 88, 12, 0.34);
 }
 
-/* 블러드 문 · 무너진 공성 성채 · 대지에 꽂힌 대검 & 흩날리는 불티 SVG */
 .game-card.darkfall-theme::before {
   content: "";
   position: absolute;
@@ -133,7 +122,6 @@ html, body {
   z-index: 1;
 }
 
-/* 잿더미 · 핏빛 화염 맥동 글로우 */
 .game-card.darkfall-theme::after {
   content: "";
   position: absolute;
@@ -168,10 +156,72 @@ html, body {
     0 0 26px rgba(234, 88, 12, 0.55);
 }
 
-.game-card.darkfall-theme .game-badge.soon {
-  background: linear-gradient(135deg, rgba(24, 6, 10, 0.94) 0%, rgba(127, 29, 29, 0.9) 100%);
-  color: #fed7aa;
-  border: 1px solid rgba(248, 113, 113, 0.72);
-  letter-spacing: 0.8px;
-  box-shadow: 0 0 12px rgba(220, 38, 38, 0.48);
+/* ====================================================================
+   🚧 SOON 전용 공통 바리게이트 오버레이 (출입통제 테이프 + 경고 표지판)
+   ==================================================================== */
+.soon-barricade {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.14) 0px,
+      rgba(0, 0, 0, 0.14) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    rgba(5, 8, 15, 0.32);
+}
+
+.barricade-tape {
+  position: absolute;
+  left: -12%;
+  width: 124%;
+  height: 15px;
+  top: 50%;
+  margin-top: -7.5px;
+  transform-origin: 65% 50%;
+  background: repeating-linear-gradient(
+    -45deg,
+    #facc15 0px,
+    #facc15 11px,
+    #111827 11px,
+    #111827 22px
+  );
+  border-top: 1.5px solid #090d16;
+  border-bottom: 1.5px solid #090d16;
+  box-shadow:
+    0 3px 10px rgba(0, 0, 0, 0.88),
+    inset 0 1px 0 rgba(254, 249, 195, 0.6);
+}
+
+.barricade-tape.tape-a {
+  transform: rotate(9deg);
+}
+
+.barricade-tape.tape-b {
+  transform: rotate(-9deg);
+  filter: brightness(0.9);
+}
+
+.game-card.is-soon .game-badge.soon {
+  z-index: 6;
+  background: linear-gradient(180deg, #facc15 0%, #eab308 100%);
+  color: #090d16;
+  border: 2px solid #090d16;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  box-shadow:
+    0 0 0 1.5px #facc15,
+    0 4px 12px rgba(0, 0, 0, 0.85);
+}
+
+.game-card.is-soon .game-badge.soon::before {
+  content: "🚧 ";
 }
