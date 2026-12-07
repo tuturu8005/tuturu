@@ -17,6 +17,15 @@ const GAMES = [
     theme: 'racing-theme',
     path: './game2/',
     active: true // 입장 가능하도록 활성화
+  },
+  {
+    id: 'game3',
+    title: '리얼 스틸 온라인',
+    desc: '로또 3억 · 억대 실존 로봇 리얼 격투',
+    badge: 'NEW',
+    theme: 'realsteel-theme',
+    path: './game3/',
+    active: true
   }
 ];
 
