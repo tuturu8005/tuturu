@@ -302,10 +302,10 @@ function mountHomeStageButtons() {
   dock.id = "v12-stage-dock";
   dock.className = "v12-stage-dock";
   dock.innerHTML = `
-    <button id="btn-v12-adv" class="v12-gn-btn adv" type="button" style="opacity:0.78;">
+    <button id="btn-v12-adv" class="v12-gn-btn adv" type="button" style="opacity:0.82;">
+      <span class="v12-soon-tag">추후</span>
       <span class="gn-ico">🗺️</span>
       <span class="gn-lbl">모험</span>
-      <span style="position:absolute;top:-5px;right:-4px;background:#1e293b;color:#7dd3fc;border:1px solid rgba(56,189,248,0.65);font-size:9px;font-weight:900;padding:1px 5px;border-radius:999px;line-height:1.2;">추후</span>
     </button>
     <button id="btn-v12-bat" class="v12-gn-btn bat" type="button">
       <span class="gn-ico">⚔️</span>
@@ -398,7 +398,7 @@ function startRerollCooldown() {
 
 function syncHomeSeaCount() {
   const el = $("home-sea-cnt");
-  if (el) el.textContent = `현재 ${westSeaCnt + eastSeaCnt}명 접속중 (서해 ${westSeaCnt} · 동해 ${eastSeaCnt})`;
+  if (el) el.textContent = `서해 ${westSeaCnt}명 · 동해 ${eastSeaCnt}명`;
 }
 
 watchLiveVersion();

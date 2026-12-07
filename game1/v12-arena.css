@@ -1,21 +1,21 @@
-/* === v1.2.2 홈 우하단 세로·글래스네온 2버튼 === */
+/* === v1.2.2 홈 우하단 세로·글래스네온 2버튼 (짧은 화면 잘림 방지) === */
 .v12-stage-dock {
   position: absolute;
-  right: 10px;
-  bottom: 10px;
+  right: 8px;
+  bottom: 7px;
   z-index: 16;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   pointer-events: auto;
 }
 .v12-gn-btn {
   position: relative;
-  width: 70px;
-  height: 70px;
-  border-radius: 16px;
+  width: 58px;
+  height: clamp(46px, 6.6vh, 56px);
+  border-radius: 13px;
   border: 1.5px solid rgba(148, 163, 184, 0.35);
-  background: rgba(15, 23, 42, 0.56);
+  background: rgba(15, 23, 42, 0.58);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   color: #f8fafc;
@@ -23,7 +23,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 2px;
   cursor: pointer;
   touch-action: manipulation;
   user-select: none;
@@ -32,8 +32,79 @@
   padding: 0;
 }
 .v12-gn-btn:active { transform: scale(0.92); }
-.v12-gn-btn .gn-ico { font-size: 25px; line-height: 1; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.45)); }
-.v12-gn-btn .gn-lbl { font-size: 12px; font-weight: 900; letter-spacing: 0.4px; }
+.v12-gn-btn .gn-ico { font-size: 19px; line-height: 1; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.45)); }
+.v12-gn-btn .gn-lbl { font-size: 11px; font-weight: 900; letter-spacing: 0.3px; }
+.v12-soon-tag {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  background: rgba(15, 23, 42, 0.88);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.65);
+  font-size: 8px;
+  font-weight: 900;
+  padding: 1px 4px;
+  border-radius: 999px;
+  line-height: 1.15;
+  pointer-events: none;
+}
+
+/* 홈 등급 배지(희귀 · +11)를 좌상단 +숫자 바로 아래로 이동해 모험 버튼과 충돌 제거 */
+#screen-home .sword-tier-tag {
+  top: 46px !important;
+  left: 14px !important;
+  right: auto !important;
+  font-size: 11px !important;
+  font-weight: 800;
+  opacity: 0.92;
+}
+
+/* 홈 낚시터 바 접속자 문구 겹침 방지 */
+#screen-home .fp-left { flex: 1 1 auto; min-width: 0; overflow: hidden; }
+#screen-home .fp-info { min-width: 0; overflow: hidden; }
+#screen-home .fp-live { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* === 낚시터 전용 채팅창 접기/열기 === */
+.sea-chat-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 2px 0;
+}
+.sea-chat-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: rgba(15, 23, 42, 0.88);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sea-chat-toggle-btn:active { transform: scale(0.95); }
+.sea-chat-toggle-hint {
+  font-size: 10.5px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+}
+#screen-sea.chat-folded #sea-chat-log,
+#screen-sea.chat-folded .sea-bottom .chat-form {
+  display: none !important;
+}
+#screen-sea #sea-joy-base,
+#screen-sea .sea-act-dock {
+  transition: bottom 0.18s ease;
+}
 .v12-gn-btn.adv {
   border-color: rgba(56, 189, 248, 0.72);
   background: linear-gradient(155deg, rgba(14, 165, 233, 0.28), rgba(15, 23, 42, 0.72));

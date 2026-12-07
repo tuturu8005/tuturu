@@ -122,6 +122,7 @@ function refreshSeaUI() {
   const box = $("sea-basket");
   if (!basket.length) {
     box.innerHTML = `<span style="font-size:11px;color:#94a3b8;padding:0 6px;">${chaosMode ? `${chaosTitle()} 전리품이 여기 쌓입니다` : `어망 (0/${cap}) · 구역마다 특산과 장단점이 다릅니다!`}</span>`;
+    if (seaChatFolded) syncSeaChatFoldUI();
     return;
   }
   const total = basket.reduce((s, f) => s + (f.price || 0), 0);
@@ -142,6 +143,7 @@ function refreshSeaUI() {
       refreshSeaUI(); await saveUserData(curUser).catch(() => {});
     };
   });
+  if (seaChatFolded) syncSeaChatFoldUI();
 }
 
 function addGroupFever(amount) {
@@ -422,6 +424,55 @@ function handleChaosCast() {
   }
 }
 
+let seaChatFolded = localStorage.getItem("game1_sea_chat_folded") === "1";
+
+function syncSeaChatFoldUI() {
+  const scr = $("screen-sea");
+  const btn = $("btn-sea-chat-toggle");
+  const hint = $("sea-chat-toggle-hint");
+  const joyEl = $("sea-joy-base");
+  const dockEl = scr ? scr.querySelector(".sea-act-dock") : null;
+  const bottomEl = scr ? scr.querySelector(".sea-bottom") : null;
+  if (!scr) return;
+
+  scr.classList.toggle("chat-folded", seaChatFolded);
+  if (btn) btn.textContent = seaChatFolded ? "💬 채팅 열기 ▴" : "💬 채팅 접기 ▾";
+  if (hint) hint.textContent = seaChatFolded ? "채팅 접힘" : "";
+
+  if (seaChatFolded) {
+    requestAnimationFrame(() => {
+      const bh = bottomEl ? bottomEl.offsetHeight : 96;
+      const offset = `${Math.max(92, bh + 10)}px`;
+      if (joyEl) joyEl.style.bottom = offset;
+      if (dockEl) dockEl.style.bottom = offset;
+    });
+  } else {
+    if (joyEl) joyEl.style.bottom = "";
+    if (dockEl) dockEl.style.bottom = "";
+    const chatLog = $("sea-chat-log");
+    if (chatLog) setTimeout(() => { chatLog.scrollTop = chatLog.scrollHeight; }, 30);
+  }
+}
+
+function mountSeaChatToggle() {
+  if ($("btn-sea-chat-toggle")) {
+    syncSeaChatFoldUI();
+    return;
+  }
+  const chatLog = $("sea-chat-log");
+  if (!chatLog || !chatLog.parentElement) return;
+  const row = document.createElement("div");
+  row.className = "sea-chat-toggle-row";
+  row.innerHTML = `<button id="btn-sea-chat-toggle" type="button" class="sea-chat-toggle-btn">💬 채팅 접기 ▾</button><span id="sea-chat-toggle-hint" class="sea-chat-toggle-hint"></span>`;
+  chatLog.parentElement.insertBefore(row, chatLog);
+  $("btn-sea-chat-toggle").onclick = () => {
+    seaChatFolded = !seaChatFolded;
+    try { localStorage.setItem("game1_sea_chat_folded", seaChatFolded ? "1" : "0"); } catch (_) {}
+    syncSeaChatFoldUI();
+  };
+  syncSeaChatFoldUI();
+}
+
 function bindSeaControls() {
   if (initialized) return;
   initialized = true;
@@ -498,7 +549,7 @@ export function enterSea(user, onExit, region = "west") {
   setChaosWarn("");
   $("btn-sea-cast").className = "btn sea cast-btn"; $("btn-sea-cast").textContent = "🎣 찌 던지기";
   $("sea-tension-box").classList.add("hidden");
-  bindSeaControls(); connectMultiplayer(); refreshSeaUI();
+  bindSeaControls(); mountSeaChatToggle(); connectMultiplayer(); refreshSeaUI();
   const z0 = getSeaZone(me.x, curRegion);
   logSea(`${z0.icon} [${z0.name}] ${z0.desc}`);
 
