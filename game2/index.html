@@ -28,8 +28,15 @@
     <!-- 게임 로고 -->
     <div id="intro-game" class="intro-logo" style="display: none;">
       <h1 style="font-size: 50px; font-style: italic; font-weight: 900; color: #ef4444; text-shadow: 2px 2px 0 #fff, -2px -2px 0 #fff, 2px -2px 0 #fff, -2px 2px 0 #fff, 0 4px 10px rgba(0,0,0,0.5);">QUIZ RACING</h1>
-      <div class="spinner" style="margin-top: 30px;"></div>
-      <p style="font-size: 14px; color: #ccc; margin-top: 15px;">서킷으로 이동 중...</p>
+      
+      <!-- 로딩 중 표시 -->
+      <div id="loading-indicator" style="display: flex; flex-direction: column; align-items: center;">
+        <div class="spinner" style="margin-top: 30px;"></div>
+        <p style="font-size: 14px; color: #ccc; margin-top: 15px;">서킷으로 이동 중...</p>
+      </div>
+
+      <!-- 로딩 완료 후 터치 대기 표시 -->
+      <p id="touch-to-start" class="blink-text" style="display: none; font-size: 20px; color: #fff; margin-top: 30px; font-weight: bold;">- 화면을 터치해주세요 -</p>
     </div>
   </div>
 
