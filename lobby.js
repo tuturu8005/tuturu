@@ -2,6 +2,7 @@
  * [로비 게임 등록 & 인수인계 규칙]
  * - 버튼 순번에 따라 폴더 경로를 순차적으로 부여합니다.
  *   (4번째: ./game4/, 5번째: ./game5/, 6번째: ./game6/ ...)
+ * - active: false 로 등록하면 자동으로 X자 바리게이트가 덧씌워집니다.
  * - 신규 카드 CSS는 lobby.css를 건드리지 않고 lobby-cards.css(또는 추가 분할 CSS)에 작성합니다.
  */
 const GAMES = [
@@ -56,23 +57,22 @@ const gameListEl = document.getElementById('game-list');
 
 GAMES.forEach(game => {
   const card = document.createElement('div');
-  card.className = `game-card ${game.theme || ''}`;
+  card.className = `game-card ${game.theme || ''} ${game.active ? '' : 'is-soon'}`;
 
   card.innerHTML = `
     <div class="game-info">
       <h2>${game.title}</h2>
       ${game.desc ? `<p>${game.desc}</p>` : ''}
     </div>
+    ${game.active ? '' : `
+      <div class="soon-barricade" aria-hidden="true">
+        <div class="barricade-tape tape-a"></div>
+        <div class="barricade-tape tape-b"></div>
+      </div>
+    `}
     <span class="game-badge ${game.active ? '' : 'soon'}">${game.badge}</span>
   `;
 
   card.addEventListener('click', () => {
     if (game.active) {
-      window.location.href = game.path;
-    } else {
-      alert(`🚧 [${game.title}] 준비 중입니다! 곧 오픈됩니다.`);
-    }
-  });
-
-  gameListEl.appendChild(card);
-});
+      window.location.href = game.
