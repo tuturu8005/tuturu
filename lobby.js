@@ -1,9 +1,8 @@
 /**
  * [로비 게임 등록 & 인수인계 규칙]
- * - 버튼 순번에 따라 폴더 경로를 순차적으로 부여합니다.
- *   (4번째: ./game4/, 5번째: ./game5/, 6번째: ./game6/ ...)
- * - active: false 로 등록하면 자동으로 X자 바리게이트가 덧씌워집니다.
- * - 신규 카드 CSS는 lobby.css를 건드리지 않고 lobby-cards.css(또는 추가 분할 CSS)에 작성합니다.
+ * - 버튼 순번에 따라 폴더 경로를 순차 부여 (4번째: ./game4/, 5번째: ./game5/ ...)
+ * - active: false 면 자동으로 X자 바리게이트가 덧씌워짐
+ * - 신규 카드 스타일은 lobby-cards.css 에 작성
  */
 const GAMES = [
   {
@@ -55,24 +54,28 @@ const GAMES = [
 
 const gameListEl = document.getElementById('game-list');
 
-GAMES.forEach(game => {
+GAMES.forEach(function (game) {
   const card = document.createElement('div');
-  card.className = `game-card ${game.theme || ''} ${game.active ? '' : 'is-soon'}`;
+  card.className = 'game-card ' + (game.theme || '') + (game.active ? '' : ' is-soon');
 
-  card.innerHTML = `
-    <div class="game-info">
-      <h2>${game.title}</h2>
-      ${game.desc ? `<p>${game.desc}</p>` : ''}
-    </div>
-    ${game.active ? '' : `
-      <div class="soon-barricade" aria-hidden="true">
-        <div class="barricade-tape tape-a"></div>
-        <div class="barricade-tape tape-b"></div>
-      </div>
-    `}
-    <span class="game-badge ${game.active ? '' : 'soon'}">${game.badge}</span>
-  `;
+  const descHtml = game.desc ? '<p>' + game.desc + '</p>' : '';
+  const barricadeHtml = game.active
+    ? ''
+    : '<div class="soon-barricade" aria-hidden="true"><div class="barricade-tape tape-a"></div><div class="barricade-tape tape-b"></div></div>';
+  const badgeClass = game.active ? 'game-badge' : 'game-badge soon';
 
-  card.addEventListener('click', () => {
+  card.innerHTML =
+    '<div class="game-info"><h2>' + game.title + '</h2>' + descHtml + '</div>' +
+    barricadeHtml +
+    '<span class="' + badgeClass + '">' + game.badge + '</span>';
+
+  card.addEventListener('click', function () {
     if (game.active) {
-      window.location.href = game.
+      window.location.href = game.path;
+    } else {
+      alert('🚧 [' + game.title + '] 준비 중입니다! 곧 오픈됩니다.');
+    }
+  });
+
+  gameListEl.appendChild(card);
+}); // END
