@@ -1,5 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-import { getDatabase, ref, set, get, onValue, update, child } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+// 핵심: remove 기능 추가
+import { getDatabase, ref, set, get, onValue, update, child, remove } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 import * as THREE from 'three';
 
 const firebaseConfig = {
@@ -15,12 +16,54 @@ const db = getDatabase(app);
 // DOM
 const layers = {
   login: document.getElementById('login-container'),
+  admin: document.getElementById('admin-popup'),
   intro: document.getElementById('intro-screen'),
   avatar: document.getElementById('avatar-container'),
   game: document.getElementById('game-ui')
 };
 const btnAction = document.getElementById('btn-action');
 const bgm = document.getElementById('plaza-bgm');
+
+// --- 관리자 모드 로직 ---
+document.getElementById('btn-admin-open').addEventListener('click', () => {
+  layers.admin.classList.add('active');
+  document.getElementById('admin-msg').textContent = "";
+});
+
+document.getElementById('btn-admin-close').addEventListener('click', () => {
+  layers.admin.classList.remove('active');
+});
+
+document.getElementById('btn-admin-delete').addEventListener('click', async () => {
+  const pw = document.getElementById('admin-pw').value;
+  const target = document.getElementById('admin-target').value.trim();
+  const msg = document.getElementById('admin-msg');
+
+  // 관리자 코드는 "tuturu"로 설정해두었습니다.
+  if (pw !== "tuturu") {
+    msg.style.color = "red"; msg.textContent = "관리자 코드가 일치하지 않습니다."; return;
+  }
+  if (!target) {
+    msg.style.color = "red"; msg.textContent = "삭제할 닉네임을 입력해주세요."; return;
+  }
+
+  document.getElementById('btn-admin-delete').innerText = "삭제 중...";
+  try {
+    if (target === "ALL") {
+      await remove(ref(db, 'users'));
+      await remove(ref(db, 'game2'));
+      msg.style.color = "#10b981"; msg.textContent = "DB 전체 초기화가 완료되었습니다!";
+    } else {
+      await remove(ref(db, `users/${target}`));
+      await remove(ref(db, `game2/players/${target}`));
+      msg.style.color = "#10b981"; msg.textContent = `[${target}] 유저 삭제 완료!`;
+    }
+  } catch (e) {
+    msg.style.color = "red"; msg.textContent = "삭제 실패: " + e.message;
+  }
+  document.getElementById('btn-admin-delete').innerText = "데이터 삭제 실행";
+});
+// -------------------------
 
 // State
 let myNickname = "", myAvatarColor = "#3b82f6", isPlaying = false, canStartGame = false;
@@ -30,11 +73,11 @@ const publicKartPos = { x: 50, z: 50 };
 
 // --- Three.js Setup ---
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x87CEEB); // 하늘색 배경
+scene.background = new THREE.Color(0x87CEEB); 
 scene.fog = new THREE.Fog(0x87CEEB, 200, 600);
 
 const aspect = window.innerWidth / window.innerHeight;
-const d = 100; // 쿼터뷰 확대/축소 스케일
+const d = 100; 
 const camera = new THREE.OrthographicCamera(-d*aspect, d*aspect, d, -d, 1, 1000);
 camera.position.set(100, 100, 100); 
 camera.lookAt(0, 0, 0);
@@ -45,7 +88,6 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.getElementById('webgl-container').appendChild(renderer.domElement);
 
-// Lights
 const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
 scene.add(ambientLight);
 const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
@@ -55,7 +97,6 @@ dirLight.shadow.camera.left = -150; dirLight.shadow.camera.right = 150;
 dirLight.shadow.camera.top = 150; dirLight.shadow.camera.bottom = -150;
 scene.add(dirLight);
 
-// Plaza Ground
 const planeGeo = new THREE.PlaneGeometry(1000, 1000);
 const planeMat = new THREE.MeshLambertMaterial({ color: 0x7cfc00 });
 const plane = new THREE.Mesh(planeGeo, planeMat);
@@ -63,24 +104,20 @@ plane.rotation.x = -Math.PI / 2;
 plane.receiveShadow = true;
 scene.add(plane);
 
-// Public Kart (Decoration in Plaza)
-const plazaKart = buildKartModel(0xf59e0b); // 주황색 기본 카트
+const plazaKart = buildKartModel(0xf59e0b); 
 plazaKart.position.set(publicKartPos.x, 0, publicKartPos.z);
 scene.add(plazaKart);
 
-// --- 3D Builder Functions (Crossy Road Style) ---
 function buildAvatarModel(colorHex) {
   const group = new THREE.Group();
   const mat = new THREE.MeshLambertMaterial({ color: colorHex });
   const darkMat = new THREE.MeshLambertMaterial({ color: 0x222222 });
 
-  // Body
   const bodyGeo = new THREE.BoxGeometry(10, 12, 10);
   const body = new THREE.Mesh(bodyGeo, mat);
   body.position.y = 12;
   body.castShadow = true; group.add(body);
 
-  // Head (동물 귀 포함)
   const headGroup = new THREE.Group();
   headGroup.position.y = 23;
   const headGeo = new THREE.BoxGeometry(14, 12, 14);
@@ -88,23 +125,19 @@ function buildAvatarModel(colorHex) {
   const earGeo = new THREE.BoxGeometry(3, 4, 3);
   const earL = new THREE.Mesh(earGeo, mat); earL.position.set(-4, 8, 0); headGroup.add(earL);
   const earR = new THREE.Mesh(earGeo, mat); earR.position.set(4, 8, 0); headGroup.add(earR);
-  // Eyes/Snout
   const eyeGeo = new THREE.BoxGeometry(2, 2, 2);
   const eyeL = new THREE.Mesh(eyeGeo, darkMat); eyeL.position.set(-3, 2, 7.5); headGroup.add(eyeL);
   const eyeR = new THREE.Mesh(eyeGeo, darkMat); eyeR.position.set(3, 2, 7.5); headGroup.add(eyeR);
   const snout = new THREE.Mesh(new THREE.BoxGeometry(4, 3, 3), darkMat); snout.position.set(0, -2, 7.5); headGroup.add(snout);
   group.add(headGroup);
 
-  // Limbs (Pivot 조립)
   const limbGeo = new THREE.BoxGeometry(4, 8, 4);
-  limbGeo.translate(0, -4, 0); // 회전축을 최상단으로 이동
-  
+  limbGeo.translate(0, -4, 0); 
   const armL = new THREE.Mesh(limbGeo, mat); armL.position.set(-7, 17, 0); armL.castShadow = true; group.add(armL);
   const armR = new THREE.Mesh(limbGeo, mat); armR.position.set(7, 17, 0); armR.castShadow = true; group.add(armR);
   const legL = new THREE.Mesh(limbGeo, mat); legL.position.set(-2.5, 6, 0); legL.castShadow = true; group.add(legL);
   const legR = new THREE.Mesh(limbGeo, mat); legR.position.set(2.5, 6, 0); legR.castShadow = true; group.add(legR);
 
-  // 애니메이션 제어를 위해 객체 참조 저장
   group.userData = { armL, armR, legL, legR, head: headGroup };
   return group;
 }
@@ -114,16 +147,13 @@ function buildKartModel(colorHex) {
   const bodyMat = new THREE.MeshLambertMaterial({ color: colorHex });
   const blackMat = new THREE.MeshLambertMaterial({ color: 0x111111 });
   
-  // Kart Body
   const bodyGeo = new THREE.BoxGeometry(20, 8, 30);
   const body = new THREE.Mesh(bodyGeo, bodyMat);
   body.position.y = 6; body.castShadow = true; group.add(body);
   
-  // Bumper
   const bump = new THREE.Mesh(new THREE.BoxGeometry(22, 4, 6), new THREE.MeshLambertMaterial({color: 0xcccccc}));
   bump.position.set(0, 4, 16); bump.castShadow = true; group.add(bump);
 
-  // Wheels
   const wGeo = new THREE.CylinderGeometry(4, 4, 4, 16);
   wGeo.rotateZ(Math.PI/2);
   const positions = [ [-11, 4, 10], [11, 4, 10], [-11, 4, -10], [11, 4, -10] ];
@@ -134,20 +164,18 @@ function buildKartModel(colorHex) {
   return group;
 }
 
-// 플레이어 렌더링 래퍼 (아바타와 카트 상태 스위치)
 function createPlayerEntity(colorHex) {
   const container = new THREE.Group();
   
   const avatar = buildAvatarModel(colorHex);
   container.add(avatar);
 
-  const kart = buildKartModel(0xef4444); // 플레이어용 빨간 카트
-  // 카트 탑승 시 앉아있는 아바타 더미 추가 (카트라이더 연출)
+  const kart = buildKartModel(0xef4444); 
   const rider = buildAvatarModel(colorHex);
-  rider.position.set(0, 8, -5); // 카트 위에 착석
-  rider.userData.legL.rotation.x = -Math.PI/2; // 다리 앞으로 뻗음
+  rider.position.set(0, 8, -5); 
+  rider.userData.legL.rotation.x = -Math.PI/2; 
   rider.userData.legR.rotation.x = -Math.PI/2;
-  rider.userData.armL.rotation.x = Math.PI/4; // 핸들 잡는 폼
+  rider.userData.armL.rotation.x = Math.PI/4; 
   rider.userData.armR.rotation.x = Math.PI/4;
   kart.add(rider);
   kart.visible = false; 
@@ -160,7 +188,6 @@ function createPlayerEntity(colorHex) {
 
 let myPlayerObj = null;
 
-// --- Flow Control ---
 function switchLayer(id) {
   Object.values(layers).forEach(el => el.classList.remove('active'));
   if(layers[id]) layers[id].classList.add('active');
@@ -214,36 +241,30 @@ function startIntro() {
   }, 5000);
 }
 
-// 터치 시 BGM 재생 및 분기
 layers.intro.addEventListener('pointerdown', () => {
   if (!canStartGame) return;
   canStartGame = false;
   bgm.volume = 0.5; bgm.play().catch(()=>{});
 
   if (!myAvatarColor) {
-    // 신규 유저: 아바타 생성 모드
     myAvatarColor = "#3b82f6";
     myPlayerObj = createPlayerEntity(myAvatarColor);
     myPlayerObj.position.set(0,0,0);
-    // 카메라를 캐릭터 앞으로 줌인
     camera.position.set(0, 20, 60);
     camera.lookAt(0, 10, 0);
     camera.zoom = 2; camera.updateProjectionMatrix();
     switchLayer('avatar');
   } else {
-    // 기존 유저: 바로 광장 진입
     enterPlaza();
   }
 });
 
-// 아바타 생성 로직
 document.querySelectorAll('.color-btn').forEach(btn => {
   btn.addEventListener('pointerdown', (e) => {
     document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active'));
     e.target.classList.add('active');
     myAvatarColor = e.target.getAttribute('data-color');
     
-    // 3D 뷰어 실시간 색상 변경
     myPlayerObj.userData.avatar.traverse(child => {
       if(child.isMesh && child.material.color.getHex() !== 0x222222) child.material.color.set(myAvatarColor);
     });
@@ -272,15 +293,12 @@ function enterPlaza() {
   switchLayer('game');
   if(!myPlayerObj) myPlayerObj = createPlayerEntity(myAvatarColor);
   myState.color = myAvatarColor;
-  myPlayerObj.rotation.y = 0; // 아바타 회전 초기화
+  myPlayerObj.rotation.y = 0; 
   
-  // 카메라 아이소메트릭 세팅 원복
   camera.zoom = 1; camera.updateProjectionMatrix();
-  
   initGame();
 }
 
-// --- 조작계 (아이소메트릭 변환) ---
 const keys = { up: false, down: false, left: false, right: false, accel: false, brake: false };
 window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
@@ -334,7 +352,7 @@ function toggleKart() {
     document.getElementById('kart-controls-right').style.display = 'flex';
     btnAction.textContent = '내리기';
   } else {
-    myState.mode = 'avatar'; myState.x += 15; // 내릴 때 안 겹치게 옆으로
+    myState.mode = 'avatar'; myState.x += 15; 
     document.getElementById('joystick-zone').style.display = 'block';
     document.getElementById('kart-controls-left').style.display = 'none';
     document.getElementById('kart-controls-right').style.display = 'none';
@@ -342,7 +360,6 @@ function toggleKart() {
   }
 }
 
-// --- Main Engine ---
 function initGame() {
   isPlaying = true;
   onValue(ref(db, 'game2/players'), snap => updateOtherPlayers(snap.val()));
@@ -362,7 +379,6 @@ function initGame() {
 function gameLoop() {
   if (!isPlaying) { renderer.render(scene, camera); return; }
 
-  // 1. 플레이어 이동 처리
   if (myState.mode === 'avatar') {
     let moveX = 0, moveY = 0;
     if (keys.left) moveX -= 1; if (keys.right) moveX += 1;
@@ -370,12 +386,11 @@ function gameLoop() {
     if (moveX===0 && moveY===0 && joyActive) { moveX = joyX; moveY = joyY; }
     
     if (moveX !== 0 || moveY !== 0) {
-      // 아이소메트릭 좌표계 변환 (카메라 시점에 맞춤)
       const isoX = moveX * Math.cos(Math.PI/4) - moveY * Math.sin(Math.PI/4);
       const isoZ = moveX * Math.sin(Math.PI/4) + moveY * Math.cos(Math.PI/4);
       
       myState.x += isoX * 1.5; myState.z += isoZ * 1.5;
-      myState.angle = Math.atan2(isoX, isoZ); // 바라보는 방향
+      myState.angle = Math.atan2(isoX, isoZ);
       myState.moving = true;
     } else myState.moving = false;
 
@@ -389,17 +404,14 @@ function gameLoop() {
     if (keys.accel) myState.speed += 0.3; else if (keys.brake) myState.speed -= 0.5;
     myState.speed *= 0.96; 
     
-    // 카트 운전은 로컬 축 기준
     myState.x += Math.sin(myState.angle) * myState.speed;
     myState.z += Math.cos(myState.angle) * myState.speed;
     btnAction.style.display = 'block'; 
   }
 
-  // 맵 제한
   if(myState.x < -400) myState.x = -400; if(myState.x > 400) myState.x = 400;
   if(myState.z < -400) myState.z = -400; if(myState.z > 400) myState.z = 400;
 
-  // 2. Three.js 객체 동기화 및 카메라 팔로우
   myPlayerObj.position.set(myState.x, 0, myState.z);
   myPlayerObj.rotation.y = myState.angle;
   myPlayerObj.userData.avatar.visible = (myState.mode === 'avatar');
@@ -407,17 +419,13 @@ function gameLoop() {
 
   animateLimbs(myPlayerObj.userData.limbs, myState.moving);
 
-  // 카메라가 부드럽게 플레이어 추적
   camera.position.x += ((myState.x + 100) - camera.position.x) * 0.1;
   camera.position.z += ((myState.z + 100) - camera.position.z) * 0.1;
   
-  // 3. 네임태그 렌더링 동기화
   updateNameTags();
-
   renderer.render(scene, camera);
 }
 
-// 팔다리 걷기 애니메이션 (Crossy Road Style)
 function animateLimbs(limbs, isMoving) {
   if (isMoving) {
     const t = Date.now() * 0.015;
@@ -425,7 +433,7 @@ function animateLimbs(limbs, isMoving) {
     limbs.armR.rotation.x = -Math.sin(t) * 0.8;
     limbs.legL.rotation.x = -Math.sin(t) * 0.8;
     limbs.legR.rotation.x = Math.sin(t) * 0.8;
-    limbs.head.rotation.y = Math.sin(t*0.5) * 0.2; // 걷을 때 머리 살짝 까딱
+    limbs.head.rotation.y = Math.sin(t*0.5) * 0.2; 
   } else {
     limbs.armL.rotation.x = 0; limbs.armR.rotation.x = 0;
     limbs.legL.rotation.x = 0; limbs.legR.rotation.x = 0;
@@ -433,7 +441,6 @@ function animateLimbs(limbs, isMoving) {
   }
 }
 
-// 다른 유저 데이터 처리
 function updateOtherPlayers(playersData) {
   if (!playersData) return;
   Object.keys(playersData).forEach(nick => {
@@ -444,7 +451,6 @@ function updateOtherPlayers(playersData) {
       otherPlayers[nick] = createPlayerEntity(p.color || '#ffffff');
     }
     const obj = otherPlayers[nick];
-    // 부드러운 위치 보간(Lerp)
     obj.position.x += (p.x - obj.position.x) * 0.2;
     obj.position.z += (p.z - obj.position.z) * 0.2;
     obj.rotation.y = p.angle;
@@ -454,7 +460,6 @@ function updateOtherPlayers(playersData) {
     animateLimbs(obj.userData.limbs, p.moving);
   });
   
-  // 접속 종료한 유저 제거
   Object.keys(otherPlayers).forEach(nick => {
     if (!playersData[nick]) {
       scene.remove(otherPlayers[nick]);
@@ -463,7 +468,6 @@ function updateOtherPlayers(playersData) {
   });
 }
 
-// 3D 좌표를 2D 화면 좌표로 변환하여 닉네임 라벨 부착
 function updateNameTags() {
   const container = document.getElementById('nickname-labels');
   container.innerHTML = '';
@@ -475,13 +479,12 @@ function updateNameTags() {
     if(!obj) return;
     
     const pos = obj.position.clone();
-    pos.y += 35; // 머리 위
+    pos.y += 35; 
     pos.project(camera);
     
     const x = (pos.x * .5 + .5) * window.innerWidth;
     const y = (pos.y * -.5 + .5) * window.innerHeight;
     
-    // 화면 내에 있을 때만 표시
     if (pos.z < 1) {
       const el = document.createElement('div');
       el.className = 'name-label';
@@ -493,14 +496,23 @@ function updateNameTags() {
   });
 }
 
-// 뒤로가기 종료 처리
 document.addEventListener("fullscreenchange", () => {
-  if (!document.fullscreenElement && layers.game.classList.contains('active')) switchLayer('exit-popup');
+  if (!document.fullscreenElement && layers.game.classList.contains('active')) {
+    Object.values(layers).forEach(el => el.classList.remove('active'));
+    document.getElementById('exit-popup').classList.add('active');
+  }
 });
 history.pushState(null, null, location.href);
 window.addEventListener('popstate', () => {
   history.pushState(null, null, location.href);
-  if (layers.game.classList.contains('active')) switchLayer('exit-popup');
+  if (layers.game.classList.contains('active')) {
+    Object.values(layers).forEach(el => el.classList.remove('active'));
+    document.getElementById('exit-popup').classList.add('active');
+  }
 });
 document.getElementById('btn-exit-yes').addEventListener('click', () => window.location.href = '../index.html');
-document.getElementById('btn-exit-no').addEventListener('click', () => { switchLayer('game'); forceFullscreen(); });
+document.getElementById('btn-exit-no').addEventListener('click', () => { 
+  document.getElementById('exit-popup').classList.remove('active'); 
+  layers.game.classList.add('active');
+  forceFullscreen(); 
+});
