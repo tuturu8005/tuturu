@@ -32,7 +32,7 @@ const kartSpawnY = window.innerHeight / 2;
 document.getElementById('public-kart').style.left = kartSpawnX + 'px';
 document.getElementById('public-kart').style.top = kartSpawnY + 'px';
 
-// 강제 전체화면 함수 (await 제거하여 멈춤 버그 해결)
+// 강제 전체화면 및 가로모드 함수
 function forceFullscreen() {
   try {
     if (document.documentElement.requestFullscreen) {
@@ -57,11 +57,7 @@ btnLogin.addEventListener('click', async () => {
   errorMsg.textContent = '접속 중...';
   btnLogin.disabled = true;
 
-  // 클릭 즉시 화면 전환 시도 (멈추지 않음)
   forceFullscreen();
-
-  // 뒤로가기 가로채기를 위한 가짜 히스토리 추가
-  history.pushState({ page: 'game' }, '', '#playing');
 
   try {
     const dbRef = ref(db);
@@ -81,10 +77,23 @@ btnLogin.addEventListener('click', async () => {
   }
 });
 
-// 뒤로가기(모바일 백버튼) 감지 이벤트
+// 2. 뒤로가기 및 전체화면 해제 감지 로직 (핵심 수정 부분)
+
+// 브라우저가 전체화면 상태를 바꿀 때마다 실행됨 (뒤로가기를 눌러서 강제로 꺼졌을 때 감지)
+document.addEventListener("fullscreenchange", () => {
+  // 전체화면이 해제된 상태(null)이고, 게임 화면에 진입한 상태라면 팝업 띄움
+  if (!document.fullscreenElement && gameContainer.style.display === 'block') {
+    exitPopup.style.display = 'flex';
+  }
+});
+
+// 일반적인 상태(전체화면이 아닐 때)에서 뒤로가기 누름 방지
+history.pushState(null, null, location.href);
 window.addEventListener('popstate', () => {
-  exitPopup.style.display = 'flex'; // 종료 팝업 띄우기
-  history.pushState({ page: 'game' }, '', '#playing'); // 실수로 다시 눌러서 나가는 것 방지
+  history.pushState(null, null, location.href); // 뒤로 못가게 다시 히스토리 채움
+  if (gameContainer.style.display === 'block') {
+    exitPopup.style.display = 'flex'; // 팝업 띄움
+  }
 });
 
 // 팝업 버튼 제어
@@ -94,10 +103,10 @@ document.getElementById('btn-exit-yes').addEventListener('click', () => {
 
 document.getElementById('btn-exit-no').addEventListener('click', () => {
   exitPopup.style.display = 'none'; // 팝업 닫기
-  forceFullscreen(); // 모바일 백버튼 누를때 풀려버린 전체화면 다시 강제 복구!
+  forceFullscreen(); // 전체화면 다시 복구!
 });
 
-// 2. 로딩 및 광장 진입
+// 3. 로딩 및 광장 진입
 function startLoading(nickname) {
   myNickname = nickname;
   loginContainer.style.display = 'none';
@@ -112,7 +121,7 @@ function startLoading(nickname) {
   }, 2000);
 }
 
-// 3. 조이스틱 및 카트 버튼
+// 4. 조이스틱 및 카트 버튼
 let joyActive = false, joyX = 0, joyY = 0;
 const joyZone = document.getElementById('joystick-zone');
 const joyKnob = document.getElementById('joystick-knob');
@@ -160,7 +169,7 @@ btnAction.addEventListener('pointerdown', () => {
   }
 });
 
-// 4. 게임 루프 & 멀티플레이
+// 5. 게임 루프 & 멀티플레이
 function initGame() {
   isPlaying = true;
   onValue(ref(db, 'game2/players'), (snapshot) => { renderPlayers(snapshot.val()); });
