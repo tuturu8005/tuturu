@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Quiz Racing - 3D ARCADE</title>
   <link rel="stylesheet" href="style.css">
-  <!-- Three.js 엔진 로드 -->
   <script type="importmap">
     {
       "imports": {
@@ -20,12 +19,27 @@
 
   <!-- 1. 로그인 화면 -->
   <div id="login-container" class="ui-layer active">
+    <!-- 톱니바퀴(관리자 설정) 버튼 -->
+    <button id="btn-admin-open" title="관리자 설정">⚙️</button>
+    
     <div class="login-box">
       <h1 style="color: #ef4444; font-style: italic;">레이싱 서킷 입장</h1>
       <input type="text" id="nickname" placeholder="닉네임 (2자 이상)">
       <input type="text" id="password" placeholder="비밀번호 (4자 이상)">
       <button id="btn-login">입장하기</button>
       <p id="error-msg"></p>
+    </div>
+  </div>
+
+  <!-- 1.5 관리자 설정 팝업 (톱니바퀴 누르면 표시) -->
+  <div id="admin-popup" class="ui-layer">
+    <div class="login-box" style="width: 320px;">
+      <h2 style="color: #ef4444; margin-bottom: 15px;">관리자 DB 초기화</h2>
+      <input type="password" id="admin-pw" placeholder="관리자 코드 입력">
+      <input type="text" id="admin-target" placeholder="삭제 닉네임 (전체삭제는 ALL)">
+      <button id="btn-admin-delete" style="background: #ef4444; color: white; margin-top: 10px;">데이터 삭제 실행</button>
+      <button id="btn-admin-close" style="background: #6b7280; color: white; margin-top: 5px;">닫기</button>
+      <p id="admin-msg" style="color: red; font-size: 14px; margin-top: 10px; font-weight: bold;"></p>
     </div>
   </div>
 
@@ -70,14 +84,11 @@
       <button id="btn-left">◀</button>
       <button id="btn-right">▶</button>
     </div>
-    
     <div id="kart-controls-right" class="pointer-auto" style="display: none;">
       <button id="btn-brake">브레이크</button>
       <button id="btn-accel">악셀</button>
     </div>
-    
     <button id="btn-action" class="pointer-auto" style="display: none;">타기</button>
-    
     <div id="nickname-labels"></div>
   </div>
 
