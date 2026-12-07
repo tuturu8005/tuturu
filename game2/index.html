@@ -12,17 +12,25 @@
     <div class="login-box">
       <h1 style="color: #ef4444; font-style: italic;">레이싱 서킷 입장</h1>
       <input type="text" id="nickname" placeholder="닉네임 (2자 이상)">
-      <!-- 비밀번호 보이게 텍스트 타입으로 변경 -->
       <input type="text" id="password" placeholder="비밀번호 (4자 이상)">
       <button id="btn-login">입장하기</button>
       <p id="error-msg"></p>
     </div>
   </div>
 
-  <!-- 2. 로딩 화면 -->
-  <div id="loading-screen" style="display: none;">
-    <h2>광장으로 이동 중...</h2>
-    <div class="spinner"></div>
+  <!-- 2. 인트로 (로딩) 화면 -->
+  <div id="intro-screen" style="display: none;">
+    <!-- 배급사 로고 -->
+    <div id="intro-publisher" class="intro-logo">
+      <h2 style="font-size: 40px; letter-spacing: 10px; color: #fff;">TUTURU</h2>
+      <p style="font-size: 14px; color: #aaa; margin-top: 10px;">PRESENTS</p>
+    </div>
+    <!-- 게임 로고 -->
+    <div id="intro-game" class="intro-logo" style="display: none;">
+      <h1 style="font-size: 50px; font-style: italic; font-weight: 900; color: #ef4444; text-shadow: 2px 2px 0 #fff, -2px -2px 0 #fff, 2px -2px 0 #fff, -2px 2px 0 #fff, 0 4px 10px rgba(0,0,0,0.5);">QUIZ RACING</h1>
+      <div class="spinner" style="margin-top: 30px;"></div>
+      <p style="font-size: 14px; color: #ccc; margin-top: 15px;">서킷으로 이동 중...</p>
+    </div>
   </div>
 
   <!-- 3. 메인 게임 (광장) 화면 -->
@@ -48,7 +56,7 @@
     </div>
   </div>
 
-  <!-- 4. 게임 종료 확인 팝업 (초기엔 숨김) -->
+  <!-- 4. 게임 종료 확인 팝업 -->
   <div id="exit-popup" style="display: none;">
     <div class="exit-box">
       <h3>게임을 종료하시겠습니까?</h3>
