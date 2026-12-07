@@ -18,24 +18,47 @@
     </div>
   </div>
 
+  <!-- 1.5. 아바타 생성 화면 (최초 1회만 표시) -->
+  <div id="avatar-container" style="display: none;">
+    <div class="avatar-box">
+      <h2 style="color: #1f2937; margin-bottom: 20px;">나만의 아바타 생성</h2>
+      
+      <!-- 3D 느낌의 프리뷰 뷰어 -->
+      <div class="preview-zone">
+        <div id="avatar-preview" class="avatar-3d-model" style="background-color: #3b82f6;">
+          <div class="avatar-eyes"></div>
+        </div>
+      </div>
+
+      <!-- 색상 커스텀 팔레트 -->
+      <p style="margin-bottom: 10px; font-weight: bold; color: #555;">바디 색상 선택</p>
+      <div class="color-picker">
+        <div class="color-btn active" style="background-color: #3b82f6;" data-color="#3b82f6"></div>
+        <div class="color-btn" style="background-color: #ef4444;" data-color="#ef4444"></div>
+        <div class="color-btn" style="background-color: #10b981;" data-color="#10b981"></div>
+        <div class="color-btn" style="background-color: #f59e0b;" data-color="#f59e0b"></div>
+        <div class="color-btn" style="background-color: #8b5cf6;" data-color="#8b5cf6"></div>
+        <div class="color-btn" style="background-color: #ec4899;" data-color="#ec4899"></div>
+      </div>
+
+      <button id="btn-create-avatar">캐릭터 생성 완료</button>
+    </div>
+  </div>
+
   <!-- 2. 인트로 (로딩) 화면 -->
   <div id="intro-screen" style="display: none;">
-    <!-- 배급사 로고 -->
     <div id="intro-publisher" class="intro-logo">
       <h2 style="font-size: 40px; letter-spacing: 10px; color: #fff;">TUTURU</h2>
       <p style="font-size: 14px; color: #aaa; margin-top: 10px;">PRESENTS</p>
     </div>
-    <!-- 게임 로고 -->
     <div id="intro-game" class="intro-logo" style="display: none;">
       <h1 style="font-size: 50px; font-style: italic; font-weight: 900; color: #ef4444; text-shadow: 2px 2px 0 #fff, -2px -2px 0 #fff, 2px -2px 0 #fff, -2px 2px 0 #fff, 0 4px 10px rgba(0,0,0,0.5);">QUIZ RACING</h1>
       
-      <!-- 로딩 중 표시 -->
       <div id="loading-indicator" style="display: flex; flex-direction: column; align-items: center;">
         <div class="spinner" style="margin-top: 30px;"></div>
         <p style="font-size: 14px; color: #ccc; margin-top: 15px;">서킷으로 이동 중...</p>
       </div>
 
-      <!-- 로딩 완료 후 터치 대기 표시 -->
       <p id="touch-to-start" class="blink-text" style="display: none; font-size: 20px; color: #fff; margin-top: 30px; font-weight: bold;">- 화면을 터치해주세요 -</p>
     </div>
   </div>
