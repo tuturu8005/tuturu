@@ -12,13 +12,14 @@
     <div class="login-box">
       <h1 style="color: #ef4444; font-style: italic;">레이싱 서킷 입장</h1>
       <input type="text" id="nickname" placeholder="닉네임 (2자 이상)">
-      <input type="password" id="password" placeholder="비밀번호 (4자 이상)">
+      <!-- 비밀번호 보이게 텍스트 타입으로 변경 -->
+      <input type="text" id="password" placeholder="비밀번호 (4자 이상)">
       <button id="btn-login">입장하기</button>
       <p id="error-msg"></p>
     </div>
   </div>
 
-  <!-- 2. 로딩 화면 (전체화면 전환 후) -->
+  <!-- 2. 로딩 화면 -->
   <div id="loading-screen" style="display: none;">
     <h2>광장으로 이동 중...</h2>
     <div class="spinner"></div>
@@ -26,45 +27,39 @@
 
   <!-- 3. 메인 게임 (광장) 화면 -->
   <div id="game-container" style="display: none;">
-    <!-- 맵 렌더링 구역 -->
     <div id="map">
-      <!-- 멀티플레이어 유저들이 그려질 곳 -->
       <div id="players-layer"></div>
-      
-      <!-- 공용 카트 오브젝트 (광장 중앙) -->
       <div id="public-kart">
         <div class="kart-label">기본 카트</div>
       </div>
     </div>
 
-    <!-- UI 레이어 (조작 버튼들) -->
     <div id="ui-layer">
-      <!-- 아바타 조이스틱 (왼쪽 하단) -->
-      <div id="joystick-zone">
-        <div id="joystick-knob"></div>
-      </div>
-
-      <!-- 카트 조향 버튼 (왼쪽 하단 - 탑승 시 표시) -->
+      <div id="joystick-zone"><div id="joystick-knob"></div></div>
       <div id="kart-controls-left" style="display: none;">
         <button id="btn-left">◀</button>
         <button id="btn-right">▶</button>
       </div>
-
-      <!-- 카트 가속/브레이크 버튼 (오른쪽 하단 - 탑승 시 표시) -->
       <div id="kart-controls-right" style="display: none;">
         <button id="btn-brake">브레이크</button>
         <button id="btn-accel">악셀</button>
       </div>
-
-      <!-- 상호작용 버튼 (카트 근처에서 등장) -->
       <button id="btn-action" style="display: none;">타기</button>
     </div>
   </div>
 
-  <!-- 브금 오디오 (로딩 끝날 때 재생) -->
-  <audio id="plaza-bgm" src="test_bgm.mp3" loop preload="auto"></audio>
+  <!-- 4. 게임 종료 확인 팝업 (초기엔 숨김) -->
+  <div id="exit-popup" style="display: none;">
+    <div class="exit-box">
+      <h3>게임을 종료하시겠습니까?</h3>
+      <div class="exit-buttons">
+        <button id="btn-exit-yes">예</button>
+        <button id="btn-exit-no">아니오 (계속하기)</button>
+      </div>
+    </div>
+  </div>
 
-  <!-- 게임 로직 스크립트 -->
+  <audio id="plaza-bgm" src="test_bgm.mp3" loop preload="auto"></audio>
   <script type="module" src="login.js"></script>
 </body>
 </html>
