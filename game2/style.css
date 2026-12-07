@@ -1,90 +1,62 @@
-* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
-html, body { width: 100%; height: 100%; overflow: hidden; background-color: #111; font-family: sans-serif; touch-action: none; }
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+html, body { width: 100%; height: 100%; overflow: hidden; background-color: #000; touch-action: none; }
 
-/* 1. 로그인 */
-#login-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #1f2937; display: flex; align-items: center; justify-content: center; z-index: 100; }
-.login-box { background: #fff; padding: 30px; border-radius: 10px; text-align: center; display: flex; flex-direction: column; gap: 15px; width: 300px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
-.login-box input, .login-box button { padding: 12px; font-size: 16px; border-radius: 5px; border: 1px solid #ccc; }
-#btn-login { background: #ef4444; color: white; border: none; font-weight: bold; cursor: pointer; transition: background 0.2s; }
-#btn-login:active { background: #dc2626; }
+/* 3D 캔버스 영역 */
+#webgl-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+
+/* UI 레이어 공통 시스템 */
+.ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: none; align-items: center; justify-content: center; z-index: 10; }
+.ui-layer.active { display: flex; }
+.pointer-none { pointer-events: none; }
+.pointer-auto { pointer-events: auto; }
+
+/* 로그인 화면 */
+#login-container { background: rgba(31, 41, 55, 1); }
+.login-box { background: #fff; padding: 30px; border-radius: 10px; text-align: center; display: flex; flex-direction: column; gap: 15px; width: 320px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+.login-box input, .login-box button { padding: 14px; font-size: 16px; border-radius: 5px; border: 1px solid #ccc; font-weight: bold; }
+#btn-login { background: #ef4444; color: white; border: none; cursor: pointer; }
+#btn-login:active { transform: scale(0.98); }
 #error-msg { color: red; font-size: 14px; }
 
-/* 1.5 아바타 생성 화면 */
-#avatar-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(31, 41, 55, 0.95); display: flex; align-items: center; justify-content: center; z-index: 95; }
-.avatar-box { background: #fff; padding: 30px; border-radius: 15px; text-align: center; display: flex; flex-direction: column; align-items: center; width: 350px; box-shadow: 0 10px 30px rgba(0,0,0,0.8); }
-.preview-zone { width: 100%; height: 150px; background: #e5e7eb; border-radius: 10px; display: flex; align-items: center; justify-content: center; margin-bottom: 20px; box-shadow: inset 0 2px 10px rgba(0,0,0,0.1); }
-
-/* 3D 로우폴리 느낌의 캐릭터 구현 (프리뷰 & 인게임 공통 활용) */
-.avatar-3d-model { 
-  width: 80px; height: 80px; border-radius: 25%; /* 둥근 사각형 느낌 */
-  /* CSS로 구현한 입체감 (빛 반사 및 그림자) */
-  box-shadow: inset -10px -10px 20px rgba(0,0,0,0.3), inset 10px 10px 20px rgba(255,255,255,0.4), 0 10px 15px rgba(0,0,0,0.4); 
-  display: flex; align-items: center; justify-content: center; 
-  transition: background-color 0.3s ease; position: relative;
-}
-/* 귀여운 두 눈 */
-.avatar-eyes {
-  width: 8px; height: 12px; background: #222; border-radius: 5px; 
-  box-shadow: -15px 0 0 #222; /* 왼쪽 눈 복사 */
-  transform: translateX(7.5px) translateY(-5px); /* 위치 조정 */
-}
-
-/* 색상 팔레트 */
-.color-picker { display: flex; gap: 10px; margin-bottom: 25px; flex-wrap: wrap; justify-content: center; }
-.color-btn { width: 40px; height: 40px; border-radius: 50%; cursor: pointer; border: 3px solid transparent; transition: transform 0.2s; box-shadow: 0 4px 6px rgba(0,0,0,0.2); }
-.color-btn.active { border-color: #222; transform: scale(1.1); }
-#btn-create-avatar { background: #3b82f6; color: white; border: none; font-weight: bold; cursor: pointer; padding: 15px 30px; font-size: 16px; border-radius: 8px; width: 100%; box-shadow: 0 4px 6px rgba(0,0,0,0.2); }
-#btn-create-avatar:active { background: #2563eb; transform: scale(0.98); }
-
-/* 2. 인트로 */
-#intro-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; display: flex; align-items: center; justify-content: center; z-index: 90; }
-.intro-logo { display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.8s ease-in-out; }
+/* 인트로 로딩 화면 */
+#intro-screen { background: #000; flex-direction: column; z-index: 100; }
+.intro-logo { display: flex; flex-direction: column; align-items: center; opacity: 0; transition: opacity 0.8s; }
 .intro-logo.fade-in { opacity: 1; }
-.spinner { width: 40px; height: 40px; border: 4px solid rgba(255,255,255,0.3); border-top: 4px solid #ef4444; border-radius: 50%; animation: spin 1s linear infinite; }
-@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-.blink-text { animation: blinker 1s ease-in-out infinite; cursor: pointer; }
+#intro-publisher h2 { font-size: 40px; letter-spacing: 10px; color: #fff; }
+#intro-publisher p { color: #aaa; margin-top: 10px; letter-spacing: 5px; }
+#intro-game h1 { font-size: 50px; font-style: italic; font-weight: 900; color: #ef4444; text-shadow: 2px 2px 0 #fff, -2px -2px 0 #fff, 2px -2px 0 #fff, -2px 2px 0 #fff; }
+.spinner { width: 40px; height: 40px; border: 4px solid rgba(255,255,255,0.3); border-top: 4px solid #ef4444; border-radius: 50%; animation: spin 1s linear infinite; margin: 30px auto 15px auto; }
+@keyframes spin { 100% { transform: rotate(360deg); } }
+.blink-text { font-size: 20px; color: #fff; margin-top: 30px; font-weight: bold; animation: blinker 1s ease-in-out infinite; cursor: pointer; }
 @keyframes blinker { 50% { opacity: 0; } }
 
-/* 3. 메인 게임 */
-#game-container { position: relative; width: 100%; height: 100%; background: #86efac; }
-#map { position: relative; width: 100%; height: 100%; }
+/* 아바타 생성 화면 (3D 모델은 뒤의 캔버스에 렌더링됨) */
+#avatar-container { background: rgba(0, 0, 0, 0.4); justify-content: flex-end; padding-bottom: 50px; flex-direction: column; }
+.avatar-box { background: rgba(255,255,255,0.95); padding: 25px; border-radius: 15px; text-align: center; width: 400px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); pointer-events: auto; }
+.color-picker { display: flex; gap: 15px; margin-bottom: 25px; justify-content: center; }
+.color-btn { width: 45px; height: 45px; border-radius: 50%; cursor: pointer; border: 3px solid transparent; box-shadow: 0 4px 6px rgba(0,0,0,0.2); }
+.color-btn.active { border-color: #222; transform: scale(1.15); }
+#btn-create-avatar { background: #3b82f6; color: white; border: none; font-weight: bold; padding: 15px; font-size: 18px; border-radius: 8px; width: 100%; }
 
-.player-entity { position: absolute; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
-.nickname-tag { position: absolute; top: -35px; left: 50%; transform: translateX(-50%); font-size: 14px; color: #fff; background: rgba(0,0,0,0.6); padding: 2px 6px; border-radius: 5px; white-space: nowrap; font-weight: bold; }
+/* 메인 게임 UI */
+#joystick-zone { position: absolute; bottom: 40px; left: 40px; width: 130px; height: 130px; background: rgba(0,0,0,0.3); border-radius: 50%; }
+#joystick-knob { position: absolute; top: 50%; left: 50%; width: 60px; height: 60px; background: rgba(255,255,255,0.9); border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 4px 10px rgba(0,0,0,0.5); }
 
-/* 인게임 캐릭터 바디 (프리뷰와 동일한 3D 효과 적용) */
-.avatar-body { 
-  width: 45px; height: 45px; border-radius: 25%;
-  box-shadow: inset -5px -5px 10px rgba(0,0,0,0.3), inset 5px 5px 10px rgba(255,255,255,0.4), 0 5px 10px rgba(0,0,0,0.4);
-  display: flex; align-items: center; justify-content: center; transition: transform 0.1s; 
-}
-.avatar-body .avatar-eyes { width: 5px; height: 8px; box-shadow: -10px 0 0 #222; transform: translateX(5px) translateY(-3px); }
+#kart-controls-left { position: absolute; bottom: 40px; left: 40px; display: flex; gap: 20px; }
+#kart-controls-right { position: absolute; bottom: 40px; right: 40px; display: flex; gap: 20px; }
+.pointer-auto button { width: 70px; height: 70px; border-radius: 50%; border: 3px solid #fff; background: rgba(0,0,0,0.5); color: white; font-weight: bold; font-size: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.5); }
+#kart-controls-right button { font-size: 16px; width: 80px; height: 80px; }
+.pointer-auto button:active { background: rgba(255,255,255,0.5); transform: scale(0.95); }
 
-/* 카트 디자인 */
-.kart-body { width: 70px; height: 45px; background: #ef4444; border-radius: 10px; border: 3px solid #fff; box-shadow: 0 4px 6px rgba(0,0,0,0.3); position: relative; }
-/* 카트에 탔을 때 캐릭터 머리만 살짝 보이게 연출 */
-.kart-body::after { content: ""; position: absolute; top: 10%; left: 40%; width: 25px; height: 25px; border-radius: 25%; background: inherit; filter: brightness(0.8); box-shadow: inset -3px -3px 5px rgba(0,0,0,0.3); } 
+#btn-action { position: absolute; bottom: 140px; right: 50px; width: 80px; height: 80px; background: #f59e0b; font-size: 20px; }
 
-#public-kart { position: absolute; width: 70px; height: 45px; background: #f59e0b; border-radius: 10px; border: 3px solid #fff; transform: translate(-50%, -50%); box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
-.kart-label { position: absolute; top: -25px; left: 50%; transform: translateX(-50%); font-size: 12px; color: #fff; background: rgba(0,0,0,0.6); padding: 2px 6px; border-radius: 5px; white-space: nowrap; font-weight: bold;}
+/* 3D 상의 닉네임 라벨 (JS에서 좌표 추적하여 투사) */
+.name-label { position: absolute; background: rgba(0,0,0,0.6); color: white; padding: 4px 8px; border-radius: 5px; font-size: 14px; font-weight: bold; transform: translate(-50%, -100%); pointer-events: none; white-space: nowrap; }
 
-/* 4. 조작 UI 레이어 */
-#ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
-#joystick-zone { position: absolute; bottom: 30px; left: 30px; width: 120px; height: 120px; background: rgba(0,0,0,0.2); border-radius: 50%; pointer-events: auto; }
-#joystick-knob { position: absolute; top: 50%; left: 50%; width: 50px; height: 50px; background: rgba(255,255,255,0.8); border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; box-shadow: 0 2px 5px rgba(0,0,0,0.5); }
-#kart-controls-left { position: absolute; bottom: 30px; left: 30px; display: flex; gap: 15px; pointer-events: auto; }
-#kart-controls-left button, #kart-controls-right button { border-radius: 50%; border: 2px solid #fff; background: rgba(0,0,0,0.4); color: white; font-weight: bold; pointer-events: auto; }
-#kart-controls-left button { width: 60px; height: 60px; font-size: 20px; }
-#kart-controls-right { position: absolute; bottom: 30px; right: 30px; display: flex; gap: 15px; pointer-events: auto; }
-#kart-controls-right button { width: 70px; height: 70px; font-size: 14px; }
-#btn-action { position: absolute; bottom: 120px; right: 40px; width: 70px; height: 70px; border-radius: 50%; background: #f59e0b; color: white; font-weight: bold; font-size: 18px; border: 3px solid white; pointer-events: auto; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
-#btn-action:active, #kart-controls-left button:active, #kart-controls-right button:active { transform: scale(0.95); background: rgba(255,255,255,0.4); }
-
-/* 게임 종료 팝업 */
-#exit-popup { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: flex; align-items: center; justify-content: center; z-index: 999; }
-.exit-box { background: #fff; padding: 25px; border-radius: 10px; text-align: center; }
-.exit-box h3 { margin-bottom: 20px; color: #1f2937; }
-.exit-buttons { display: flex; justify-content: center; gap: 15px; }
-.exit-buttons button { padding: 12px 24px; font-size: 16px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
+/* 종료 팝업 */
+#exit-popup { background: rgba(0,0,0,0.8); z-index: 999; }
+.exit-box { background: #fff; padding: 30px; border-radius: 10px; text-align: center; }
+.exit-buttons { display: flex; justify-content: center; gap: 15px; margin-top: 20px; }
+.exit-buttons button { padding: 15px 30px; font-size: 16px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
 #btn-exit-yes { background: #ef4444; color: white; }
 #btn-exit-no { background: #3b82f6; color: white; }
