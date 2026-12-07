@@ -16,7 +16,9 @@ const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
 
 const loginContainer = document.getElementById('login-container');
-const loadingScreen = document.getElementById('loading-screen');
+const introScreen = document.getElementById('intro-screen');
+const pubLogo = document.getElementById('intro-publisher');
+const gameLogo = document.getElementById('intro-game');
 const gameContainer = document.getElementById('game-container');
 const btnLogin = document.getElementById('btn-login');
 const errorMsg = document.getElementById('error-msg');
@@ -32,7 +34,6 @@ const kartSpawnY = window.innerHeight / 2;
 document.getElementById('public-kart').style.left = kartSpawnX + 'px';
 document.getElementById('public-kart').style.top = kartSpawnY + 'px';
 
-// 강제 전체화면 및 가로모드 함수
 function forceFullscreen() {
   try {
     if (document.documentElement.requestFullscreen) {
@@ -44,7 +45,6 @@ function forceFullscreen() {
   } catch(e) {}
 }
 
-// 1. 로그인 이벤트
 btnLogin.addEventListener('click', async () => {
   const nickname = document.getElementById('nickname').value.trim();
   const password = document.getElementById('password').value.trim();
@@ -77,51 +77,93 @@ btnLogin.addEventListener('click', async () => {
   }
 });
 
-// 2. 뒤로가기 및 전체화면 해제 감지 로직 (핵심 수정 부분)
-
-// 브라우저가 전체화면 상태를 바꿀 때마다 실행됨 (뒤로가기를 눌러서 강제로 꺼졌을 때 감지)
+// 뒤로가기 방어 로직
 document.addEventListener("fullscreenchange", () => {
-  // 전체화면이 해제된 상태(null)이고, 게임 화면에 진입한 상태라면 팝업 띄움
   if (!document.fullscreenElement && gameContainer.style.display === 'block') {
     exitPopup.style.display = 'flex';
   }
 });
 
-// 일반적인 상태(전체화면이 아닐 때)에서 뒤로가기 누름 방지
 history.pushState(null, null, location.href);
 window.addEventListener('popstate', () => {
-  history.pushState(null, null, location.href); // 뒤로 못가게 다시 히스토리 채움
-  if (gameContainer.style.display === 'block') {
-    exitPopup.style.display = 'flex'; // 팝업 띄움
-  }
+  history.pushState(null, null, location.href);
+  if (gameContainer.style.display === 'block') exitPopup.style.display = 'flex';
 });
 
-// 팝업 버튼 제어
-document.getElementById('btn-exit-yes').addEventListener('click', () => {
-  window.location.href = '../index.html'; // 오락실 로비로 탈출
-});
+document.getElementById('btn-exit-yes').addEventListener('click', () => { window.location.href = '../index.html'; });
+document.getElementById('btn-exit-no').addEventListener('click', () => { exitPopup.style.display = 'none'; forceFullscreen(); });
 
-document.getElementById('btn-exit-no').addEventListener('click', () => {
-  exitPopup.style.display = 'none'; // 팝업 닫기
-  forceFullscreen(); // 전체화면 다시 복구!
-});
-
-// 3. 로딩 및 광장 진입
+// 2. 인트로 (로고 페이드 연출)
 function startLoading(nickname) {
   myNickname = nickname;
   loginContainer.style.display = 'none';
-  loadingScreen.style.display = 'flex';
+  introScreen.style.display = 'flex';
   
+  // 1) TUTURU 등장
+  setTimeout(() => { pubLogo.classList.add('fade-in'); }, 100);
+  
+  // 2) TUTURU 퇴장 및 QUIZ RACING 등장
   setTimeout(() => {
-    loadingScreen.style.display = 'none';
+    pubLogo.classList.remove('fade-in');
+    setTimeout(() => {
+      pubLogo.style.display = 'none';
+      gameLogo.style.display = 'flex';
+      setTimeout(() => { gameLogo.classList.add('fade-in'); }, 50);
+    }, 800); // 페이드아웃 대기
+  }, 2000);
+
+  // 3) 광장 진입
+  setTimeout(() => {
+    introScreen.style.display = 'none';
     gameContainer.style.display = 'block';
     bgm.volume = 0.5;
     bgm.play().catch(e=>console.log("BGM 대기"));
     initGame();
-  }, 2000);
+  }, 4500); // 총 4.5초 연출
 }
 
-// 4. 조이스틱 및 카트 버튼
+// 3. 조작계 (PC 키보드 & 모바일 터치 통합)
+const keys = { up: false, down: false, left: false, right: false, accel: false, brake: false };
+
+// PC 키보드 입력 감지
+window.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if(k==='w' || k==='arrowup') keys.up = true;
+  if(k==='s' || k==='arrowdown') keys.down = true;
+  if(k==='a' || k==='arrowleft') keys.left = true;
+  if(k==='d' || k==='arrowright') keys.right = true;
+  
+  // PC 키보드 조작일 때 카트 버튼과 연동
+  if(myState.mode === 'kart') {
+    if(k==='arrowleft') keys.left = true;
+    if(k==='arrowright') keys.right = true;
+    if(k==='arrowup') keys.accel = true;
+    if(k==='arrowdown') keys.brake = true;
+  }
+
+  // 스페이스바로 타기/내리기
+  if(k===' ' && btnAction.style.display !== 'none') {
+    e.preventDefault();
+    toggleKart();
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  const k = e.key.toLowerCase();
+  if(k==='w' || k==='arrowup') keys.up = false;
+  if(k==='s' || k==='arrowdown') keys.down = false;
+  if(k==='a' || k==='arrowleft') keys.left = false;
+  if(k==='d' || k==='arrowright') keys.right = false;
+  
+  if(myState.mode === 'kart') {
+    if(k==='arrowleft') keys.left = false;
+    if(k==='arrowright') keys.right = false;
+    if(k==='arrowup') keys.accel = false;
+    if(k==='arrowdown') keys.brake = false;
+  }
+});
+
+// 모바일 터치 조이스틱 (기존과 동일)
 let joyActive = false, joyX = 0, joyY = 0;
 const joyZone = document.getElementById('joystick-zone');
 const joyKnob = document.getElementById('joystick-knob');
@@ -141,7 +183,7 @@ function updateJoy(e) {
   joyX = dx / maxDist; joyY = dy / maxDist;
 }
 
-const keys = { left: false, right: false, accel: false, brake: false };
+// 모바일 카트 버튼
 const addBtnEvent = (id, key) => {
   const btn = document.getElementById(id);
   btn.addEventListener('pointerdown', (e)=>{ e.preventDefault(); keys[key]=true; });
@@ -151,10 +193,13 @@ const addBtnEvent = (id, key) => {
 addBtnEvent('btn-left', 'left'); addBtnEvent('btn-right', 'right');
 addBtnEvent('btn-accel', 'accel'); addBtnEvent('btn-brake', 'brake');
 
+// 상호작용 (타기/내리기) 함수화
 const btnAction = document.getElementById('btn-action');
-btnAction.addEventListener('pointerdown', () => {
+btnAction.addEventListener('pointerdown', () => toggleKart());
+
+function toggleKart() {
   if (myState.mode === 'avatar') {
-    myState.mode = 'kart'; myState.speed = 0;
+    myState.mode = 'kart'; myState.speed = 0; myState.angle = 0;
     document.getElementById('joystick-zone').style.display = 'none';
     document.getElementById('kart-controls-left').style.display = 'flex';
     document.getElementById('kart-controls-right').style.display = 'flex';
@@ -165,11 +210,11 @@ btnAction.addEventListener('pointerdown', () => {
     document.getElementById('kart-controls-left').style.display = 'none';
     document.getElementById('kart-controls-right').style.display = 'none';
     btnAction.textContent = '타기';
-    btnAction.style.display = 'none';
+    btnAction.style.display = 'none'; // 내리면 버튼 잠시 숨김
   }
-});
+}
 
-// 5. 게임 루프 & 멀티플레이
+// 4. 게임 루프 & 멀티플레이
 function initGame() {
   isPlaying = true;
   onValue(ref(db, 'game2/players'), (snapshot) => { renderPlayers(snapshot.val()); });
@@ -182,9 +227,23 @@ function gameLoop() {
   requestAnimationFrame(gameLoop);
 
   if (myState.mode === 'avatar') {
-    if (joyActive) { myState.x += joyX * 4; myState.y += joyY * 4; }
+    // 키보드(PC) 우선, 없으면 조이스틱(모바일) 반영
+    let moveX = 0, moveY = 0;
+    if (keys.left) moveX -= 1; if (keys.right) moveX += 1;
+    if (keys.up) moveY -= 1; if (keys.down) moveY += 1;
+    
+    // 대각선 속도 보정
+    if (moveX !== 0 && moveY !== 0) { const len = Math.sqrt(moveX*moveX + moveY*moveY); moveX /= len; moveY /= len; }
+
+    if (moveX !== 0 || moveY !== 0) {
+      myState.x += moveX * 4; myState.y += moveY * 4;
+    } else if (joyActive) {
+      myState.x += joyX * 4; myState.y += joyY * 4;
+    }
+
     const dist = Math.sqrt(Math.pow(myState.x - kartSpawnX, 2) + Math.pow(myState.y - kartSpawnY, 2));
     btnAction.style.display = (dist < 80) ? 'block' : 'none';
+
   } else if (myState.mode === 'kart') {
     if (keys.left) myState.angle -= 0.05;
     if (keys.right) myState.angle += 0.05;
@@ -196,6 +255,9 @@ function gameLoop() {
     if (myState.speed < -5) myState.speed = -5;
     myState.x += Math.cos(myState.angle) * myState.speed;
     myState.y += Math.sin(myState.angle) * myState.speed;
+    
+    // 카트 탑승 중에도 상호작용(내리기) 버튼 상시 활성화
+    btnAction.style.display = 'block'; 
   }
 
   if(myState.x < 30) myState.x = 30; if(myState.x > window.innerWidth-30) myState.x = window.innerWidth-30;
