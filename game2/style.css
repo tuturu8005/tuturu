@@ -7,15 +7,20 @@ html, body { width: 100%; height: 100%; overflow: hidden; background-color: #111
 #btn-login { background: #ef4444; color: white; border: none; font-weight: bold; cursor: pointer; }
 #error-msg { color: red; font-size: 14px; }
 
-#loading-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; color: white; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 90; }
-.spinner { width: 50px; height: 50px; border: 5px solid #fff; border-top: 5px solid #ef4444; border-radius: 50%; animation: spin 1s linear infinite; margin-top: 20px; }
+/* 2. 인트로(로딩) 애니메이션 CSS */
+#intro-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; display: flex; align-items: center; justify-content: center; z-index: 90; }
+.intro-logo { display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.8s ease-in-out; }
+.intro-logo.fade-in { opacity: 1; }
+
+.spinner { width: 40px; height: 40px; border: 4px solid rgba(255,255,255,0.3); border-top: 4px solid #ef4444; border-radius: 50%; animation: spin 1s linear infinite; }
 @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
 
+/* 3. 메인 게임 */
 #game-container { position: relative; width: 100%; height: 100%; background: #86efac; }
 #map { position: relative; width: 100%; height: 100%; }
 
 .player-entity { position: absolute; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
-.avatar-body { width: 40px; height: 40px; background: #3b82f6; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+.avatar-body { width: 40px; height: 40px; background: #3b82f6; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 4px 6px rgba(0,0,0,0.3); transition: transform 0.1s; }
 .kart-body { width: 70px; height: 45px; background: #ef4444; border-radius: 10px; border: 3px solid #fff; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
 .nickname-tag { position: absolute; top: -25px; left: 50%; transform: translateX(-50%); font-size: 14px; color: #fff; background: rgba(0,0,0,0.6); padding: 2px 6px; border-radius: 5px; white-space: nowrap; font-weight: bold; }
 
@@ -33,7 +38,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; background-color: #111
 #btn-action { position: absolute; bottom: 120px; right: 40px; width: 70px; height: 70px; border-radius: 50%; background: #f59e0b; color: white; font-weight: bold; font-size: 18px; border: 3px solid white; pointer-events: auto; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
 #btn-action:active, .control-btn:active, #kart-controls-left button:active, #kart-controls-right button:active { transform: scale(0.95); background: rgba(255,255,255,0.4); }
 
-/* 게임 종료 팝업 스타일 */
 #exit-popup { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: flex; align-items: center; justify-content: center; z-index: 999; }
 .exit-box { background: #fff; padding: 25px; border-radius: 10px; text-align: center; }
 .exit-box h3 { margin-bottom: 20px; color: #1f2937; }
