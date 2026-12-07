@@ -11,6 +11,11 @@
    - 어떤 파일이든 300줄을 넘기려 하면 즉시 새 .js 파일로 분리하고, 사용자가 GitHub에서 '+ Create new file'로 추가할 수 있게 [새로 만들 파일]과 [수정할 index.html]만 명확히 안내할 것.
 4. 기존 파일 보존: 이미 잘 작동하는 파일은 건드리지 말고 새 부품(파일)만 추가해 조립할 것.
 5. 모바일 최적화: 스마트폰 터치 조작 및 세로 화면 비율을 최우선으로 설계할 것.
+
+[개정안 1조 - 퀄리티 무제한 & 파일 분할 원칙]
+1. 제3조의 300줄 제한은 전체 코드량이나 연출 퀄리티를 줄이라는 제약이 아니다.
+2. 전체 코드가 몇천 줄이든 십만 줄이든 제한 없이 최고 퀄리티로 구현하되, 파일당 300줄을 넘기면 역할별·카드별 파일로 나누어 조립한다.
+3. 로비 게임 버튼은 4번째=game4, 5번째=game5 순차 폴더 규칙을 따른다.
 ====================================================================
 -->
 <!DOCTYPE html>
@@ -20,6 +25,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>TUTURU ARCADE</title>
   <link rel="stylesheet" href="lobby.css">
+  <link rel="stylesheet" href="lobby-cards.css">
 </head>
 <body>
   <div id="arcade-container">
@@ -33,7 +39,7 @@
     </main>
 
     <footer id="arcade-footer">
-      <span>v1.0 • Modular Web Arcade</span>
+      <span>v1.1 • Modular Web Arcade</span>
     </footer>
   </div>
 
