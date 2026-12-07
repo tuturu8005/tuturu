@@ -3,12 +3,23 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Quiz Racing - TUTURU ARCADE</title>
+  <title>Quiz Racing - 3D ARCADE</title>
   <link rel="stylesheet" href="style.css">
+  <!-- Three.js 엔진 로드 -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
 </head>
 <body>
+  <!-- WebGL 3D 렌더링 캔버스 -->
+  <div id="webgl-container"></div>
+
   <!-- 1. 로그인 화면 -->
-  <div id="login-container">
+  <div id="login-container" class="ui-layer active">
     <div class="login-box">
       <h1 style="color: #ef4444; font-style: italic;">레이싱 서킷 입장</h1>
       <input type="text" id="nickname" placeholder="닉네임 (2자 이상)">
@@ -18,76 +29,60 @@
     </div>
   </div>
 
-  <!-- 1.5. 아바타 생성 화면 (최초 1회만 표시) -->
-  <div id="avatar-container" style="display: none;">
-    <div class="avatar-box">
-      <h2 style="color: #1f2937; margin-bottom: 20px;">나만의 아바타 생성</h2>
-      
-      <!-- 3D 느낌의 프리뷰 뷰어 -->
-      <div class="preview-zone">
-        <div id="avatar-preview" class="avatar-3d-model" style="background-color: #3b82f6;">
-          <div class="avatar-eyes"></div>
-        </div>
+  <!-- 2. 인트로 (로딩 및 대기) -->
+  <div id="intro-screen" class="ui-layer">
+    <div id="intro-publisher" class="intro-logo">
+      <h2>TUTURU</h2>
+      <p>PRESENTS</p>
+    </div>
+    <div id="intro-game" class="intro-logo" style="display: none;">
+      <h1>QUIZ RACING</h1>
+      <div id="loading-indicator">
+        <div class="spinner"></div>
+        <p>서킷으로 이동 중...</p>
       </div>
+      <p id="touch-to-start" class="blink-text" style="display: none;">- 화면을 터치해주세요 -</p>
+    </div>
+  </div>
 
-      <!-- 색상 커스텀 팔레트 -->
-      <p style="margin-bottom: 10px; font-weight: bold; color: #555;">바디 색상 선택</p>
+  <!-- 3. 아바타 생성 (신규 유저) -->
+  <div id="avatar-container" class="ui-layer">
+    <div class="avatar-box">
+      <h2>나만의 동물 아바타 생성</h2>
+      <p style="margin-bottom: 20px; color: #666; font-size: 14px;">화면을 드래그해 캐릭터를 돌려보세요!</p>
       <div class="color-picker">
         <div class="color-btn active" style="background-color: #3b82f6;" data-color="#3b82f6"></div>
         <div class="color-btn" style="background-color: #ef4444;" data-color="#ef4444"></div>
         <div class="color-btn" style="background-color: #10b981;" data-color="#10b981"></div>
         <div class="color-btn" style="background-color: #f59e0b;" data-color="#f59e0b"></div>
         <div class="color-btn" style="background-color: #8b5cf6;" data-color="#8b5cf6"></div>
-        <div class="color-btn" style="background-color: #ec4899;" data-color="#ec4899"></div>
+        <div class="color-btn" style="background-color: #ffffff;" data-color="#ffffff"></div>
       </div>
-
-      <button id="btn-create-avatar">캐릭터 생성 완료</button>
+      <button id="btn-create-avatar">이 모습으로 결정</button>
     </div>
   </div>
 
-  <!-- 2. 인트로 (로딩) 화면 -->
-  <div id="intro-screen" style="display: none;">
-    <div id="intro-publisher" class="intro-logo">
-      <h2 style="font-size: 40px; letter-spacing: 10px; color: #fff;">TUTURU</h2>
-      <p style="font-size: 14px; color: #aaa; margin-top: 10px;">PRESENTS</p>
+  <!-- 4. 메인 인게임 UI -->
+  <div id="game-ui" class="ui-layer pointer-none">
+    <div id="joystick-zone" class="pointer-auto"><div id="joystick-knob"></div></div>
+    
+    <div id="kart-controls-left" class="pointer-auto" style="display: none;">
+      <button id="btn-left">◀</button>
+      <button id="btn-right">▶</button>
     </div>
-    <div id="intro-game" class="intro-logo" style="display: none;">
-      <h1 style="font-size: 50px; font-style: italic; font-weight: 900; color: #ef4444; text-shadow: 2px 2px 0 #fff, -2px -2px 0 #fff, 2px -2px 0 #fff, -2px 2px 0 #fff, 0 4px 10px rgba(0,0,0,0.5);">QUIZ RACING</h1>
-      
-      <div id="loading-indicator" style="display: flex; flex-direction: column; align-items: center;">
-        <div class="spinner" style="margin-top: 30px;"></div>
-        <p style="font-size: 14px; color: #ccc; margin-top: 15px;">서킷으로 이동 중...</p>
-      </div>
-
-      <p id="touch-to-start" class="blink-text" style="display: none; font-size: 20px; color: #fff; margin-top: 30px; font-weight: bold;">- 화면을 터치해주세요 -</p>
+    
+    <div id="kart-controls-right" class="pointer-auto" style="display: none;">
+      <button id="btn-brake">브레이크</button>
+      <button id="btn-accel">악셀</button>
     </div>
+    
+    <button id="btn-action" class="pointer-auto" style="display: none;">타기</button>
+    
+    <div id="nickname-labels"></div>
   </div>
 
-  <!-- 3. 메인 게임 (광장) 화면 -->
-  <div id="game-container" style="display: none;">
-    <div id="map">
-      <div id="players-layer"></div>
-      <div id="public-kart">
-        <div class="kart-label">기본 카트</div>
-      </div>
-    </div>
-
-    <div id="ui-layer">
-      <div id="joystick-zone"><div id="joystick-knob"></div></div>
-      <div id="kart-controls-left" style="display: none;">
-        <button id="btn-left">◀</button>
-        <button id="btn-right">▶</button>
-      </div>
-      <div id="kart-controls-right" style="display: none;">
-        <button id="btn-brake">브레이크</button>
-        <button id="btn-accel">악셀</button>
-      </div>
-      <button id="btn-action" style="display: none;">타기</button>
-    </div>
-  </div>
-
-  <!-- 4. 게임 종료 확인 팝업 -->
-  <div id="exit-popup" style="display: none;">
+  <!-- 게임 종료 팝업 -->
+  <div id="exit-popup" class="ui-layer">
     <div class="exit-box">
       <h3>게임을 종료하시겠습니까?</h3>
       <div class="exit-buttons">
