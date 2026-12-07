@@ -436,25 +436,23 @@ function syncSeaChatFoldUI() {
   if (!scr) return;
 
   scr.classList.toggle("chat-folded", seaChatFolded);
-  if (btn) btn.textContent = seaChatFolded ? "채팅 ▴" : "접기 ▾";
+  if (btn) btn.textContent = seaChatFolded ? "💬 채팅 열기 ▴" : "💬 접기 ▾";
 
-  if (seaChatFolded) {
-    if (btn) btn.style.top = "";
-    requestAnimationFrame(() => {
-      const bh = bottomEl ? bottomEl.offsetHeight : 86;
-      const offset = `${Math.max(84, bh + 10)}px`;
-      if (joyEl) joyEl.style.bottom = offset;
-      if (dockEl) dockEl.style.bottom = offset;
-    });
-  } else {
-    if (joyEl) joyEl.style.bottom = "";
-    if (dockEl) dockEl.style.bottom = "";
-    if (btn && chatLog) {
-      requestAnimationFrame(() => {
-        btn.style.top = `${chatLog.offsetTop + 4}px`;
-      });
+  if (seaChatFolded && btn) btn.style.top = "";
+
+  // 열림(5줄 확장)·접힘 모두 하단 실제 높이에 맞춰 조이스틱/찌 버튼 위치 자동 맞춤
+  requestAnimationFrame(() => {
+    const bh = bottomEl ? bottomEl.offsetHeight : (seaChatFolded ? 86 : 225);
+    const offset = `${Math.max(84, bh + 10)}px`;
+    if (joyEl) joyEl.style.bottom = offset;
+    if (dockEl) dockEl.style.bottom = offset;
+    if (!seaChatFolded && btn && chatLog) {
+      btn.style.top = `${chatLog.offsetTop + 4}px`;
     }
-    if (chatLog) setTimeout(() => { chatLog.scrollTop = chatLog.scrollHeight; }, 30);
+  });
+
+  if (!seaChatFolded && chatLog) {
+    setTimeout(() => { chatLog.scrollTop = chatLog.scrollHeight; }, 35);
   }
 }
 
@@ -472,7 +470,7 @@ function mountSeaChatToggle() {
   btn.id = "btn-sea-chat-toggle";
   btn.type = "button";
   btn.className = "sea-chat-toggle-btn";
-  btn.textContent = "접기 ▾";
+  btn.textContent = "💬 접기 ▾";
   host.insertBefore(btn, chatLog);
 
   btn.onclick = () => {
@@ -480,6 +478,7 @@ function mountSeaChatToggle() {
     try { localStorage.setItem("game1_sea_chat_folded", seaChatFolded ? "1" : "0"); } catch (_) {}
     syncSeaChatFoldUI();
   };
+  window.addEventListener("resize", () => { if (active) syncSeaChatFoldUI(); });
   syncSeaChatFoldUI();
 }
 
