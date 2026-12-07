@@ -1,24 +1,28 @@
 * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
 html, body { width: 100%; height: 100%; overflow: hidden; background-color: #000; touch-action: none; }
 
-/* 3D 캔버스 영역 */
 #webgl-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
 
-/* UI 레이어 공통 시스템 */
 .ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: none; align-items: center; justify-content: center; z-index: 10; }
 .ui-layer.active { display: flex; }
 .pointer-none { pointer-events: none; }
 .pointer-auto { pointer-events: auto; }
 
-/* 로그인 화면 */
 #login-container { background: rgba(31, 41, 55, 1); }
-.login-box { background: #fff; padding: 30px; border-radius: 10px; text-align: center; display: flex; flex-direction: column; gap: 15px; width: 320px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+
+/* 설정(톱니바퀴) 버튼 스타일 */
+#btn-admin-open { position: absolute; top: 15px; right: 20px; font-size: 30px; background: none; border: none; cursor: pointer; transition: transform 0.2s; z-index: 20; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5)); }
+#btn-admin-open:active { transform: rotate(45deg) scale(0.9); }
+
+/* 관리자 팝업 배경 */
+#admin-popup { background: rgba(0,0,0,0.8); z-index: 999; }
+
+.login-box { background: #fff; padding: 30px; border-radius: 10px; text-align: center; display: flex; flex-direction: column; gap: 15px; width: 320px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); pointer-events: auto; }
 .login-box input, .login-box button { padding: 14px; font-size: 16px; border-radius: 5px; border: 1px solid #ccc; font-weight: bold; }
 #btn-login { background: #ef4444; color: white; border: none; cursor: pointer; }
 #btn-login:active { transform: scale(0.98); }
 #error-msg { color: red; font-size: 14px; }
 
-/* 인트로 로딩 화면 */
 #intro-screen { background: #000; flex-direction: column; z-index: 100; }
 .intro-logo { display: flex; flex-direction: column; align-items: center; opacity: 0; transition: opacity 0.8s; }
 .intro-logo.fade-in { opacity: 1; }
@@ -30,7 +34,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; background-color: #000
 .blink-text { font-size: 20px; color: #fff; margin-top: 30px; font-weight: bold; animation: blinker 1s ease-in-out infinite; cursor: pointer; }
 @keyframes blinker { 50% { opacity: 0; } }
 
-/* 아바타 생성 화면 (3D 모델은 뒤의 캔버스에 렌더링됨) */
 #avatar-container { background: rgba(0, 0, 0, 0.4); justify-content: flex-end; padding-bottom: 50px; flex-direction: column; }
 .avatar-box { background: rgba(255,255,255,0.95); padding: 25px; border-radius: 15px; text-align: center; width: 400px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); pointer-events: auto; }
 .color-picker { display: flex; gap: 15px; margin-bottom: 25px; justify-content: center; }
@@ -38,7 +41,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; background-color: #000
 .color-btn.active { border-color: #222; transform: scale(1.15); }
 #btn-create-avatar { background: #3b82f6; color: white; border: none; font-weight: bold; padding: 15px; font-size: 18px; border-radius: 8px; width: 100%; }
 
-/* 메인 게임 UI */
 #joystick-zone { position: absolute; bottom: 40px; left: 40px; width: 130px; height: 130px; background: rgba(0,0,0,0.3); border-radius: 50%; }
 #joystick-knob { position: absolute; top: 50%; left: 50%; width: 60px; height: 60px; background: rgba(255,255,255,0.9); border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 4px 10px rgba(0,0,0,0.5); }
 
@@ -47,13 +49,10 @@ html, body { width: 100%; height: 100%; overflow: hidden; background-color: #000
 .pointer-auto button { width: 70px; height: 70px; border-radius: 50%; border: 3px solid #fff; background: rgba(0,0,0,0.5); color: white; font-weight: bold; font-size: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.5); }
 #kart-controls-right button { font-size: 16px; width: 80px; height: 80px; }
 .pointer-auto button:active { background: rgba(255,255,255,0.5); transform: scale(0.95); }
-
 #btn-action { position: absolute; bottom: 140px; right: 50px; width: 80px; height: 80px; background: #f59e0b; font-size: 20px; }
 
-/* 3D 상의 닉네임 라벨 (JS에서 좌표 추적하여 투사) */
 .name-label { position: absolute; background: rgba(0,0,0,0.6); color: white; padding: 4px 8px; border-radius: 5px; font-size: 14px; font-weight: bold; transform: translate(-50%, -100%); pointer-events: none; white-space: nowrap; }
 
-/* 종료 팝업 */
 #exit-popup { background: rgba(0,0,0,0.8); z-index: 999; }
 .exit-box { background: #fff; padding: 30px; border-radius: 10px; text-align: center; }
 .exit-buttons { display: flex; justify-content: center; gap: 15px; margin-top: 20px; }
