@@ -1,13 +1,18 @@
-// 오락실에 등록된 게임 목록
+/**
+ * [로비 게임 등록 & 인수인계 규칙]
+ * - 버튼 순번에 따라 폴더 경로를 순차적으로 부여합니다.
+ *   (4번째: ./game4/, 5번째: ./game5/, 6번째: ./game6/ ...)
+ * - 신규 카드 CSS는 lobby.css를 건드리지 않고 lobby-cards.css(또는 추가 분할 CSS)에 작성합니다.
+ */
 const GAMES = [
   {
     id: 'game1',
     title: '평범한 낚시꾼이 지구를 지키는 용사가 된 건에 대하여',
     desc: '',
-    badge: 'DEMO',
+    badge: 'PLAY',
     theme: 'river-theme',
     path: './game1/',
-    active: true // game1 폴더 생성 후 true로 변경 예정
+    active: true
   },
   {
     id: 'game2',
@@ -16,7 +21,7 @@ const GAMES = [
     badge: 'PLAY',
     theme: 'racing-theme',
     path: './game2/',
-    active: true // 입장 가능하도록 활성화
+    active: true
   },
   {
     id: 'game3',
@@ -26,6 +31,24 @@ const GAMES = [
     theme: 'realsteel-theme',
     path: './game3/',
     active: true
+  },
+  {
+    id: 'game4',
+    title: '바우트',
+    desc: '',
+    badge: 'SOON',
+    theme: 'bout-theme',
+    path: './game4/',
+    active: false
+  },
+  {
+    id: 'game5',
+    title: '다크폴',
+    desc: '',
+    badge: 'SOON',
+    theme: 'darkfall-theme',
+    path: './game5/',
+    active: false
   }
 ];
 
@@ -47,7 +70,7 @@ GAMES.forEach(game => {
     if (game.active) {
       window.location.href = game.path;
     } else {
-      alert('🎣 [데모 준비중] 곧 출조합니다! game1 폴더를 만들면 바로 입장됩니다.');
+      alert(`🚧 [${game.title}] 준비 중입니다! 곧 오픈됩니다.`);
     }
   });
 
