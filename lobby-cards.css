@@ -1,0 +1,177 @@
+/* ====================================================================
+   로비 확장 카드 전용 스타일시트 (개정안 1조 - 300줄 분할 원칙 준수)
+   - 기존 lobby.css를 보존하고 신규 카드(game4~) 및 전체 스크롤을 담당
+   ==================================================================== */
+
+/* 버튼 증가 시 화면 전체 자연 스크롤 보장 */
+html, body {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+#arcade-container {
+  min-height: 100dvh;
+  padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+}
+
+/* ====================================================================
+   🚀 GAME 04 전용: 바우트 (B.O.U.T. — 우주 행성전 + 무한변신 메카 에너지)
+   ==================================================================== */
+.game-card.bout-theme {
+  background:
+    radial-gradient(circle at 72% 50%, rgba(34, 211, 238, 0.34) 0%, rgba(34, 211, 238, 0) 48%),
+    radial-gradient(circle at 22% 18%, rgba(250, 204, 21, 0.22) 0%, rgba(250, 204, 21, 0) 46%),
+    repeating-linear-gradient(
+      -25deg,
+      rgba(56, 189, 248, 0.04) 0px,
+      rgba(56, 189, 248, 0.04) 2px,
+      transparent 2px,
+      transparent 10px
+    ),
+    linear-gradient(122deg, #05081d 0%, #10194b 44%, #1a2468 74%, #0b2c4d 100%);
+  border: 2px solid #22d3ee;
+  box-shadow:
+    0 8px 24px rgba(14, 165, 233, 0.36),
+    inset 0 1px 0 rgba(165, 243, 252, 0.5),
+    inset 0 -2px 14px rgba(250, 204, 21, 0.22);
+}
+
+/* 우주 행성 궤도 · 변신 육각 코어 링 · 하이퍼슈트 메카 실루엣 SVG */
+.game-card.bout-theme::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 92' preserveAspectRatio='xMaxYMid slice'%3E%3Cdefs%3E%3CradialGradient id='planet' cx='30%25' cy='30%25' r='70%25'%3E%3Cstop offset='0%25' stop-color='%2338bdf8' stop-opacity='0.45'/%3E%3Cstop offset='100%25' stop-color='%231e1b4b' stop-opacity='0.05'/%3E%3C/radialGradient%3E%3CradialGradient id='core' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%23fef08a' stop-opacity='0.95'/%3E%3Cstop offset='40%25' stop-color='%2322d3ee' stop-opacity='0.55'/%3E%3Cstop offset='100%25' stop-color='%2322d3ee' stop-opacity='0'/%3E%3C/radialGradient%3E%3ClinearGradient id='beam' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0%25' stop-color='%23facc15' stop-opacity='0'/%3E%3Cstop offset='50%25' stop-color='%23facc15' stop-opacity='0.85'/%3E%3Cstop offset='100%25' stop-color='%2322d3ee' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='34' cy='84' r='52' fill='url(%23planet)'/%3E%3Cellipse cx='34' cy='84' rx='76' ry='14' transform='rotate(-14 34 84)' fill='none' stroke='%2367e8f9' stroke-width='1.2' opacity='0.32'/%3E%3Cg fill='%23e0f2fe' opacity='0.75'%3E%3Ccircle cx='120' cy='16' r='1.3'/%3E%3Ccircle cx='158' cy='28' r='1'/%3E%3Ccircle cx='192' cy='14' r='1.6'/%3E%3Ccircle cx='226' cy='72' r='1.2'/%3E%3Ccircle cx='146' cy='76' r='1.4'/%3E%3Ccircle cx='366' cy='18' r='1.5'/%3E%3C/g%3E%3Ccircle cx='278' cy='46' r='34' fill='url(%23core)' opacity='0.75'/%3E%3Cpolygon points='278,10 309,28 309,64 278,82 247,64 247,28' fill='none' stroke='%2322d3ee' stroke-width='1.4' opacity='0.55'/%3E%3Cpolygon points='278,18 302,32 302,60 278,74 254,60 254,32' fill='none' stroke='%23facc15' stroke-width='1.1' opacity='0.65'/%3E%3Cg fill='%230c1438' stroke='%2367e8f9' stroke-width='1.5'%3E%3Cpath d='M254 24 L220 12 L236 36 L256 40 Z' fill='%2316225a' stroke='%23facc15' stroke-width='1.4'/%3E%3Cpath d='M302 24 L344 10 L324 38 L300 40 Z' fill='%2316225a' stroke='%2322d3ee' stroke-width='1.4'/%3E%3Cpath d='M267 16 L289 16 L293 27 L278 31 L263 27 Z'/%3E%3Cpath d='M258 31 L298 31 L304 54 L278 64 L252 54 Z'/%3E%3Cpath d='M252 34 L236 52 L248 64 L260 52 Z' stroke='%23facc15'/%3E%3Cpath d='M304 34 L322 50 L310 64 L296 52 Z' stroke='%2322d3ee'/%3E%3Cpath d='M263 60 L256 84 L272 84 L276 64 Z'/%3E%3Cpath d='M293 60 L300 84 L284 84 L280 64 Z'/%3E%3C/g%3E%3Cpolygon points='267,20 289,20 286,24 270,24' fill='%23facc15'/%3E%3Ccircle cx='278' cy='45' r='5.5' fill='%2322d3ee'/%3E%3Ccircle cx='278' cy='45' r='2.5' fill='%23fef9c3'/%3E%3Crect x='130' y='21' width='120' height='1.6' fill='url(%23beam)' opacity='0.75'/%3E%3Crect x='155' y='71' width='145' height='1.8' fill='url(%23beam)' opacity='0.7'/%3E%3Crect x='0' y='87' width='400' height='5' fill='%23030617' opacity='0.7'/%3E%3Crect x='0' y='86' width='220' height='2' fill='%2322d3ee' opacity='0.85'/%3E%3Crect x='220' y='86' width='180' height='2' fill='%23facc15' opacity='0.85'/%3E%3C/svg%3E");
+  background-size: cover;
+  background-position: right center;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* 하이테크 변신 에너지 스캔 광택 */
+.game-card.bout-theme::after {
+  content: "";
+  position: absolute;
+  top: -20%;
+  left: -45%;
+  width: 38%;
+  height: 140%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(103, 232, 249, 0.14) 45%,
+    rgba(254, 240, 138, 0.24) 52%,
+    transparent 100%
+  );
+  transform: skewX(-24deg);
+  animation: boutSweep 4.2s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 1;
+}
+
+@keyframes boutSweep {
+  0%, 15% { transform: translateX(0) skewX(-24deg); opacity: 0; }
+  30% { opacity: 1; }
+  60% { transform: translateX(460%) skewX(-24deg); opacity: 0.9; }
+  70%, 100% { transform: translateX(460%) skewX(-24deg); opacity: 0; }
+}
+
+.game-card.bout-theme .game-info h2 {
+  font-size: 34px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 1px;
+  line-height: 1;
+  margin-bottom: 0;
+  color: #ffffff;
+  text-shadow:
+    2px 2px 0px #0b1136,
+    4px 4px 0px #0284c7,
+    -1px -1px 0px rgba(250, 204, 21, 0.78),
+    0 0 18px rgba(34, 211, 238, 0.85);
+}
+
+.game-card.bout-theme .game-badge.soon {
+  background: linear-gradient(135deg, rgba(8, 17, 54, 0.92) 0%, rgba(14, 116, 144, 0.85) 100%);
+  color: #fef08a;
+  border: 1px solid rgba(34, 211, 238, 0.8);
+  letter-spacing: 0.8px;
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.45);
+}
+
+/* ====================================================================
+   ⚔️ GAME 05 전용: 다크폴 (Darkfall — 핏빛 황혼 · 폐허 성채 · 대검 & 불티)
+   ==================================================================== */
+.game-card.darkfall-theme {
+  background:
+    radial-gradient(circle at 75% 36%, rgba(220, 38, 38, 0.42) 0%, rgba(153, 27, 27, 0.14) 38%, transparent 62%),
+    radial-gradient(circle at 18% 82%, rgba(234, 88, 12, 0.25) 0%, transparent 48%),
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.018) 0px,
+      rgba(255, 255, 255, 0.018) 1px,
+      transparent 1px,
+      transparent 7px
+    ),
+    linear-gradient(118deg, #070407 0%, #19070c 46%, #2f0b10 78%, #160908 100%);
+  border: 2px solid #b91c1c;
+  box-shadow:
+    0 8px 24px rgba(153, 27, 27, 0.42),
+    inset 0 1px 0 rgba(252, 165, 165, 0.28),
+    inset 0 -3px 16px rgba(234, 88, 12, 0.34);
+}
+
+/* 블러드 문 · 무너진 공성 성채 · 대지에 꽂힌 대검 & 흩날리는 불티 SVG */
+.game-card.darkfall-theme::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 92' preserveAspectRatio='xMaxYMid slice'%3E%3Cdefs%3E%3CradialGradient id='bmoon' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%23fecaca' stop-opacity='0.9'/%3E%3Cstop offset='42%25' stop-color='%23dc2626' stop-opacity='0.78'/%3E%3Cstop offset='100%25' stop-color='%237f1d1d' stop-opacity='0'/%3E%3C/radialGradient%3E%3ClinearGradient id='blade' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23e2e8f0'/%3E%3Cstop offset='50%25' stop-color='%2394a3b8'/%3E%3Cstop offset='100%25' stop-color='%23334155'/%3E%3C/linearGradient%3E%3ClinearGradient id='lava' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0%25' stop-color='%237f1d1d' stop-opacity='0.4'/%3E%3Cstop offset='55%25' stop-color='%23ea580c' stop-opacity='0.9'/%3E%3Cstop offset='100%25' stop-color='%23facc15' stop-opacity='0.85'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='286' cy='34' r='34' fill='url(%23bmoon)'/%3E%3Ccircle cx='286' cy='34' r='17' fill='%23991b1b' opacity='0.75'/%3E%3Cpath d='M165 92 L165 56 L174 56 L174 63 L182 63 L182 54 L191 54 L191 68 L206 68 L206 42 L214 34 L222 42 L222 65 L238 65 L238 50 L248 50 L248 70 L328 70 L328 46 L336 38 L344 46 L344 62 L358 62 L358 52 L370 52 L370 92 Z' fill='%230c0508' opacity='0.92'/%3E%3Cpath d='M0 92 L45 78 L112 85 L188 76 L262 84 L334 74 L400 84 L400 92 Z' fill='%23050204'/%3E%3Cg transform='rotate(11 286 52)'%3E%3Cpolygon points='286,9 290,26 289,76 286,86 283,76 282,26' fill='url(%23blade)' stroke='%230f172a' stroke-width='0.9'/%3E%3Cline x1='286' y1='18' x2='286' y2='74' stroke='%23f8fafc' stroke-width='0.9' opacity='0.75'/%3E%3Cpath d='M270 28 L302 28 L298 33 L274 33 Z' fill='%23451a03' stroke='%23f59e0b' stroke-width='1'/%3E%3Crect x='284' y='15' width='4' height='13' fill='%23292524'/%3E%3Ccircle cx='286' cy='13' r='3.2' fill='%23dc2626' stroke='%23fbbf24' stroke-width='0.9'/%3E%3C/g%3E%3Cg fill='%23fb923c'%3E%3Ccircle cx='236' cy='72' r='1.8' opacity='0.9'/%3E%3Ccircle cx='252' cy='58' r='1.4' opacity='0.8'/%3E%3Ccircle cx='268' cy='76' r='2.1' fill='%23fde047' opacity='0.9'/%3E%3Ccircle cx='306' cy='64' r='1.6' opacity='0.85'/%3E%3Ccircle cx='320' cy='46' r='1.3' fill='%23fef08a' opacity='0.8'/%3E%3Ccircle cx='214' cy='28' r='1.2' opacity='0.65'/%3E%3Ccircle cx='182' cy='66' r='1.5' opacity='0.7'/%3E%3Ccircle cx='354' cy='34' r='1.4' fill='%23f87171' opacity='0.75'/%3E%3C/g%3E%3Crect x='0' y='88' width='400' height='4' fill='%23050204'/%3E%3Crect x='0' y='87' width='400' height='2' fill='url(%23lava)'/%3E%3C/svg%3E");
+  background-size: cover;
+  background-position: right center;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* 잿더미 · 핏빛 화염 맥동 글로우 */
+.game-card.darkfall-theme::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at 72% 100%,
+    rgba(234, 88, 12, 0.36) 0%,
+    rgba(220, 38, 38, 0.16) 42%,
+    transparent 72%
+  );
+  animation: darkfallPulse 3.2s ease-in-out infinite alternate;
+  pointer-events: none;
+  z-index: 1;
+}
+
+@keyframes darkfallPulse {
+  from { opacity: 0.45; }
+  to { opacity: 1; }
+}
+
+.game-card.darkfall-theme .game-info h2 {
+  font-size: 34px;
+  font-weight: 900;
+  letter-spacing: 2.5px;
+  line-height: 1;
+  margin-bottom: 0;
+  color: #fff1f2;
+  text-shadow:
+    2px 3px 0px #1c0508,
+    -1px -1px 0px rgba(251, 146, 60, 0.65),
+    0 0 14px rgba(220, 38, 38, 0.9),
+    0 0 26px rgba(234, 88, 12, 0.55);
+}
+
+.game-card.darkfall-theme .game-badge.soon {
+  background: linear-gradient(135deg, rgba(24, 6, 10, 0.94) 0%, rgba(127, 29, 29, 0.9) 100%);
+  color: #fed7aa;
+  border: 1px solid rgba(248, 113, 113, 0.72);
+  letter-spacing: 0.8px;
+  box-shadow: 0 0 12px rgba(220, 38, 38, 0.48);
+}
