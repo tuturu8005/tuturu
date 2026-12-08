@@ -14,6 +14,27 @@
   </script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <link rel="stylesheet" href="./style.css" />
+  <style>
+    .btn-date-entry {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      width: 100%; margin-top: 10px; padding: 13px 16px; border-radius: 13px;
+      text-decoration: none; font-size: 14.5px; font-weight: 900; color: #fff;
+      background: linear-gradient(135deg, #ec4899, #8b5cf6 58%, #06b6d4);
+      box-shadow: 0 10px 26px rgba(236, 72, 153, 0.38);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+    .btn-date-entry:active { transform: scale(0.97); }
+    .btn-date-badge {
+      font-size: 10px; padding: 2px 7px; border-radius: 999px;
+      background: rgba(255,255,255,0.22); letter-spacing: 0.04em;
+    }
+    .pill-btn.date-pill {
+      text-decoration: none;
+      background: linear-gradient(135deg, rgba(236,72,153,0.42), rgba(139,92,246,0.42));
+      border-color: rgba(244,114,182,0.65); color: #fdf2f8;
+    }
+  </style>
 </head>
 <body>
   <div id="canvas-wrap"></div>
@@ -30,10 +51,14 @@
 
     <div id="start-overlay" class="overlay">
       <div class="card">
-        <div class="card-badge">LOTTE HOTEL SEOUL · SUITE 3416</div>
+        <div class="card-badge">REAL STEEL ONLINE · ROBOT ARENA</div>
         <div class="card-title">리얼 스틸 온라인</div>
-        <div class="card-desc">평생 운 다 써서 로또 1등 됐는데 실수령 3억?!<br/>억대 실존 로봇 리얼 격투기</div>
-        <button id="btn-play" class="btn-primary">▶ 게임 시작</button>
+        <div class="card-desc">평생 운 다 써서 로또 1등 됐는데 실수령 3억?!<br/>억대 실존 로봇 리얼 격투기 &amp; 로봇 소개팅 미연시</div>
+        <button id="btn-play" class="btn-primary">▶ 격투 본편 시작</button>
+        <a href="./date.html" class="btn-date-entry">
+          <span>💘 소개팅 (STEEL HEART)</span>
+          <span class="btn-date-badge">미연시</span>
+        </a>
       </div>
     </div>
 
@@ -87,16 +112,17 @@
     </div>
   </div>
 
-  <!-- ========== 2. 3416호 작업실 HUD ========== -->
+  <!-- ========== 2. 작업실 HUD ========== -->
   <div id="workshop-hud" class="hidden">
     <div class="ws-top">
       <div class="ws-brand">
-        <div class="ws-loc">SUITE 3416 작업실</div>
+        <div class="ws-loc">ROBOT GARAGE</div>
         <div class="ws-cash num" id="ws-cash">₩199,680,000</div>
         <div class="ws-debt num hidden" id="ws-debt">리스 부채: ₩0</div>
       </div>
       <div class="ws-top-tools">
         <a href="../index.html" class="pill-btn" style="text-decoration:none;">← 로비</a>
+        <a href="./date.html" class="pill-btn date-pill">💘 소개팅</a>
         <button class="pill-btn active" id="btn-ws-light">💡 조명 ON</button>
         <button class="pill-btn" id="btn-cam-full">📷 전체</button>
         <button class="pill-btn" id="btn-cam-hand">🖐️ 핸드</button>
