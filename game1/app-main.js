@@ -984,16 +984,36 @@ if ($("milestone-modal")) $("milestone-modal").onclick = (e) => { if (e.target.i
 
 
 // =========================================================================
-// 7. 전역 뒤로가기 네비게이션 (어디서든 직전 화면 복귀 · 메인 홈에서 게임 UI 종료 팝업 → 로비)
+// 7. 전역 뒤로가기 네비게이션 (크롬 History Intervention 우회 · 직전 화면 복귀 · 메인 종료 팝업 → 로비)
 // =========================================================================
 let exitingToLobby = false;
 let exitConfirmOpen = false;
+let guardDepth = 0;
+let lastGuardPushAt = 0;
+const MAX_GUARD_DEPTH = 8;
 
-function armBackGuard() {
+const NAV_PUSH_IDS = new Set([
+  "btn-login", "btn-open-map", "btn-enter-sea", "btn-open-avatar",
+  "btn-v12-bat", "btn-open-rank", "btn-open-profile", "btn-home-menu",
+  "btn-open-codex", "btn-open-patch", "btn-home-patch",
+  "pin-west", "pin-east", "btn-home-admin"
+]);
+
+try {
+  history.replaceState({ tuturuGuard: "base", depth: 0 }, "");
+} catch (_) {}
+
+function pushUserActivatedGuard(forceDepthPush = false) {
+  if (exitingToLobby) return;
+  const now = Date.now();
+  if (!forceDepthPush && guardDepth >= 1) return;
+  if (guardDepth >= MAX_GUARD_DEPTH) return;
+  if (forceDepthPush && now - lastGuardPushAt < 220 && guardDepth >= 1) return;
   try {
-    if (!history.state || !history.state.tuturuGuard) {
-      history.pushState({ tuturuGuard: true }, "");
-    }
+    const nextDepth = guardDepth + 1;
+    history.pushState({ tuturuGuard: "armed", depth: nextDepth }, "");
+    guardDepth = nextDepth;
+    lastGuardPushAt = now;
   } catch (_) {}
 }
 
@@ -1016,16 +1036,16 @@ async function promptExitToLobby() {
       exitingToLobby = true;
       try { leaveSea(); } catch (_) {}
       try { stopBgm(); } catch (_) {}
-      window.location.href = "../index.html";
+      window.location.replace("../index.html");
     }
   } finally {
     exitConfirmOpen = false;
   }
 }
 
-function handleHardwareBack() {
+function handleHardwareBack(e) {
   if (exitingToLobby) return;
-  try { history.pushState({ tuturuGuard: true }, ""); } catch (_) {}
+  guardDepth = (e && e.state && typeof e.state.depth === "number") ? e.state.depth : 0;
 
   // 1) 최상위 시스템 모달(확인/알림) 열려 있으면 닫기
   if (isVisibleEl("sys-modal")) {
@@ -1102,6 +1122,12 @@ function handleHardwareBack() {
   promptExitToLobby();
 }
 
-armBackGuard();
-window.addEventListener("pointerdown", armBackGuard, { passive: true });
+// 반드시 실제 유저 터치/클릭 이벤트 내부에서만 pushState 실행 (모바일 크롬 뒤로가기 스킵 방지)
+window.addEventListener("click", (e) => {
+  const hit = e.target && e.target.closest ? e.target.closest("button, [id]") : null;
+  const isNavPush = !!(hit && hit.id && NAV_PUSH_IDS.has(hit.id));
+  pushUserActivatedGuard(isNavPush);
+}, { capture: true, passive: true });
+window.addEventListener("touchend", () => pushUserActivatedGuard(false), { capture: true, passive: true });
+window.addEventListener("keydown", () => pushUserActivatedGuard(false), { capture: true, passive: true });
 window.addEventListener("popstate", handleHardwareBack);
