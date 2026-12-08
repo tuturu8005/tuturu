@@ -43,15 +43,27 @@ function playHorrorSound(isBanish = false, region = "west") {
 
 export function runSuctionSequence(isAmbush, onEnter, region = "west") {
   const screen = $("screen-sea"), ov = $("suction-overlay"), txt = $("suction-text");
+  const vtx = ov ? ov.querySelector(".suction-vortex") : null;
   playHorrorSound(false, region);
-  ov.classList.remove("hidden");
+  if (ov) {
+    ov.classList.remove("hidden", "phase-deep");
+    ov.classList.toggle("east-theme", region === "east");
+    // 1단계: 중앙을 투명하게 비워 3D 캐릭터가 발밑 소용돌이로 회전 침강하는 모션이 생생히 보이게!
+    ov.style.background = region === "east"
+      ? "radial-gradient(circle, rgba(14,165,233,0.04) 26%, rgba(2,24,43,0.72) 86%)"
+      : "radial-gradient(circle, rgba(136,19,55,0.06) 24%, rgba(2,6,23,0.74) 84%)";
+  }
+  if (vtx) {
+    vtx.style.borderColor = region === "east" ? "#38bdf8" : "#f43f5e";
+    vtx.style.boxShadow = region === "east"
+      ? "0 0 46px #0ea5e9, inset 0 0 34px rgba(2,24,43,0.7)"
+      : "0 0 50px #e11d48, inset 0 0 40px #000";
+  }
   if (region === "east") {
-    ov.style.background = "radial-gradient(circle, rgba(14,165,233,0.22) 10%, rgba(2,24,43,0.94) 85%)";
     txt.style.color = "#e0f2fe";
     txt.style.textShadow = "0 0 22px #38bdf8, 0 0 12px #0284c7";
     txt.textContent = isAmbush ? "❄️ 심해 해구에서 극한의 한기가 치솟는다..." : "❄️ 파도가 얼어붙는다... 백야의 빙해구가 열린다!";
   } else {
-    ov.style.background = "";
     txt.style.color = "";
     txt.style.textShadow = "";
     screen.classList.add("horror-flash");
@@ -60,13 +72,14 @@ export function runSuctionSequence(isAmbush, onEnter, region = "west") {
 
   setTimeout(() => {
     txt.textContent = region === "east" ? "❄️ 백 야 의  빙 해 구 로  침 잠 한 다 !" : "혼 돈 으 로  빨 려  들 어 간 다 !";
+    if (ov) ov.classList.add("phase-deep");
     screen.classList.add("world-sucking");
-  }, 600);
+  }, 750);
   setTimeout(() => {
     screen.classList.remove("horror-flash", "world-sucking");
-    ov.classList.add("hidden");
+    if (ov) { ov.classList.remove("phase-deep", "east-theme"); ov.classList.add("hidden"); }
     onEnter();
-  }, 1850);
+  }, 1950);
 }
 
 export function runBanishSequence(onReturn, reason, region = "west") {

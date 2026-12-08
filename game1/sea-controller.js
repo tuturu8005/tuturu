@@ -29,7 +29,7 @@ let chaosIdleSec = 0, chaosBiteSec = 0;
 const chaosState = { biting: false, tension: 0 };
 
 const joy = { x: 0, y: 0 }, keys = {};
-const me = { nick: "", x: -8.5, z: 0.5, rot: Math.PI, walk: 0, swordLv: 0, chat: "", anim: "", animStart: 0, animDur: 600, animT: 0, catchCol: 0x38bdf8 };
+const me = { nick: "", x: -8.5, z: 0.5, rot: Math.PI, walk: 0, swordLv: 0, chat: "", anim: "", animStart: 0, animDur: 600, animT: 0, catchCol: 0x38bdf8, sucking: false, suckStart: 0, suckT: 0 };
 const bobber = { active: false, x: -8.5, golden: false, biting: false };
 const remotes = new Map();
 
@@ -164,7 +164,7 @@ function sendPacket(vx, vz, force = false) {
   const pkt = {
     n: curUser.nickname, x: +me.x.toFixed(2), z: +me.z.toFixed(2),
     vx: +vx.toFixed(2), vz: +vz.toFixed(2), r: +me.rot.toFixed(2),
-    cast: bobber.active ? 1 : 0, fever: chaosMode ? 1 : 0,
+    cast: bobber.active ? 1 : 0, fever: chaosMode ? 1 : 0, suck: me.sucking ? 1 : 0,
     an: me.anim || "", ant: me.anim ? me.animStart : 0,
     lv: curUser.swordLevel || 0, sw: curUser.sword || null,
     av: curUser.avatar || DEFAULT_AVATAR, chat: me.chat || "", t: Date.now() + timeOffset
@@ -207,9 +207,12 @@ function connectMultiplayer() {
     const prev = remotes.get(k);
     const animChanged = d.an && (!prev || prev.ant !== d.ant);
     if (!prev) {
-      remotes.set(k, { n: d.n || k, x: d.x || 0, z: d.z || 0, rx: d.x || 0, rz: d.z || 0, vx: d.vx || 0, vz: d.vz || 0, rot: d.r || 0, cast: !!d.cast, fever: !!d.fever, anim: d.an || "", ant: d.ant || 0, animT: 0, lv: d.lv || 0, sw: d.sw, av: d.av, chat: d.chat || "", walk: 0, t: d.t || Date.now() });
+      remotes.set(k, { n: d.n || k, x: d.x || 0, z: d.z || 0, rx: d.x || 0, rz: d.z || 0, vx: d.vx || 0, vz: d.vz || 0, rot: d.r || 0, cast: !!d.cast, fever: !!d.fever, suck: !!d.suck, suckT: 0, anim: d.an || "", ant: d.ant || 0, animT: 0, lv: d.lv || 0, sw: d.sw, av: d.av, chat: d.chat || "", walk: 0, t: d.t || Date.now() });
     } else {
-      Object.assign(prev, { rx: d.x || 0, rz: d.z || 0, vx: d.vx || 0, vz: d.vz || 0, rot: d.r || 0, cast: !!d.cast, fever: !!d.fever, lv: d.lv || 0, sw: d.sw, av: d.av, chat: d.chat || "", t: d.t || Date.now() });
+      const wasSuck = !!prev.suck;
+      Object.assign(prev, { rx: d.x || 0, rz: d.z || 0, vx: d.vx || 0, vz: d.vz || 0, rot: d.r || 0, cast: !!d.cast, fever: !!d.fever, suck: !!d.suck, lv: d.lv || 0, sw: d.sw, av: d.av, chat: d.chat || "", t: d.t || Date.now() });
+      if (!wasSuck && prev.suck) prev.suckT = 0;
+      if (!prev.suck) prev.suckT = 0;
       if (animChanged) { prev.anim = d.an; prev.ant = d.ant; prev.animT = 0; }
     }
     refreshSeaUI();
@@ -239,17 +242,20 @@ function connectMultiplayer() {
 function triggerChaosFever(isAmbush = false, isGroupWave = false) {
   if (chaosMode || transitioning || !active) return;
   transitioning = true; clearFishTimers();
-  bobber.active = false; bobber.golden = false; bobber.biting = false; me.anim = "";
+  bobber.active = false; bobber.golden = false; bobber.biting = false; me.anim = ""; me.sucking = false; me.suckT = 0;
+  me.sucking = true; me.suckStart = performance.now(); me.suckT = 0;
+  sendPacket(0, 0, true);
   if (!isGroupWave) {
     personalFever = 0;
     addDoc(collection(db, feedColName()), { type: "fever", nickname: curUser.nickname, createdAt: Date.now() }).catch(() => {});
   }
 
   runSuctionSequence(isAmbush, () => {
+    me.sucking = false; me.suckT = 0;
     chaosMode = true; transitioning = false; chaosStreak = 0; chaosQuizRound = 0; quizOpen = false;
     chaosIdleSec = 0; chaosBiteSec = 0; chaosState.biting = false; chaosState.tension = 0;
     sea3d.setChaosMode(true);
-    startSeaBgm("chaos");
+    startSeaBgm("chaos", curRegion);
     setChaosWarn("");
     $("btn-sea-cast").className = "btn chaos-btn cast-btn";
     $("btn-sea-cast").textContent = curRegion === "east" ? "❄️ 빙해 투척" : "🌀 차원 투척";
@@ -272,7 +278,7 @@ function exitChaosFever(reason) {
   runBanishSequence(() => {
     chaosMode = false; transitioning = false;
     sea3d.setChaosMode(false);
-    if (active) startSeaBgm("normal");
+    if (active) startSeaBgm("normal", curRegion);
     $("btn-sea-cast").className = "btn sea cast-btn";
     $("btn-sea-cast").textContent = "🎣 찌 던지기";
     logSea(`🌊 현실 ${seaLabel()}으로 복귀했습니다! (전리품·골드 모두 유지)`);
@@ -449,6 +455,7 @@ function syncSeaChatFoldUI() {
     if (!seaChatFolded && btn && chatLog) {
       btn.style.top = `${chatLog.offsetTop + 4}px`;
     }
+    if (sea3d) sea3d.resize();
   });
 
   if (!seaChatFolded && chatLog) {
@@ -543,7 +550,7 @@ export function enterSea(user, onExit, region = "west") {
   onExitCb = onExit; active = true; pingMs = 0; chaosMode = false; transitioning = false; quizOpen = false;
   chaosIdleSec = 0; chaosBiteSec = 0; chaosQuizRound = 0;
   bobber.active = false; bobber.golden = false; bobber.biting = false;
-  me.nick = user.nickname; me.swordLv = user.swordLevel || 0; me.anim = ""; me.chat = "";
+  me.nick = user.nickname; me.swordLv = user.swordLevel || 0; me.anim = ""; me.chat = ""; me.sucking = false; me.suckT = 0;
   me.x = curRegion === "east" ? (Math.random() - 0.5) * 3 : -8.5 + (Math.random() - 0.5) * 3;
   me.z = 0.6; me.rot = Math.PI;
   lastZoneId = getSeaZone(me.x, curRegion).id;
@@ -554,7 +561,7 @@ export function enterSea(user, onExit, region = "west") {
   sea3d.setChaosMode(false);
   sea3d.setMyVisual(user.avatar || DEFAULT_AVATAR, user.swordLevel || 0, user.sword || null);
   sea3d.resize();
-  startSeaBgm("normal");
+  startSeaBgm("normal", curRegion);
   setChaosWarn("");
   $("btn-sea-cast").className = "btn sea cast-btn"; $("btn-sea-cast").textContent = "🎣 찌 던지기";
   $("sea-tension-box").classList.add("hidden");
@@ -568,6 +575,7 @@ export function enterSea(user, onExit, region = "west") {
     rafId = requestAnimationFrame(loop);
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (me.anim) { me.animT = (now - me.animStart) / me.animDur; if (me.animT >= 1) { me.anim = ""; me.animT = 0; } }
+    if (me.sucking) { me.suckT = Math.min(1, (now - me.suckStart) / 1850); }
 
     if (chaosMode && !transitioning && !quizOpen) {
       if (chaosState.biting) {
@@ -597,7 +605,7 @@ export function enterSea(user, onExit, region = "west") {
     const iy = jMag > moveThresh ? joy.y : ky;
     const zone = getSeaZone(me.x, curRegion), spd = 4.4 * zone.speed, vx = ix * spd, vz = iy * spd;
 
-    if (Math.hypot(vx, vz) > 0.14 && !quizOpen) {
+    if (Math.hypot(vx, vz) > 0.14 && !quizOpen && !me.sucking) {
       if (bobber.active && !chaosMode) {
         clearFishTimers(); bobber.active = false; bobber.biting = false; me.anim = "";
         $("btn-sea-cast").className = "btn sea cast-btn"; $("btn-sea-cast").textContent = "🎣 찌 던지기";
@@ -621,6 +629,7 @@ export function enterSea(user, onExit, region = "west") {
       p.x += (tx - p.x) * alpha; p.z += (tz - p.z) * alpha;
       p.walk = Math.hypot(p.vx, p.vz) > 0.2 || Math.hypot(tx - p.x, tz - p.z) > 0.06 ? (p.walk || 0) + dt * 12 : 0;
       if (p.anim) { p.animT = (p.animT || 0) + dt / (p.anim === "yank" ? 0.95 : 0.6); if (p.animT >= 1) { p.anim = ""; p.animT = 0; } }
+      if (p.suck) { p.suckT = Math.min(1, (p.suckT || 0) + dt / 1.85); }
     });
     sea3d.render(now / 1000, dt, me, bobber, remotes);
   };

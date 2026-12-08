@@ -11,7 +11,7 @@ import { enterSea, leaveSea } from "./sea-controller.js";
 import { SEA_FISH, MUD_FISH, EAST_SEA_FISH, EAST_PIER_FISH, EAST_BEACH_FISH } from "./fish-data.js";
 import { ABYSS_LOOT, EAST_ABYSS_LOOT } from "./chaos-fever.js";
 import { APP_VERSION, renderPatchNotes, showConfirm, showAlert, watchLiveVersion, publishLiveVersion } from "./patch-notes.js";
-import { playHammerHit, playEnhanceResult, playRerollTick, toggleMute, syncMuteButtons } from "./sound-engine.js";
+import { playHammerHit, playEnhanceResult, playRerollTick, toggleMute, syncMuteButtons, startBgm } from "./sound-engine.js";
 import { initSocialSystem, setMyActivity } from "./v12-social.js";
 import { openBattleHub, launchRealTimeMatch, refreshBattleLobbyIfOpen, checkPendingRealDuelPenalty } from "./v12-battle.js";
 
@@ -31,13 +31,13 @@ const viewer = createStageViewer();
 let isFirstAvatar = false, isLoggedIn = false, busy = false, rankMode = "max", codexTab = "fish";
 let rerollCdUntil = 0, rerollCdTimer = null;
 let adminUnlocked = false, adminUsersCache = [];
-let westSeaCnt = 0, eastSeaCnt = 0;
+let westSeaCnt = 0, eastSeaCnt = 0, southSeaCnt = 0;
 let user = {
   nickname: "용사", gold: 100000, rodLevel: 1, bagCap: 50,
   swordLevel: 0, maxSword: 0, sword: null, avatar: null,
   basket: [], fishCodex: {}, bigFish: null, swordCodex: {},
   battleStats: { wins: 0, losses: 0, streak: 0, bestStreak: 0, rating: 1000, realWins: 0, realLosses: 0 },
-  aiDaily: { date: "", count: 0 }, advMaxStage: 0, advCleared: {}, activeRealDuel: null
+  aiDaily: { date: "", count: 0 }, attendance: { lastDate: "", streak: 0, maxStreak: 0, totalDays: 0, milestoneAt: "" }, advMaxStage: 0, advCleared: {}, activeRealDuel: null
 };
 let draftAvatar = { ...DEFAULT_AVATAR };
 
@@ -398,7 +398,8 @@ function startRerollCooldown() {
 
 function syncHomeSeaCount() {
   const el = $("home-sea-cnt");
-  if (el) el.textContent = `서해 ${westSeaCnt}명 · 동해 ${eastSeaCnt}명`;
+  const total = westSeaCnt + eastSeaCnt + southSeaCnt;
+  if (el) el.textContent = `현재 ${total}명 접속중`;
 }
 
 watchLiveVersion();
@@ -408,6 +409,10 @@ onValue(ref(rtdb, "rooms/west_sea/players"), (snap) => {
 });
 onValue(ref(rtdb, "rooms/east_sea/players"), (snap) => {
   eastSeaCnt = snap.exists() ? Object.keys(snap.val()).length : 0;
+  syncHomeSeaCount();
+});
+onValue(ref(rtdb, "rooms/south_sea/players"), (snap) => {
+  southSeaCnt = snap.exists() ? Object.keys(snap.val()).length : 0;
   syncHomeSeaCount();
 });
 
@@ -506,7 +511,7 @@ function syncAvatarUI() {
   document.querySelectorAll(".sp-btn").forEach((b) => b.classList.toggle("on", b.dataset.id === draftAvatar.species));
   document.querySelectorAll(".col-dot").forEach((b) => b.classList.toggle("on", b.dataset.col === draftAvatar.color));
   document.querySelectorAll(".hat-chip").forEach((b) => b.classList.toggle("on", b.dataset.hat === draftAvatar.hat));
-  viewer.setAvatar(draftAvatar, user.swordLevel || 0);
+  viewer.setAvatar(draftAvatar, user.swordLevel || 0, user.sword || null, "default");
 }
 function openAvatarEditor(isFirst) {
   closeHomeMenu();
@@ -538,7 +543,9 @@ function openHome() {
   mountHomeStageButtons();
   renderSwordStage($("sword-stage"), user.swordLevel || 0, user.sword);
   refreshHomeUI();
+  syncProfileRedDot();
   setMyActivity("검 강화 중");
+  startBgm("home");
 }
 function setLog(msg, cls = "") {
   const el = $("enhance-log");
@@ -782,3 +789,188 @@ initKoreaMap((region = "west") => {
   setMyActivity(region === "east" ? "🌅 동해안 낚시터" : "🎣 서해안 낚시터");
   enterSea(user, () => { leaveSea(); openHome(); }, region);
 });
+
+
+// =========================================================================
+// 6. 내 정보 (3D 검 든 아바타 · 최고 기록 · 매일 50,000G 출석체크 · 히든 연속 기록)
+// =========================================================================
+const DAILY_ATT_REWARD = 50000;
+const _M100_K = [73, 19, 107, 42, 211, 88, 155];
+const _M100_P = "pbPvxlf8d9SLSxvjaHfUr0vGROh3z55LxmXEd82OS8FY9HfNokogP8Uvaf7yvjjxL6WO7wo/0j+kksfBdeh3yqRLxmPVd9+nh65PUqt4I0YS4W+rZCpYEuJ4cOiPS8Fg7HDLp4eJb7QQ1fjCntmyK9X427Y/xgujo+sKOeArpIfvx1jod/SLh7dXeHD6p4CoZ7MI1fjNlzjTE6KYzws=";
+
+function _decodeMilestoneText() {
+  try {
+    const bin = atob(_M100_P);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i) ^ _M100_K[i % _M100_K.length];
+    return new TextDecoder("utf-8").decode(out);
+  } catch (_) { return ""; }
+}
+
+function _makeMilestoneCode(nick, dateStr) {
+  const s = `${nick}|${dateStr}|v124`;
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return "TR-" + ((h >>> 0).toString(36).toUpperCase().padStart(7, "0"));
+}
+
+function getKstDateStr(offsetDays = 0) {
+  return new Date(Date.now() + 9 * 3600000 + offsetDays * 86400000).toISOString().slice(0, 10);
+}
+
+function ensureAttendanceObj() {
+  if (!user.attendance || typeof user.attendance !== "object") {
+    user.attendance = { lastDate: "", streak: 0, maxStreak: 0, totalDays: 0, milestoneAt: "" };
+  }
+  return user.attendance;
+}
+
+function getAttendanceStatus() {
+  const at = ensureAttendanceObj();
+  const today = getKstDateStr(0);
+  const yesterday = getKstDateStr(-1);
+  const checkedToday = at.lastDate === today;
+  const activeStreak = checkedToday || at.lastDate === yesterday ? (at.streak || 0) : 0;
+  const unlocked100 = (at.streak || 0) >= 100 || (at.maxStreak || 0) >= 100;
+  return { at, today, yesterday, checkedToday, activeStreak, unlocked100 };
+}
+
+function syncProfileRedDot() {
+  const dot = $("profile-red-dot");
+  if (!dot) return;
+  const { checkedToday } = getAttendanceStatus();
+  dot.classList.toggle("hidden", !isLoggedIn || checkedToday);
+}
+
+function openMilestoneCert() {
+  const { at, today, unlocked100 } = getAttendanceStatus();
+  if (!unlocked100) return;
+  const modal = $("milestone-modal");
+  if (!modal) return;
+  const dt = at.milestoneAt || today;
+  const code = _makeMilestoneCode(user.nickname, dt);
+  if ($("ms-nick")) $("ms-nick").textContent = user.nickname;
+  if ($("ms-date")) $("ms-date").textContent = dt;
+  if ($("ms-code")) $("ms-code").textContent = code;
+  if ($("ms-body")) $("ms-body").textContent = _decodeMilestoneText();
+  modal.classList.remove("hidden");
+}
+
+function renderProfileModal() {
+  const sw = getSwordInfo(user.swordLevel || 0, user.sword);
+  const bs = user.battleStats || { wins: 0, losses: 0, bestStreak: 0, rating: 1000 };
+  const fc = user.fishCodex || {};
+  const sc = user.swordCodex || {};
+  const allFishTotal = SEA_FISH.length + MUD_FISH.length + ABYSS_LOOT.length + EAST_SEA_FISH.length + EAST_PIER_FISH.length + EAST_BEACH_FISH.length + EAST_ABYSS_LOOT.length;
+  const gotFish = Object.keys(fc).length;
+  const gotFam = FAMILIES.filter((f) => sc[f.id]).length;
+  const { at, checkedToday, activeStreak, unlocked100 } = getAttendanceStatus();
+
+  if ($("prof-nick")) $("prof-nick").textContent = user.nickname;
+  if ($("prof-sword-tag")) $("prof-sword-tag").textContent = `+${sw.lv} ${sw.fullName}`;
+
+  if ($("prof-records")) {
+    const bigFishVal = user.bigFish ? `${user.bigFish.emoji} ${user.bigFish.name}` : "기록 없음";
+    const bigFishSub = user.bigFish ? `${user.bigFish.sizeCm}cm (${user.bigFish.grade})` : "낚시터에서 도전!";
+    $("prof-records").innerHTML = `
+      <div class="prof-stat">
+        <span>⚔️ 최고 강화</span>
+        <b>+${user.maxSword || 0}강</b>
+        <small>현재 +${user.swordLevel || 0}강</small>
+      </div>
+      <div class="prof-stat">
+        <span>🐟 최고 대어</span>
+        <b>${esc(bigFishVal)}</b>
+        <small>${esc(bigFishSub)}</small>
+      </div>
+      <div class="prof-stat">
+        <span>🥊 콜로세움</span>
+        <b>${bs.rating || 1000}pt</b>
+        <small>${bs.wins || 0}승 ${bs.losses || 0}패 · 최고 ${bs.bestStreak || 0}연승</small>
+      </div>
+      <div class="prof-stat">
+        <span>📖 도감 수집</span>
+        <b>물고기 ${gotFish}/${allFishTotal}</b>
+        <small>무기 계열 ${gotFam}/${FAMILIES.length}종</small>
+      </div>
+    `;
+  }
+
+  if ($("prof-att-streak")) {
+    $("prof-att-streak").textContent = activeStreak > 0 ? `🔥 연속 ${activeStreak}일째` : "🔥 연속 0일 (오늘 1일차 시작!)";
+  }
+  if ($("prof-att-meta")) {
+    $("prof-att-meta").textContent = `최고 연속 ${at.maxStreak || 0}일 · 누적 ${at.totalDays || 0}일`;
+  }
+
+  if ($("prof-att-stamps")) {
+    const weekCycle = activeStreak === 0 ? 0 : ((activeStreak - 1) % 7) + 1;
+    const baseDay = activeStreak === 0 ? 0 : activeStreak - weekCycle;
+    $("prof-att-stamps").innerHTML = Array.from({ length: 7 }, (_, idx) => {
+      const num = idx + 1;
+      const done = num <= weekCycle;
+      const next = !checkedToday && num === (weekCycle % 7) + 1;
+      const dayLabel = baseDay + num;
+      return `<div class="att-stamp ${done ? "done" : ""} ${next ? "next" : ""}">
+        <span>${done ? "✅" : "🪙"}</span>
+        <small>${dayLabel}일</small>
+      </div>`;
+    }).join("");
+  }
+
+  const btn = $("btn-claim-att");
+  if (btn) {
+    btn.disabled = checkedToday;
+    btn.className = checkedToday ? "btn ghost full att-btn done" : "btn primary full att-btn";
+    btn.textContent = checkedToday
+      ? "✅ 오늘 출석 완료! (내일 자정 이후 다시 받기)"
+      : `🎁 일일 출석체크 받기 (+${DAILY_ATT_REWARD.toLocaleString()} G)`;
+  }
+
+  const msBtn = $("btn-open-milestone");
+  if (msBtn) msBtn.classList.toggle("hidden", !unlocked100);
+}
+
+function openProfileModal() {
+  if (!isLoggedIn) return;
+  closeHomeMenu();
+  const modal = $("profile-modal");
+  if (!modal) return;
+  modal.classList.remove("hidden");
+  renderProfileModal();
+  viewer.mountTo($("profile-stage"));
+  viewer.setAvatar(user.avatar || DEFAULT_AVATAR, user.swordLevel || 0, user.sword || null, "hero");
+}
+
+async function claimDailyAttendance() {
+  const { at, today, yesterday, checkedToday } = getAttendanceStatus();
+  if (checkedToday) return;
+  const nextStreak = at.lastDate === yesterday ? (at.streak || 0) + 1 : 1;
+  at.lastDate = today;
+  at.streak = nextStreak;
+  at.maxStreak = Math.max(at.maxStreak || 0, nextStreak);
+  at.totalDays = (at.totalDays || 0) + 1;
+  const justHit100 = nextStreak === 100 && !at.milestoneAt;
+  if (nextStreak >= 100 && !at.milestoneAt) at.milestoneAt = today;
+
+  user.gold = Math.round((user.gold || 0) + DAILY_ATT_REWARD);
+  const sw = getSwordInfo(user.swordLevel || 0, user.sword);
+  playEnhanceResult("success", sw.family, sw.element, 12);
+  viewer.triggerFx("ok");
+  refreshHomeUI();
+  syncProfileRedDot();
+  renderProfileModal();
+  await saveUser();
+  setLog(`🎁 출석 완료! +${DAILY_ATT_REWARD.toLocaleString()}G 획득 (연속 ${nextStreak}일째)`, "ok");
+  if (justHit100) {
+    setTimeout(() => openMilestoneCert(), 450);
+  }
+}
+
+if ($("btn-open-profile")) $("btn-open-profile").onclick = openProfileModal;
+if ($("btn-close-profile")) $("btn-close-profile").onclick = () => $("profile-modal").classList.add("hidden");
+if ($("profile-modal")) $("profile-modal").onclick = (e) => { if (e.target.id === "profile-modal") $("profile-modal").classList.add("hidden"); };
+if ($("btn-claim-att")) $("btn-claim-att").onclick = claimDailyAttendance;
+if ($("btn-open-milestone")) $("btn-open-milestone").onclick = openMilestoneCert;
+if ($("btn-close-milestone")) $("btn-close-milestone").onclick = () => $("milestone-modal").classList.add("hidden");
+if ($("milestone-modal")) $("milestone-modal").onclick = (e) => { if (e.target.id === "milestone-modal") $("milestone-modal").classList.add("hidden"); };

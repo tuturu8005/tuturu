@@ -9,7 +9,7 @@ import { DEFAULT_AVATAR } from "./avatar-3d.js";
 import { safeKey, formatPresence, setMyActivity, getInboxInvites, openSendInviteModal, acceptDuelInvite, rejectDuelInvite } from "./v12-social.js";
 import { sendGlobalChat } from "./global-social.js";
 import { showAlert } from "./patch-notes.js";
-import { isMuted, toggleMute } from "./sound-engine.js";
+import { isMuted, toggleMute, startBgm } from "./sound-engine.js";
 
 const AI_DAILY_REWARD_LIMIT = 10;
 const MATCH_DURATION = 60;
@@ -431,6 +431,7 @@ export function openBattleHub(user, { onExit, onUserMutated }) {
   onUserMutatedCb = onUserMutated;
   mountBattleDOM();
   setMyActivity("콜로세움 로비");
+  startBgm("battle");
   document.getElementById("screen-v12-battle").classList.remove("hidden");
   document.getElementById("v12-bat-lobby").classList.remove("hidden");
   document.getElementById("v12-arena-wrap").classList.add("hidden");
@@ -444,6 +445,7 @@ export function closeBattleHub() {
   const scr = document.getElementById("screen-v12-battle");
   if (scr) scr.classList.add("hidden");
   setMyActivity("검 강화 중");
+  startBgm("home");
   if (onExitCb) onExitCb();
 }
 
@@ -614,6 +616,7 @@ export function launchRealTimeMatch(user, matchInfo, callbacks) {
   if (callbacks && callbacks.onUserMutated) onUserMutatedCb = callbacks.onUserMutated;
   mountBattleDOM();
   document.getElementById("screen-v12-battle").classList.remove("hidden");
+  startBgm("battle");
 
   const meInfo = matchInfo.isHost ? matchInfo.host : matchInfo.guest;
   const oppInfo = matchInfo.isHost ? matchInfo.guest : matchInfo.host;

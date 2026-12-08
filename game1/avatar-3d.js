@@ -1,5 +1,5 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
-import { buildSwordMesh } from "./sword-data.js";
+import { buildSwordMesh, getSwordInfo } from "./sword-data.js";
 
 export const SPECIES_LIST = [
   { id: "human",    name: "인간",     emoji: "🧑", def: "#fbbf90" },
@@ -39,9 +39,11 @@ const box = (w, h, d, col, x = 0, y = 0, z = 0) => {
   m.position.set(x, y, z); m.castShadow = true; return m;
 };
 
-export function buildAvatarMesh(cfg = DEFAULT_AVATAR, swordLv = 0, T = THREE) {
+export function buildAvatarMesh(cfg = DEFAULT_AVATAR, swordLv = 0, T = THREE, opts = {}) {
   const sp = cfg.species || "shiba";
   const mainCol = cfg.color || "#e59a4b";
+  const heroPose = opts && opts.pose === "hero";
+  const swordMeta = (opts && opts.swordMeta) || null;
   const root = new T.Group();
   const body = new T.Group();
   root.add(body);
@@ -102,7 +104,6 @@ export function buildAvatarMesh(cfg = DEFAULT_AVATAR, swordLv = 0, T = THREE) {
   if (sp === "capybara") {
     body.add(box(0.12, 0.12, 0.1, mainCol, -0.24, 1.26, -0.05), box(0.12, 0.12, 0.1, mainCol, 0.24, 1.26, -0.05));
     body.add(box(0.32, 0.22, 0.24, 0x78350f, 0, 0.91, 0.34));
-    // 카피바라 시그니처 머리 위 귤 🍊
     body.add(box(0.18, 0.16, 0.18, 0xf97316, 0, 1.33, 0.05), box(0.06, 0.06, 0.06, 0x22c55e, 0, 1.43, 0.05));
   }
 
@@ -117,37 +118,62 @@ export function buildAvatarMesh(cfg = DEFAULT_AVATAR, swordLv = 0, T = THREE) {
     body.add(box(0.58, 0.13, 0.08, 0x0f172a, 0, eyeY, eyeZ + 0.04));
   }
 
-  // 등 뒤에 강화된 검 장착
-  const sword = buildSwordMesh(T, swordLv);
-  sword.position.set(0.04, 0.52, -0.28);
-  sword.rotation.set(0.08, 0, -0.58);
-  body.add(sword);
+  // 검 장착 (hero 포즈: 오른손에 당당하게 쥐고 폼 잡기 / 기본: 등 뒤)
+  const sword = buildSwordMesh(T, swordLv, swordMeta);
+  let handPivot = null;
+  if (heroPose) {
+    handPivot = new T.Group();
+    handPivot.position.set(0.42, 0.56, 0.24);
+    sword.position.set(0.02, 0.06, 0.06);
+    sword.rotation.set(0.32, 0.18, -0.28);
+    handPivot.add(sword);
+    body.add(handPivot);
+    rightArm.rotation.set(-0.95, 0, 0.22);
+    rightArm.position.set(0.38, 0.56, 0.12);
+    leftArm.rotation.set(0.24, 0, -0.22);
+    leftLeg.position.set(-0.17, 0.14, 0.05);
+    rightLeg.position.set(0.17, 0.14, -0.05);
+  } else {
+    sword.position.set(0.04, 0.52, -0.28);
+    sword.rotation.set(0.08, 0, -0.58);
+    body.add(sword);
+  }
 
-  root.userData = { body, leftLeg, rightLeg, leftArm, rightArm, sword };
+  root.userData = { body, leftLeg, rightLeg, leftArm, rightArm, sword, handPivot, heroPose };
   return root;
 }
 
-// 아바타 설정 & 검 키우기 홈 공용 3D 회전 뷰어 (WebGL 컨텍스트 1개 절약)
+// 아바타 설정 & 내 정보 공용 3D 회전 뷰어 (WebGL 컨텍스트 1개 절약)
 export function createStageViewer() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 50);
-  camera.position.set(0, 1.45, 3.6);
-  camera.lookAt(0, 0.78, 0);
+  camera.position.set(0, 1.48, 3.7);
+  camera.lookAt(0, 0.82, 0);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  scene.add(new THREE.AmbientLight(0xffffff, 0.75));
-  const sun = new THREE.DirectionalLight(0xfff1d0, 1.25);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+  const sun = new THREE.DirectionalLight(0xfff1d0, 1.3);
   sun.position.set(3, 5, 4); scene.add(sun);
+  const rim = new THREE.DirectionalLight(0x38bdf8, 0.65);
+  rim.position.set(-3, 3, -3); scene.add(rim);
 
   const base = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.95, 1.08, 0.22, 10),
-    new THREE.MeshStandardMaterial({ color: 0x334155, flatShading: true })
+    new THREE.CylinderGeometry(0.95, 1.08, 0.22, 12),
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, flatShading: true })
   );
   base.position.y = -0.11; scene.add(base);
 
-  let avatar = null, rotY = 0.4, drag = false, lastX = 0, fxTimer = 0, fxType = "";
+  const auraRingMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.55 });
+  const auraRing = new THREE.Mesh(new THREE.RingGeometry(0.86, 1.06, 24), auraRingMat);
+  auraRing.rotation.x = -Math.PI / 2;
+  auraRing.position.y = 0.015;
+  auraRing.visible = false;
+  scene.add(auraRing);
+
+  let avatar = null, rotY = 0.35, drag = false, lastX = 0, fxTimer = 0, fxType = "", curPose = "default";
   const dom = renderer.domElement;
+  dom.style.touchAction = "none";
   dom.addEventListener("pointerdown", (e) => { drag = true; lastX = e.clientX; });
   window.addEventListener("pointermove", (e) => { if (drag) { rotY += (e.clientX - lastX) * 0.015; lastX = e.clientX; } });
   window.addEventListener("pointerup", () => { drag = false; });
@@ -164,11 +190,30 @@ export function createStageViewer() {
     requestAnimationFrame(loop);
     if (!dom.parentElement) return;
     t += 0.016;
-    if (!drag) rotY += 0.008;
+    if (!drag) rotY += curPose === "hero" ? 0.006 : 0.008;
+    if (auraRing.visible) {
+      auraRing.rotation.z = t * 1.4;
+      const sc = 1 + Math.sin(t * 3.2) * 0.04;
+      auraRing.scale.set(sc, sc, 1);
+    }
     if (avatar) {
       avatar.rotation.y = rotY;
-      const hop = Math.abs(Math.sin(t * 4.2)) * (fxTimer > 0 && fxType === "ok" ? 0.32 : 0.05);
-      avatar.position.y = hop;
+      const u = avatar.userData;
+      if (u && u.heroPose) {
+        const breathe = Math.sin(t * 3.2);
+        const hop = fxTimer > 0 && fxType === "ok" ? Math.abs(Math.sin(t * 10)) * 0.34 : Math.max(0, breathe) * 0.04;
+        avatar.position.y = hop;
+        u.body.rotation.z = Math.sin(t * 1.8) * 0.04;
+        if (u.handPivot) {
+          u.handPivot.rotation.x = Math.sin(t * 3.2) * 0.14 - (fxTimer > 0 && fxType === "ok" ? 0.55 : 0);
+          u.handPivot.rotation.z = Math.cos(t * 2.1) * 0.08;
+        }
+        if (u.rightArm) u.rightArm.rotation.x = -0.95 + Math.sin(t * 3.2) * 0.12 - (fxTimer > 0 && fxType === "ok" ? 0.45 : 0);
+        if (u.leftArm) u.leftArm.rotation.x = 0.24 - Math.sin(t * 3.2) * 0.1;
+      } else {
+        const hop = Math.abs(Math.sin(t * 4.2)) * (fxTimer > 0 && fxType === "ok" ? 0.32 : 0.05);
+        avatar.position.y = hop;
+      }
       if (fxTimer > 0) {
         fxTimer -= 0.016;
         avatar.position.x = fxType === "fail" ? Math.sin(t * 55) * 0.12 : 0;
@@ -178,13 +223,27 @@ export function createStageViewer() {
   })();
 
   return {
-    mountTo(el) { el.appendChild(dom); resize(); },
-    setAvatar(cfg, swordLv) {
+    mountTo(el) { if (!el) return; el.appendChild(dom); requestAnimationFrame(resize); },
+    setAvatar(cfg, swordLv, swordMeta = null, pose = "default") {
+      curPose = pose;
       if (avatar) scene.remove(avatar);
-      avatar = buildAvatarMesh(cfg, swordLv);
+      avatar = buildAvatarMesh(cfg, swordLv, THREE, { swordMeta, pose });
       scene.add(avatar);
+      if (pose === "hero") {
+        const sw = getSwordInfo(swordLv || 0, swordMeta);
+        auraRingMat.color.setHex(parseInt((sw.glow || "#38bdf8").slice(1), 16));
+        auraRing.visible = true;
+        rotY = -0.28;
+        camera.position.set(0, 1.52, 3.85);
+        camera.lookAt(0.08, 0.88, 0);
+      } else {
+        auraRing.visible = false;
+        camera.position.set(0, 1.45, 3.6);
+        camera.lookAt(0, 0.78, 0);
+      }
+      resize();
     },
-    triggerFx(type) { fxType = type; fxTimer = 0.65; },
+    triggerFx(type) { fxType = type; fxTimer = 0.75; },
     resize
   };
 }

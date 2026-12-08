@@ -1,10 +1,21 @@
 import { rtdb } from "./firebase-config.js";
 import { ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-export const APP_VERSION = "v1.2.3";
+export const APP_VERSION = "v1.2.4";
 const LIVE_VER_REF = "live_patch_version";
 
 export const PATCH_NOTES = [
+  {
+    ver: "v1.2.4",
+    date: "2026.12",
+    title: "내 정보(3D 검 포즈 · 5만G 출석) · BGM 4종 · 강화/속성 개편 & 낚시터 버그 수정",
+    items: [
+      "신규 [🪪 내 정보] 오픈(🏆 랭킹 바로 오른쪽): 내 검을 손에 들고 폼 잡는 3D 아바타, 나의 최고 기록(강화·대어·도감·콜로세움), 매일 50,000G 일일 출석체크 & 연속 출석 현황",
+      "BGM 4종 전면 추가: 메인 홈 테마 · 콜로세움 웅장 전투 테마 · 서해 심연 테마 · 동해 백야 빙해구 테마 분리",
+      "강화 파괴율 직관화(1~10강 1~10% · 11~19강 +0.5%p씩), 초중반(+2~+20강) 검 판매가 대폭 상향, 8대 속성 장단점 리밸런싱(무속성 무결점 올라운더 · 암흑 리스크 보상 강화)",
+      "낚시터 닉네임·말풍선이 화면 위로 뜨던 버그 수정, 혼돈 진입 3D 흡입 모션(본인·타인 시점 모두) 복구, 낚시터 채팅창 4~5줄 최적화, 메인 낚시터 접속자 총 인원 통합 표기"
+    ]
+  },
   {
     ver: "v1.2.3",
     date: "2026.12",
