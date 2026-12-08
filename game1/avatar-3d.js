@@ -173,6 +173,9 @@ export function createStageViewer() {
 
   let avatar = null, rotY = 0.35, drag = false, lastX = 0, fxTimer = 0, fxType = "", curPose = "default";
   const dom = renderer.domElement;
+  dom.style.width = "100%";
+  dom.style.height = "100%";
+  dom.style.display = "block";
   dom.style.touchAction = "none";
   dom.addEventListener("pointerdown", (e) => { drag = true; lastX = e.clientX; });
   window.addEventListener("pointermove", (e) => { if (drag) { rotY += (e.clientX - lastX) * 0.015; lastX = e.clientX; } });
@@ -223,7 +226,7 @@ export function createStageViewer() {
   })();
 
   return {
-    mountTo(el) { if (!el) return; el.appendChild(dom); requestAnimationFrame(resize); },
+    mountTo(el) { if (!el) return; el.appendChild(dom); resize(); requestAnimationFrame(() => { resize(); requestAnimationFrame(resize); }); },
     setAvatar(cfg, swordLv, swordMeta = null, pose = "default") {
       curPose = pose;
       if (avatar) scene.remove(avatar);

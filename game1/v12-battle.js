@@ -1212,11 +1212,12 @@ function launchArena3D({ mode, hasAiReward, matchId: mId, isHost, p1Info, p2Info
   $("fh-timer-num").textContent = String(MATCH_DURATION);
   $("fh-timer-lbl").textContent = mode === "real" ? "🔥진검" : mode === "friendly" ? "🤝친선" : hasAiReward ? "AI" : "연습";
   $("fh-timer-box").classList.remove("urgent");
+  $("fh-bow-caption").textContent = "맞절";
   $("fh-bow-caption").classList.add("hidden");
   $("fh-cd-overlay").classList.add("hidden");
   $("fh-spec-card").classList.add("hidden");
   $("fh-guard-hud").classList.add("hidden");
-  $("fh-btn-skip").classList.remove("hidden");
+  $("fh-btn-skip").classList.toggle("hidden", mode !== "ai");
   $("fh-btn-mute").textContent = isMuted() ? "🔇" : "🔊";
   arenaWrap.classList.add("cinematic");
 
@@ -1231,7 +1232,7 @@ function launchArena3D({ mode, hasAiReward, matchId: mId, isHost, p1Info, p2Info
   let hitstopT = 0, slowMoT = 0, shakeMag = 0;
   let camModeIdx = 0;
   let matchEnded = false;
-  let lastSyncAt = 0, lastEvSeq = 0;
+  let lastSyncAt = 0, lastEvSeq = 0, oppIntroReady = false;
   let remoteTarget = { x: p2.pos.x, z: p2.pos.z, guard: "TOP", state: "idle", attackDir: "TOP", unblockable: false };
 
   function showSpecCard(spec, isOpp) {
@@ -1296,13 +1297,14 @@ function launchArena3D({ mode, hasAiReward, matchId: mId, isHost, p1Info, p2Info
     const evRef = ref(rtdb, `duel_rooms/${mId}/events`);
     const rootRef = ref(rtdb, `duel_rooms/${mId}`);
 
-    set(myRoomRef, { x: p1.pos.x, z: p1.pos.z, guard: "TOP", state: "idle", attackDir: "TOP", unblockable: false, hp: 100, disconnected: false, t: Date.now() }).catch(() => {});
+    set(myRoomRef, { x: p1.pos.x, z: p1.pos.z, guard: "TOP", state: "idle", attackDir: "TOP", unblockable: false, hp: 100, introReady: false, disconnected: false, t: Date.now() }).catch(() => {});
     onDisconnect(myRoomRef).update({ disconnected: true, leftAt: Date.now() }).catch(() => {});
 
     roomUnsubs.push(onValue(oppRef, (snap) => {
       const d = snap.val();
       if (!d) return;
       if (d.disconnected && !matchEnded) { finishMatch(p1, "상대 이탈 몰수승", 450); return; }
+      if (d.introReady) oppIntroReady = true;
       // 상대 좌표는 180도 미러링(내가 항상 +Z, 상대가 -Z 기준)
       remoteTarget = { x: -(d.x || 0), z: -(d.z || 0), guard: d.guard || "TOP", state: d.state || "idle", attackDir: d.attackDir || "TOP", unblockable: !!d.unblockable };
       if (d.state && d.state !== p2.state) {
@@ -1315,6 +1317,7 @@ function launchArena3D({ mode, hasAiReward, matchId: mId, isHost, p1Info, p2Info
       const ev = snap.val();
       if (!ev || ev.seq === lastEvSeq || ev.from === myKey) return;
       lastEvSeq = ev.seq;
+      if ((ev.type === "hit" || ev.type === "parried" || ev.type === "gb") && phase !== "fight") return;
       if (ev.type === "hit") {
         p1.hp = Math.max(0, p1.hp - (ev.dmg || 0));
         p1.state = "hurt"; p1.stateT = 0; p1.chainCount = 0;
@@ -1570,12 +1573,39 @@ function launchArena3D({ mode, hasAiReward, matchId: mId, isHost, p1Info, p2Info
         hideSpecCard();
         if (isP1) {
           phase = "p2_intro"; stageT = 0; stageFlags = {};
+        } else if (mode !== "ai") {
+          if (myRoomRef) update(myRoomRef, { introReady: true }).catch(() => {});
+          if (oppIntroReady) {
+            phase = "countdown"; stageT = 0; stageFlags = {}; lastCdSec = 4;
+            arenaWrap.classList.remove("cinematic");
+            $("fh-btn-skip").classList.add("hidden");
+            $("fh-cd-overlay").classList.remove("hidden");
+          } else {
+            phase = "wait_sync"; stageT = 0; stageFlags = {};
+            $("fh-bow-caption").textContent = "상대 준비 대기...";
+            $("fh-bow-caption").classList.remove("hidden");
+          }
         } else {
           phase = "countdown"; stageT = 0; stageFlags = {}; lastCdSec = 4;
           arenaWrap.classList.remove("cinematic");
           $("fh-btn-skip").classList.add("hidden");
           $("fh-cd-overlay").classList.remove("hidden");
         }
+      }
+      return;
+    }
+
+    if (phase === "wait_sync") {
+      updateCombatCamera(rawDt);
+      applyFighterPose(p1, rawDt);
+      applyFighterPose(p2, rawDt);
+      if (oppIntroReady || stageT >= 3.0) {
+        $("fh-bow-caption").textContent = "맞절";
+        $("fh-bow-caption").classList.add("hidden");
+        phase = "countdown"; stageT = 0; stageFlags = {}; lastCdSec = 4;
+        arenaWrap.classList.remove("cinematic");
+        $("fh-btn-skip").classList.add("hidden");
+        $("fh-cd-overlay").classList.remove("hidden");
       }
       return;
     }
@@ -2254,7 +2284,7 @@ function launchArena3D({ mode, hasAiReward, matchId: mId, isHost, p1Info, p2Info
     toggleMute();
     $("fh-btn-mute").textContent = isMuted() ? "🔇" : "🔊";
   };
-  $("fh-btn-skip").onclick = () => { SFX.init(); enterFightNow(); };
+  $("fh-btn-skip").onclick = () => { if (mode !== "ai") return; SFX.init(); enterFightNow(); };
   $("fh-btn-quit").onclick = () => {
     if (mode === "real") return showAlert("🔥 진검승부", "진검승부 중에는 중도 퇴장할 수 없습니다!");
     stopMatchCleanup();
@@ -2301,7 +2331,7 @@ function launchArena3D({ mode, hasAiReward, matchId: mId, isHost, p1Info, p2Info
       tl.mesh.scale.y = 0.88 + Math.sin(now * 0.02 + tl.phase) * 0.16;
     }
 
-    if (phase === "orbit" || phase === "bow" || phase === "p1_intro" || phase === "p2_intro" || phase === "countdown") {
+    if (phase === "orbit" || phase === "bow" || phase === "p1_intro" || phase === "p2_intro" || phase === "wait_sync" || phase === "countdown") {
       updateIntroSequence(rawDt);
     } else {
       let dt = rawDt;

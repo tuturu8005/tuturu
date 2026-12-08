@@ -651,6 +651,7 @@ $("btn-sell-sword").onclick = async () => {
     if (!ok) return;
   }
   user.gold += sw.sell; user.swordLevel = 0; user.sword = rollNewSword();
+  if (!wasZero && sw.lv >= 10) broadcastSwordEvent(user.nickname, "sell", sw.lv, sw.fullName, { price: sw.sell });
   recordSwordCodex(0, user.sword);
   const fresh = getSwordInfo(0, user.sword);
   playEnhanceResult("success", fresh.family, fresh.element, fresh.element === "sun" ? 15 : 3);

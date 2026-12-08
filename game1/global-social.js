@@ -37,6 +37,12 @@ function showSwordBanner(it) {
   } else if (it.type === "keep") {
     cls = "t1"; ms = 2600;
     msg = `🛡️ [${it.nickname}] +${it.lv} ${it.name} 강화 유지`;
+  } else if (it.type === "sell") {
+    const lv = it.lv || 0;
+    cls = lv >= 25 ? "t5" : lv >= 20 ? "t4" : lv >= 15 ? "t3" : "t2";
+    ms = lv >= 15 ? 6000 : 4200;
+    const pTxt = it.price ? ` (+${Number(it.price).toLocaleString()}G)` : "";
+    msg = `💰 [${it.nickname}] +${lv} ${it.name} 판매!${pTxt}`;
   } else {
     const tier = getSwordTier(it.lv || 0);
     cls = tier.code; ms = Math.max(2800, tier.ms);
@@ -66,15 +72,18 @@ export function sendGlobalChat(nickname, text, isSystem = false) {
   }).catch(() => {});
 }
 
-export function broadcastSwordEvent(nickname, type, lv, fullName) {
-  addDoc(collection(db, "sword_feed"), {
-    nickname, type, lv, name: fullName, createdAt: Date.now()
-  }).catch(() => {});
+export function broadcastSwordEvent(nickname, type, lv, fullName, extra = {}) {
+  const payload = { nickname, type, lv, name: fullName, createdAt: Date.now() };
+  if (extra && extra.price) payload.price = Math.round(extra.price);
+  addDoc(collection(db, "sword_feed"), payload).catch(() => {});
 
   if (type === "ok" && lv >= 10) {
     sendGlobalChat("", `${getSuccessIcon(lv)} [${nickname}] +${lv} ${fullName} 강화 성공!`, true);
   } else if (type === "break" && lv >= 10) {
     sendGlobalChat("", `💥 [${nickname}] +${lv} ${fullName} 파괴...`, true);
+  } else if (type === "sell" && lv >= 10) {
+    const pTxt = payload.price ? ` (+${payload.price.toLocaleString()}G)` : "";
+    sendGlobalChat("", `💰 [${nickname}] +${lv} ${fullName} 판매!${pTxt}`, true);
   }
 }
 
