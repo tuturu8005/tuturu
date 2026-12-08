@@ -1,4 +1,4 @@
-// 12대 무기 계열 × 8대 속성 + +30강 밸런스 (v1.2.2: 1강 100G, 전구간 강화비용 상승) + 서해/동해 일출·일몰
+// 12대 무기 계열 × 8대 속성 + +30강 v1.2.3 골드 소모·절제력 밸런스 + 일출/일몰
 export const MAX_SWORD_LV = 30;
 export const AVATAR_CHANGE_COST = 50000;
 
@@ -19,15 +19,16 @@ export const FAMILIES = [
 
 export const ELEMENTS = [
   { id: "normal",  name: "무속성", emoji: "⚪", w: 26, atkM: 1.00, sellM: 1.00, costM: 1.00, brkD: 0,  col: "#cbd5e1", glow: "#64748b", desc: "기본 속성" },
-  { id: "fire",    name: "화염",   emoji: "🔥", w: 14, atkM: 1.18, sellM: 1.00, costM: 1.00, brkD: 0,  col: "#fb923c", glow: "#ef4444", desc: "공격력 +18% · 전투 화상" },
-  { id: "water",   name: "해양",   emoji: "💧", w: 14, atkM: 1.05, sellM: 1.18, costM: 1.00, brkD: 0,  col: "#38bdf8", glow: "#0284c7", desc: "판매가 +18% · 전투 흡혈" },
-  { id: "thunder", name: "번개",   emoji: "⚡", w: 12, atkM: 1.12, sellM: 1.05, costM: 0.92, brkD: 0,  col: "#fde047", glow: "#eab308", desc: "공+12%·비용-8%·쿨감" },
-  { id: "poison",  name: "맹독",   emoji: "🌿", w: 10, atkM: 1.10, sellM: 1.12, costM: 1.00, brkD: 0,  col: "#4ade80", glow: "#16a34a", desc: "공+10%·판매+12%·중독" },
-  { id: "ice",     name: "빙결",   emoji: "❄️", w: 10, atkM: 1.05, sellM: 1.05, costM: 1.00, brkD: -2, col: "#67e8f9", glow: "#06b6d4", desc: "파괴-2%p · 적 둔화" },
-  { id: "dark",    name: "암흑",   emoji: "🌑", w: 9,  atkM: 1.28, sellM: 1.15, costM: 1.00, brkD: 2,  col: "#c084fc", glow: "#7e22ce", desc: "공+28%·파괴+2%p·치명타" },
-  { id: "sun",     name: "태양",   emoji: "✨", w: 5,  atkM: 1.38, sellM: 1.30, costM: 0.95, brkD: -3, col: "#fef08a", glow: "#f59e0b", desc: "희귀! 공+38%·판매+30%·광휘" }
+  { id: "fire",    name: "화염",   emoji: "🔥", w: 14, atkM: 1.18, sellM: 1.00, costM: 1.00, brkD: 0,  col: "#fb923c", glow: "#ef4444", desc: "공격력 +18%" },
+  { id: "water",   name: "해양",   emoji: "💧", w: 14, atkM: 1.05, sellM: 1.18, costM: 1.00, brkD: 0,  col: "#38bdf8", glow: "#0284c7", desc: "판매가 +18%" },
+  { id: "thunder", name: "번개",   emoji: "⚡", w: 12, atkM: 1.12, sellM: 1.05, costM: 0.92, brkD: 0,  col: "#fde047", glow: "#eab308", desc: "공+12% · 비용-8%" },
+  { id: "poison",  name: "맹독",   emoji: "🌿", w: 10, atkM: 1.10, sellM: 1.12, costM: 1.00, brkD: 0,  col: "#4ade80", glow: "#16a34a", desc: "공+10% · 판매+12%" },
+  { id: "ice",     name: "빙결",   emoji: "❄️", w: 10, atkM: 1.05, sellM: 1.05, costM: 1.00, brkD: -2, col: "#67e8f9", glow: "#06b6d4", desc: "파괴율 -2%p 완화" },
+  { id: "dark",    name: "암흑",   emoji: "🌑", w: 9,  atkM: 1.28, sellM: 1.15, costM: 1.00, brkD: 2,  col: "#c084fc", glow: "#7e22ce", desc: "공+28% · 파괴+2%p" },
+  { id: "sun",     name: "태양",   emoji: "✨", w: 5,  atkM: 1.38, sellM: 1.30, costM: 0.95, brkD: -3, col: "#fef08a", glow: "#f59e0b", desc: "희귀! 공+38%·판매+30%·파괴-3%p" }
 ];
 
+// 매 강화(0~30)마다 추가되는 시각 진화 라벨
 export const LV_UPGRADE_TAG = [
   "볼품없는 폐품", "임시 테이프 보수", "녹 제거 완료", "날끝 연마", "손잡이 가죽 마감",
   "보석 박힘·오라 발현", "금속 광택 코팅", "날개 가드 장착", "1차 룬 각인", "날 톱니 가공",
@@ -38,39 +39,40 @@ export const LV_UPGRADE_TAG = [
   "지구 수호 완전 각성"
 ];
 
-// [atk, cost, ok%, brk%, sell] — v1.2.2: +0→+1강 100G 고정, +1강 이상 전구간 강화비용 ~38% 상승 (확률·판매가 유지)
+// 레벨별 기본 스탯 [atk, cost, ok%, brk%, sell]
+// v1.2.3: 강화비·판매가는 v1.2.2 그대로 유지, 확률표만 골드 소모·절제력 구조로 전면 개편
 const BASE = [
-  [10, 100, 95, 0, 0],
-  [18, 200, 90, 0, 80],
-  [30, 300, 85, 0, 180],
-  [48, 450, 80, 0, 350],
-  [75, 620, 75, 0, 650],
-  [115, 900, 70, 5, 1200],
-  [170, 1250, 65, 8, 2100],
-  [250, 1650, 60, 10, 3600],
-  [360, 2200, 55, 13, 6000],
-  [510, 2900, 50, 16, 9800],
-  [740, 3900, 45, 20, 16000],
-  [1050, 5000, 42, 23, 27000],
-  [1480, 6400, 38, 26, 47000],
-  [2050, 8000, 35, 28, 85000],
-  [2850, 10200, 32, 30, 160000],
-  [4000, 13000, 28, 33, 310000],
-  [5600, 16500, 25, 36, 650000],
-  [7900, 21500, 22, 38, 1500000],
-  [11200, 27500, 19, 40, 3800000],
-  [16000, 36000, 16, 42, 11000000],
-  [25000, 48000, 12, 68, 36000000],
-  [38000, 66000, 10, 75, 180000000],
-  [58000, 90000, 8, 82, 900000000],
-  [88000, 122000, 6, 86, 4500000000],
-  [135000, 165000, 5, 90, 22000000000],
-  [210000, 228000, 4, 93, 100000000000],
-  [330000, 318000, 3, 95, 450000000000],
-  [520000, 440000, 2, 97, 2000000000000],
-  [820000, 620000, 1.5, 98.5, 9000000000000],
-  [1300000, 900000, 1, 99, 40000000000000],
-  [2500000, 0, 0, 0, 99999999999999]
+  [10,      100,    95,   0,    0],
+  [18,      200,    90,   0,    80],
+  [30,      300,    85,   0,    180],
+  [48,      450,    80,   0,    350],
+  [75,      620,    75,   0,    650],
+  [115,     900,    57.5, 4,    1200],
+  [170,     1250,   49,   6,    2100],
+  [250,     1650,   41.5, 7,    3600],
+  [360,     2200,   34.5, 8,    6000],
+  [510,     2900,   28.5, 9,    9800],
+  [740,     3900,   23.5, 10.5, 16000],
+  [1050,    5000,   20.5, 11.5, 27000],
+  [1480,    6400,   18,   12.5, 47000],
+  [2050,    8000,   16,   13,   85000],
+  [2850,    10200,  14,   13,   160000],
+  [4000,    13000,  11.5, 13.5, 310000],
+  [5600,    16500,  10,   14,   650000],
+  [7900,    21500,  8.5,  14.5, 1500000],
+  [11200,   27500,  7,    15,   3800000],
+  [16000,   36000,  6,    15.5, 11000000],
+  [25000,   48000,  3.5,  17,   36000000],
+  [38000,   66000,  3,    17,   180000000],
+  [58000,   90000,  2.5,  17.5, 900000000],
+  [88000,   122000, 2,    17.5, 4500000000],
+  [135000,  165000, 1.6,  17.5, 22000000000],
+  [210000,  228000, 1.3,  17.5, 100000000000],
+  [330000,  318000, 1,    17.5, 450000000000],
+  [520000,  440000, 0.8,  17.5, 2000000000000],
+  [820000,  620000, 0.6,  17.5, 9000000000000],
+  [1300000, 900000, 0.5,  17.5, 40000000000000],
+  [2500000, 0,      0,    0,    99999999999999]
 ];
 
 export function rollNewSword() {
@@ -100,13 +102,12 @@ export function getSwordInfo(lv = 0, meta = null) {
   const brk = brk0 === 0 ? 0 : Math.max(1, Math.min(100 - ok, +(brk0 + el.brkD).toFixed(1)));
   const keep = safeLv >= MAX_SWORD_LV ? 0 : Math.max(0, +(100 - ok - brk).toFixed(1));
   const name = fam.tiers[tierIdx(safeLv)];
-  const cost = safeLv === 0 ? 100 : Math.round(cost0 * el.costM);
   return {
     lv: safeLv, name, fullName: `[${el.emoji}${el.name}] ${name}`,
     visualTag: LV_UPGRADE_TAG[safeLv] || "",
     family: fam.id, familyName: fam.name,
     element: el.id, elName: el.name, elEmoji: el.emoji, elDesc: el.desc,
-    atk: Math.round(atk0 * el.atkM), cost,
+    atk: Math.round(atk0 * el.atkM), cost: Math.round(cost0 * el.costM),
     ok, brk, keep, sell: Math.round(sell0 * el.sellM),
     col: el.col, glow: el.glow, shape: fam.id
   };
@@ -129,10 +130,11 @@ export function rollSwordEnhance(lv, meta = null) {
   return { result: "keep", nextLv: cur.lv };
 }
 
+// 3D 아바타 등 뒤 장착용 로우폴리 검
 export function buildSwordMesh(THREE, lv = 0, meta = null) {
   const info = getSwordInfo(lv, meta);
   const g = new THREE.Group();
-  const len = 0.56 + Math.min(lv, 30) * 0.036;
+  const len = 0.52 + Math.min(lv, 30) * 0.036;
   const wid = (["club", "knife", "axe", "fish"].includes(info.shape) ? 0.12 : 0.075) + Math.min(lv, 25) * 0.004;
   const colHex = parseInt(info.col.slice(1), 16), glowHex = parseInt(info.glow.slice(1), 16);
 
@@ -142,66 +144,29 @@ export function buildSwordMesh(THREE, lv = 0, meta = null) {
   );
   hilt.position.y = -0.11; g.add(hilt);
 
-  if (info.shape !== "fish" && info.shape !== "leek") {
-    const guard = new THREE.Mesh(
-      new THREE.BoxGeometry(lv >= 7 ? 0.28 : 0.2, 0.055, 0.08),
-      new THREE.MeshStandardMaterial({ color: lv >= 10 ? 0xfacc15 : 0x64748b, metalness: 0.6, roughness: 0.3, flatShading: true })
-    );
-    guard.position.y = 0.01; g.add(guard);
-  }
-
   const bladeMat = new THREE.MeshStandardMaterial({
     color: lv === 0 ? 0x6b7280 : colHex, emissive: lv >= 5 ? glowHex : 0x000000,
     emissiveIntensity: lv >= 25 ? 0.95 : lv >= 20 ? 0.7 : lv >= 10 ? 0.38 : 0.18,
     metalness: lv >= 3 ? 0.55 : 0.05, roughness: lv >= 3 ? 0.25 : 0.9, flatShading: true
   });
-
-  if (info.shape === "trident") {
-    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.055, len * 0.86, 0.055), bladeMat);
-    shaft.position.y = len * 0.43 + 0.02; g.add(shaft);
-    [-0.12, 0, 0.12].forEach((ox, idx) => {
-      const prong = new THREE.Mesh(new THREE.BoxGeometry(0.04, idx === 1 ? 0.34 : 0.24, 0.04), bladeMat);
-      prong.position.set(ox, len * 0.92 + (idx === 1 ? 0.04 : 0), 0); g.add(prong);
-    });
-  } else if (info.shape === "scythe") {
-    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.055, len, 0.055), new THREE.MeshStandardMaterial({ color: 0x334155, flatShading: true }));
-    shaft.position.y = len / 2 + 0.02; g.add(shaft);
-    const scytheBlade = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.1, 0.04), bladeMat);
-    scytheBlade.position.set(0.22, len - 0.04, 0); scytheBlade.rotation.z = -0.35; g.add(scytheBlade);
-  } else if (info.shape === "axe") {
-    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.06, len * 0.9, 0.06), new THREE.MeshStandardMaterial({ color: 0x78350f, flatShading: true }));
-    shaft.position.y = len * 0.45 + 0.02; g.add(shaft);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.24, 0.06), bladeMat);
-    head.position.set(0, len * 0.78, 0); g.add(head);
-  } else if (info.shape === "umbrella") {
-    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.045, len, 0.045), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, flatShading: true }));
-    shaft.position.y = len / 2 + 0.02; g.add(shaft);
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.22, len * 0.68, 6), bladeMat);
-    cone.position.y = len * 0.62; g.add(cone);
-  } else if (info.shape === "leek") {
-    const white = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, len * 0.45, 7), new THREE.MeshStandardMaterial({ color: 0xf8fafc, flatShading: true }));
-    white.position.y = len * 0.225 + 0.02; g.add(white);
-    const green = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.055, len * 0.58, 7), lv >= 12 ? bladeMat : new THREE.MeshStandardMaterial({ color: 0x22c55e, flatShading: true }));
-    green.position.y = len * 0.72 + 0.02; g.add(green);
-  } else {
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(wid, len, 0.042), bladeMat);
-    blade.position.y = len / 2 + 0.02; g.add(blade);
-  }
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(wid, len, 0.042), bladeMat);
+  blade.position.y = len / 2 + 0.02; g.add(blade);
 
   if (lv >= 10) {
     const aura = new THREE.Mesh(
       new THREE.BoxGeometry(wid * 1.65, len + 0.16, 0.08),
-      new THREE.MeshBasicMaterial({ color: glowHex, transparent: true, opacity: lv >= 20 ? 0.34 : 0.17 })
+      new THREE.MeshBasicMaterial({ color: glowHex, transparent: true, opacity: lv >= 20 ? 0.36 : 0.18 })
     );
     aura.position.y = len / 2 + 0.05; g.add(aura);
   }
   return g;
 }
 
+// 서해안(태안) / 동해안(정동진) 실제 천문 일출/일몰 계산기
 export function getSunInfo(date = new Date(), region = "west") {
-  // 서해(충남 태안 36.78, 126.14) / 동해(강원 강릉 37.75, 128.90)
-  const lat = region === "east" ? 37.75 : 36.78;
-  const lon = region === "east" ? 128.90 : 126.14;
+  const isEast = region === "east";
+  const lat = isEast ? 37.69 : 36.78;
+  const lon = isEast ? 129.04 : 126.14;
   const tz = 9;
   const N = Math.floor((date - new Date(date.getFullYear(), 0, 0)) / 86400000);
   const g = (2 * Math.PI / 365) * (N - 1);
