@@ -559,8 +559,8 @@ function renderLobby() {
             </div>
             <div style="font-size:12px;color:#fde047;margin:6px 0 9px;padding:7px 9px;background:rgba(0,0,0,0.32);border-radius:8px;">"${esc(inv.taunt)}"</div>
             <div style="display:flex;gap:6px;">
-              <button class="v12-mini-btn real" style="flex:1;padding:9px;" data-inv-ok="${inv.id}">수락</button>
               <button class="v12-mini-btn cancel" style="padding:9px 14px;" data-inv-no="${inv.id}">거절</button>
+              <button class="v12-mini-btn real" style="flex:1;padding:9px;" data-inv-ok="${inv.id}">수락</button>
             </div>
           </div>
         `;

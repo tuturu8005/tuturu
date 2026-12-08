@@ -115,6 +115,7 @@ function openSysModal({ title, msg, okText = "확인", cancelText = null }) {
     mEl.textContent = msg || "";
     okBtn.textContent = okText;
     cBtn.classList.toggle("hidden", !cancelText);
+    if (okBtn.parentElement) okBtn.parentElement.classList.toggle("single-btn", !cancelText);
     if (cancelText) cBtn.textContent = cancelText;
     modal.classList.remove("hidden");
     const cleanup = (val) => { modal.classList.add("hidden"); okBtn.onclick = null; cBtn.onclick = null; resolve(val); };

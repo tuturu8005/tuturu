@@ -11,7 +11,7 @@ import { enterSea, leaveSea } from "./sea-controller.js";
 import { SEA_FISH, MUD_FISH, EAST_SEA_FISH, EAST_PIER_FISH, EAST_BEACH_FISH } from "./fish-data.js";
 import { ABYSS_LOOT, EAST_ABYSS_LOOT } from "./chaos-fever.js";
 import { APP_VERSION, renderPatchNotes, showConfirm, showAlert, watchLiveVersion, publishLiveVersion } from "./patch-notes.js";
-import { playHammerHit, playEnhanceResult, playRerollTick, toggleMute, syncMuteButtons, startBgm } from "./sound-engine.js";
+import { playHammerHit, playEnhanceResult, playRerollTick, toggleMute, syncMuteButtons, startBgm, stopBgm } from "./sound-engine.js";
 import { initSocialSystem, setMyActivity } from "./v12-social.js";
 import { openBattleHub, launchRealTimeMatch, refreshBattleLobbyIfOpen, checkPendingRealDuelPenalty } from "./v12-battle.js";
 
@@ -788,7 +788,13 @@ buildAvatarUI();
 initKoreaMap((region = "west") => {
   showScreen("screen-sea");
   setMyActivity(region === "east" ? "🌅 동해안 낚시터" : "🎣 서해안 낚시터");
-  enterSea(user, () => { leaveSea(); openHome(); }, region);
+  enterSea(user, () => {
+    leaveSea();
+    refreshHomeUI();
+    showScreen("screen-map");
+    setMyActivity("🗺️ 낚시터 선택");
+    startBgm("home");
+  }, region);
 });
 
 
@@ -975,3 +981,127 @@ if ($("btn-claim-att")) $("btn-claim-att").onclick = claimDailyAttendance;
 if ($("btn-open-milestone")) $("btn-open-milestone").onclick = openMilestoneCert;
 if ($("btn-close-milestone")) $("btn-close-milestone").onclick = () => $("milestone-modal").classList.add("hidden");
 if ($("milestone-modal")) $("milestone-modal").onclick = (e) => { if (e.target.id === "milestone-modal") $("milestone-modal").classList.add("hidden"); };
+
+
+// =========================================================================
+// 7. 전역 뒤로가기 네비게이션 (어디서든 직전 화면 복귀 · 메인 홈에서 게임 UI 종료 팝업 → 로비)
+// =========================================================================
+let exitingToLobby = false;
+let exitConfirmOpen = false;
+
+function armBackGuard() {
+  try {
+    if (!history.state || !history.state.tuturuGuard) {
+      history.pushState({ tuturuGuard: true }, "");
+    }
+  } catch (_) {}
+}
+
+function isVisibleEl(id) {
+  const el = $(id);
+  return !!(el && !el.classList.contains("hidden"));
+}
+
+function isActiveScreen(id) {
+  const el = $(id);
+  return !!(el && el.classList.contains("active"));
+}
+
+async function promptExitToLobby() {
+  if (exitConfirmOpen || exitingToLobby) return;
+  exitConfirmOpen = true;
+  try {
+    const ok = await showConfirm("🚪 게임 종료", "게임을 종료하고 로비로 이동하시겠습니까?", "예", "취소");
+    if (ok) {
+      exitingToLobby = true;
+      try { leaveSea(); } catch (_) {}
+      try { stopBgm(); } catch (_) {}
+      window.location.href = "../index.html";
+    }
+  } finally {
+    exitConfirmOpen = false;
+  }
+}
+
+function handleHardwareBack() {
+  if (exitingToLobby) return;
+  try { history.pushState({ tuturuGuard: true }, ""); } catch (_) {}
+
+  // 1) 최상위 시스템 모달(확인/알림) 열려 있으면 닫기
+  if (isVisibleEl("sys-modal")) {
+    const cBtn = $("btn-sys-cancel");
+    const okBtn = $("btn-sys-ok");
+    if (cBtn && !cBtn.classList.contains("hidden")) cBtn.click();
+    else if (okBtn) okBtn.click();
+    return;
+  }
+
+  // 2) 혼돈 퀴즈 중에는 뒤로가기 무시(치트 방지)
+  if (isVisibleEl("chaos-quiz-modal")) return;
+
+  // 3) 서약서 모달은 정식 거절 처리
+  if (isVisibleEl("v12-oath-modal")) {
+    const noBtn = $("v12-oath-no");
+    if (noBtn) noBtn.click();
+    return;
+  }
+
+  // 4) 일반 모달/팝업 우선 닫기
+  const closableModals = [
+    "admin-panel-modal",
+    "milestone-modal",
+    "profile-modal",
+    "codex-modal",
+    "rank-modal",
+    "patch-modal",
+    "home-menu-modal",
+    "server-modal",
+    "v12-taunt-modal",
+    "v12-duel-toast"
+  ];
+  for (const mId of closableModals) {
+    if (isVisibleEl(mId)) {
+      $(mId).classList.add("hidden");
+      return;
+    }
+  }
+
+  // 5) 콜로세움 오버레이 (결과창 -> 로비 / 전투중 -> 나가기 / 로비 -> 홈)
+  if (isVisibleEl("screen-v12-battle")) {
+    if (isVisibleEl("v12-bat-result")) {
+      if ($("v12-res-ok")) $("v12-res-ok").click();
+      return;
+    }
+    if (isVisibleEl("v12-arena-wrap")) {
+      if ($("fh-btn-quit")) $("fh-btn-quit").click();
+      return;
+    }
+    if ($("v12-bat-back")) $("v12-bat-back").click();
+    return;
+  }
+
+  // 6) 각 화면별 직전 화면으로 이동 (낚시터 -> 지도 -> 메인 홈)
+  if (isActiveScreen("screen-sea")) {
+    if ($("btn-sea-back")) $("btn-sea-back").click();
+    return;
+  }
+  if (isActiveScreen("screen-map")) {
+    if ($("btn-map-back")) $("btn-map-back").click();
+    return;
+  }
+  if (isActiveScreen("screen-avatar")) {
+    if (!isFirstAvatar && $("btn-cancel-avatar")) {
+      $("btn-cancel-avatar").click();
+    } else {
+      promptExitToLobby();
+    }
+    return;
+  }
+
+  // 7) 메인 홈 / 로그인 화면 -> 게임 UI 종료 팝업 → [예] 로비(../index.html) 이동
+  promptExitToLobby();
+}
+
+armBackGuard();
+window.addEventListener("pointerdown", armBackGuard, { passive: true });
+window.addEventListener("popstate", handleHardwareBack);

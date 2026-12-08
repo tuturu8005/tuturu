@@ -1,6 +1,6 @@
 // 12대 무기 계열 × 8대 속성 + +30강 v1.2.4 밸런스 (파괴율 직관화 · 초중반 판매가 상향 · 8대 속성 리밸런싱)
 export const MAX_SWORD_LV = 30;
-export const AVATAR_CHANGE_COST = 50000;
+export const AVATAR_CHANGE_COST = 100000;
 
 export const FAMILIES = [
   { id: "club",     name: "몽둥이", tiers: ["썩은 나뭇가지", "테이프 감은 막대", "대못 박힌 몽둥이", "쇠파이프 몽둥이", "강철 철퇴", "거인의 곤봉", "용뼈 파쇄봉", "행성 붕괴 곤봉", "태초의 신목 몽둥이"] },

@@ -1135,3 +1135,13 @@
 .suction-overlay.east-theme.phase-deep {
   background: radial-gradient(circle, rgba(14, 165, 233, 0.32) 0%, rgba(2, 24, 43, 0.95) 76%) !important;
 }
+
+
+/* 단독 확인 버튼(알림창) 오른쪽/중앙 쏠림 버그 수정 */
+.modal-btns.single-btn {
+  display: flex !important;
+  justify-content: flex-end !important;
+}
+.modal-btns.single-btn #btn-sys-ok {
+  width: 100%;
+}

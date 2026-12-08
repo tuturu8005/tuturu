@@ -71,8 +71,8 @@ function mountSocialDOM() {
       </div>
       <div id="v12-toast-msg" style="font-size:12px;color:#f1f5f9;line-height:1.4;margin-bottom:9px;"></div>
       <div style="display:flex;gap:6px;">
+        <button id="v12-toast-reject" class="v12-mini-btn cancel" style="padding:9px 14px;">거절</button>
         <button id="v12-toast-accept" class="v12-mini-btn real" style="flex:1;padding:9px;">수락하고 서약서 보기</button>
-        <button id="v12-toast-reject" class="v12-mini-btn cancel" style="padding:9px 12px;">거절</button>
       </div>
     </div>
 
