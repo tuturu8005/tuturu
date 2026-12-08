@@ -984,13 +984,24 @@ if ($("milestone-modal")) $("milestone-modal").onclick = (e) => { if (e.target.i
 
 
 // =========================================================================
-// 7. 전역 뒤로가기 네비게이션 (크롬 History Intervention 우회 · 직전 화면 복귀 · 메인 종료 팝업 → 로비)
+// 7. 전역 뒤로가기 네비게이션 (크롬 History Intervention 우회 · 직전 화면 복귀 · 로비 복귀 시 히스토리 정리)
 // =========================================================================
 let exitingToLobby = false;
+let pendingReplaceToLobby = false;
 let exitConfirmOpen = false;
 let guardDepth = 0;
 let lastGuardPushAt = 0;
 const MAX_GUARD_DEPTH = 8;
+
+const cameFromLobby = (() => {
+  try {
+    if (!document.referrer) return false;
+    const u = new URL(document.referrer);
+    return u.origin === location.origin && !u.pathname.includes("/game1");
+  } catch (_) {
+    return false;
+  }
+})();
 
 const NAV_PUSH_IDS = new Set([
   "btn-login", "btn-open-map", "btn-enter-sea", "btn-open-avatar",
@@ -1027,16 +1038,47 @@ function isActiveScreen(id) {
   return !!(el && el.classList.contains("active"));
 }
 
+function navigateCleanlyToLobby() {
+  exitingToLobby = true;
+  try { leaveSea(); } catch (_) {}
+  try { stopBgm(); } catch (_) {}
+
+  const curDepth = (history.state && typeof history.state.depth === "number")
+    ? history.state.depth
+    : guardDepth;
+
+  let leftPage = false;
+  window.addEventListener("pagehide", () => { leftPage = true; }, { once: true });
+
+  if (cameFromLobby) {
+    // 게임 안에서 쌓은 모든 히스토리 칸을 건너뛰어 원래 로비 엔트리로 정확히 복귀
+    const stepsBack = Math.max(1, curDepth + 1);
+    try { history.go(-stepsBack); } catch (_) {}
+    setTimeout(() => {
+      if (!leftPage && !document.hidden) window.location.replace("../index.html");
+    }, 550);
+    return;
+  }
+
+  // 북마크/직접 접속 시에도 게임 내부 기록을 base(0)까지 되감은 뒤 로비로 교체
+  if (curDepth > 0) {
+    pendingReplaceToLobby = true;
+    try { history.go(-curDepth); } catch (_) {}
+    setTimeout(() => {
+      if (!leftPage && !document.hidden) window.location.replace("../index.html");
+    }, 450);
+  } else {
+    window.location.replace("../index.html");
+  }
+}
+
 async function promptExitToLobby() {
   if (exitConfirmOpen || exitingToLobby) return;
   exitConfirmOpen = true;
   try {
     const ok = await showConfirm("🚪 게임 종료", "게임을 종료하고 로비로 이동하시겠습니까?", "예", "취소");
     if (ok) {
-      exitingToLobby = true;
-      try { leaveSea(); } catch (_) {}
-      try { stopBgm(); } catch (_) {}
-      window.location.replace("../index.html");
+      navigateCleanlyToLobby();
     }
   } finally {
     exitConfirmOpen = false;
@@ -1044,7 +1086,13 @@ async function promptExitToLobby() {
 }
 
 function handleHardwareBack(e) {
-  if (exitingToLobby) return;
+  if (exitingToLobby) {
+    if (pendingReplaceToLobby) {
+      pendingReplaceToLobby = false;
+      window.location.replace("../index.html");
+    }
+    return;
+  }
   guardDepth = (e && e.state && typeof e.state.depth === "number") ? e.state.depth : 0;
 
   // 1) 최상위 시스템 모달(확인/알림) 열려 있으면 닫기
@@ -1122,12 +1170,21 @@ function handleHardwareBack(e) {
   promptExitToLobby();
 }
 
-// 반드시 실제 유저 터치/클릭 이벤트 내부에서만 pushState 실행 (모바일 크롬 뒤로가기 스킵 방지)
+// 반드시 실제 유저 터치/클릭 이벤트 내부에서만 pushState 실행
+// 단, 종료 팝업의 [예] 버튼 클릭 시에는 가드를 새로 쌓지 않아 히스토리 잔여 버그 차단
 window.addEventListener("click", (e) => {
+  if (exitingToLobby) return;
   const hit = e.target && e.target.closest ? e.target.closest("button, [id]") : null;
+  if (exitConfirmOpen && hit && hit.id === "btn-sys-ok") return;
   const isNavPush = !!(hit && hit.id && NAV_PUSH_IDS.has(hit.id));
   pushUserActivatedGuard(isNavPush);
 }, { capture: true, passive: true });
-window.addEventListener("touchend", () => pushUserActivatedGuard(false), { capture: true, passive: true });
-window.addEventListener("keydown", () => pushUserActivatedGuard(false), { capture: true, passive: true });
+window.addEventListener("touchend", (e) => {
+  if (exitingToLobby || exitConfirmOpen) return;
+  pushUserActivatedGuard(false);
+}, { capture: true, passive: true });
+window.addEventListener("keydown", () => {
+  if (exitingToLobby || exitConfirmOpen) return;
+  pushUserActivatedGuard(false);
+}, { capture: true, passive: true });
 window.addEventListener("popstate", handleHardwareBack);
