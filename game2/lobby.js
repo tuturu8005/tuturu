@@ -237,33 +237,34 @@ export function createLobbyWorld(renderer) {
   }
 
   // =========================================================
-  // 3. 플레이어 아바타 & 보유 카트 실체 관리 (복사 버그 원천 차단)
+  // 3. 플레이어 아바타 & 보유 카트 실체 관리
   // =========================================================
   let myAvatarObj = null;
   let currentAvatarCfg = null;
-  let lobbyKarts = [];       // [{ id, kartData, mesh, rider, x, z, angle }]
-  let activeKart = null;     // 현재 탑승 중인 카트 실체 참조
+  let lobbyKarts = [];
+  let activeKart = null;
 
   const playerState = {
     x: 0,
     z: 22,
     angle: 0,
-    mode: 'avatar',  // 'avatar' | 'kart'
+    mode: 'avatar',
     speed: 0,
     steer: 0,
     moving: false
   };
 
+  // 카트 좌석에 아담하게 쏙 들어가도록 크기/위치 보정
   function createSeatedRider(avatarCfg) {
     const rider = buildAvatarModel(avatarCfg);
-    rider.scale.setScalar(0.95);
-    rider.position.set(0, 5.2, -2.5);
+    rider.scale.setScalar(0.66);
+    rider.position.set(0, 3.6, -1.6);
     rider.userData.legL.rotation.x = -Math.PI / 2.1;
     rider.userData.legR.rotation.x = -Math.PI / 2.1;
-    rider.userData.armL.rotation.x = -Math.PI / 2.2;
-    rider.userData.armR.rotation.x = -Math.PI / 2.2;
-    rider.userData.armL.rotation.z = -0.18;
-    rider.userData.armR.rotation.z = 0.18;
+    rider.userData.armL.rotation.x = -Math.PI / 1.95;
+    rider.userData.armR.rotation.x = -Math.PI / 1.95;
+    rider.userData.armL.rotation.z = -0.15;
+    rider.userData.armR.rotation.z = 0.15;
     rider.visible = false;
     return rider;
   }
@@ -278,7 +279,6 @@ export function createLobbyWorld(renderer) {
   function initLobby(avatarCfg, ownedKartIds) {
     currentAvatarCfg = { ...avatarCfg };
 
-    // 아바타 생성
     if (myAvatarObj) plazaScene.remove(myAvatarObj);
     myAvatarObj = buildAvatarModel(currentAvatarCfg);
     plazaScene.add(myAvatarObj);
@@ -292,7 +292,6 @@ export function createLobbyWorld(renderer) {
     playerState.moving = false;
     activeKart = null;
 
-    // 기존 카트 정리 후 보유 카트 전부 배치
     lobbyKarts.forEach(k => plazaScene.remove(k.mesh));
     lobbyKarts = [];
     syncOwnedKarts(ownedKartIds);
@@ -302,7 +301,6 @@ export function createLobbyWorld(renderer) {
     plazaCamera.lookAt(camLookTarget);
   }
 
-  // 상점에서 새 카트 구매 시 기존 주차 상태는 유지하고 새 카트만 빈 슬롯에 추가
   function syncOwnedKarts(ownedKartIds) {
     const existingIds = new Set(lobbyKarts.map(k => k.id));
 
@@ -331,7 +329,6 @@ export function createLobbyWorld(renderer) {
     });
   }
 
-  // 마당 주차 재정렬 (차고 버튼용)
   function resetKartPositions() {
     if (activeKart) dismountKart();
     lobbyKarts.forEach((k, idx) => {
@@ -357,7 +354,6 @@ export function createLobbyWorld(renderer) {
     return best;
   }
 
-  // 실제 주차된 카트에 그대로 탑승 (복사 없음)
   function mountKart(kartEntry) {
     if (!kartEntry) return null;
     activeKart = kartEntry;
@@ -373,14 +369,12 @@ export function createLobbyWorld(renderer) {
     return activeKart;
   }
 
-  // 내리면 그 카트는 멈춘 자리에 그대로 주차됨
   function dismountKart() {
     if (!activeKart) return;
     activeKart.rider.visible = false;
     activeKart.mesh.userData.frontWheels.forEach(w => { w.rotation.y = 0; });
     activeKart.mesh.userData.steerWheel.rotation.z = 0;
 
-    // 카트 옆으로 안전하게 하차
     const exitX = activeKart.x + Math.cos(activeKart.angle) * 15;
     const exitZ = activeKart.z - Math.sin(activeKart.angle) * 15;
     playerState.x = Math.max(-155, Math.min(155, exitX));
@@ -405,7 +399,7 @@ export function createLobbyWorld(renderer) {
 
   function spawnExhaust(x, z, angle, isScrap) {
     const mat = puffBaseMat.clone();
-    if (isScrap) mat.color.set('#a8a29e'); // 고물 카트는 회색 매연
+    if (isScrap) mat.color.set('#a8a29e');
     const mesh = new THREE.Mesh(puffGeo, mat);
     const bx = x - Math.sin(angle) * 14 + (Math.random() - 0.5) * 2.5;
     const bz = z - Math.cos(angle) * 14 + (Math.random() - 0.5) * 2.5;
@@ -417,11 +411,11 @@ export function createLobbyWorld(renderer) {
   const camLookTarget = new THREE.Vector3();
 
   // =========================================================
-  // 4. 메인 로비 업데이트 루프 (dt 기반 60fps 정규화)
+  // 4. 메인 로비 업데이트 루프 (dt 기반)
   // =========================================================
   function updateLobby(dt, timeSec, input, callbacks) {
     if (!myAvatarObj) return;
-    const step = Math.min(dt, 0.05) * 60; // 120Hz 폰에서도 동일한 속도 유지
+    const step = Math.min(dt, 0.05) * 60;
 
     if (playerState.mode === 'avatar') {
       let mx = input.moveX;
@@ -431,7 +425,6 @@ export function createLobbyWorld(renderer) {
       if (mag > 0.08) {
         const nx = mx / Math.max(1, mag);
         const nz = mz / Math.max(1, mag);
-        // 아바타 느릿하고 여유로운 걸음 속도
         const walkSpeed = 0.5;
         playerState.x += nx * walkSpeed * step;
         playerState.z += nz * walkSpeed * step;
@@ -462,7 +455,6 @@ export function createLobbyWorld(renderer) {
         playerState.speed -= spec.brake * step;
       }
 
-      // 감속(마찰력) & 카트별 최고속도 제한
       playerState.speed *= Math.pow(0.968, step);
       if (playerState.speed > spec.maxSpeed) playerState.speed = spec.maxSpeed;
       if (playerState.speed < -spec.maxSpeed * 0.42) playerState.speed = -spec.maxSpeed * 0.42;
@@ -479,21 +471,18 @@ export function createLobbyWorld(renderer) {
       playerState.x = Math.max(-158, Math.min(158, playerState.x));
       playerState.z = Math.max(-52, Math.min(138, playerState.z));
 
-      // 탑승 중인 실체 카트 직접 이동
       activeKart.x = playerState.x;
       activeKart.z = playerState.z;
       activeKart.angle = playerState.angle;
       activeKart.mesh.position.set(activeKart.x, 0, activeKart.z);
       activeKart.mesh.rotation.y = activeKart.angle;
 
-      // 조향 비주얼
       activeKart.mesh.userData.frontWheels.forEach(w => {
         w.rotation.y = playerState.steer * 0.45;
       });
       activeKart.mesh.userData.steerWheel.rotation.z = playerState.steer * 0.6;
       activeKart.rider.userData.head.rotation.y = playerState.steer * 0.32;
 
-      // 배기구 연기
       if (input.accel) {
         exhaustTimer += dt;
         if (exhaustTimer > 0.08) {
@@ -523,7 +512,6 @@ export function createLobbyWorld(renderer) {
     // 카메라 추적
     let targetCamX, targetCamY, targetCamZ, lookX, lookY, lookZ;
     if (playerState.mode === 'avatar') {
-      // 도보: 아늑한 마이룸 3인칭 시점
       targetCamX = playerState.x;
       targetCamY = 40;
       targetCamZ = playerState.z + 50;
@@ -531,14 +519,14 @@ export function createLobbyWorld(renderer) {
       lookY = 9;
       lookZ = playerState.z - 5;
     } else {
-      // 카트 탑승: 기존보다 높고 아래를 내려다보는 탑뷰 성향의 레이싱 시점
-      const backDist = 34 + Math.abs(playerState.speed) * 1.8;
+      // 카트가 화면 아래쪽 1/3에 안정적으로 자리 잡고 앞 트랙이 넓게 보이는 세미 탑뷰
+      const backDist = 44 + Math.abs(playerState.speed) * 2.2;
       targetCamX = playerState.x - Math.sin(playerState.angle) * backDist;
-      targetCamY = 38;
+      targetCamY = 34;
       targetCamZ = playerState.z - Math.cos(playerState.angle) * backDist;
-      lookX = playerState.x + Math.sin(playerState.angle) * 13;
-      lookY = 5;
-      lookZ = playerState.z + Math.cos(playerState.angle) * 13;
+      lookX = playerState.x + Math.sin(playerState.angle) * 32;
+      lookY = 9;
+      lookZ = playerState.z + Math.cos(playerState.angle) * 32;
     }
 
     const camLerp = Math.min(1, 0.1 * step);
@@ -548,8 +536,9 @@ export function createLobbyWorld(renderer) {
     camLookTarget.lerp(new THREE.Vector3(lookX, lookY, lookZ), Math.min(1, 0.14 * step));
     plazaCamera.lookAt(camLookTarget);
 
-    // 닉네임 2D 투영 좌표 전달
-    const anchorPos = new THREE.Vector3(playerState.x, 24, playerState.z);
+    // 닉네임 2D 투영 좌표 (탑승 시 낮아진 키에 맞춰 보정)
+    const tagY = playerState.mode === 'kart' ? 20 : 24;
+    const anchorPos = new THREE.Vector3(playerState.x, tagY, playerState.z);
     anchorPos.project(plazaCamera);
     callbacks.onNameTagPosition(anchorPos);
 
