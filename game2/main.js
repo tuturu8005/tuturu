@@ -70,9 +70,34 @@ let avatarConfig = {
   color: '#ef4444'
 };
 
+let hasBackGuard = false;
+let isExiting = false;
+
+// 오락실 로비에서 들어왔는지 판별
+const cameFromLobby = (() => {
+  if (!document.referrer) return false;
+  try {
+    const refUrl = new URL(document.referrer);
+    return refUrl.origin === location.origin && !refUrl.pathname.includes('/game2');
+  } catch {
+    return false;
+  }
+})();
+
+function armBackGuard() {
+  if (!hasBackGuard && !isExiting) {
+    history.pushState({ gameGuard: true }, '', location.href);
+    hasBackGuard = true;
+  }
+}
+
 function switchBaseLayer(name) {
   ['login', 'intro', 'avatar', 'game'].forEach(k => layers[k].classList.remove('active'));
   if (layers[name]) layers[name].classList.add('active');
+  // 로그인 화면이 아닌 실제 게임/아바타 진입 시에만 뒤로가기 가드 활성화
+  if (name === 'avatar' || name === 'game') {
+    armBackGuard();
+  }
 }
 
 function forceFullscreen() {
@@ -93,31 +118,55 @@ function updateMoneyUI() {
 }
 
 // =========================================================
-// 3. 뒤로가기 / 전체화면 해제 방어
+// 3. 뒤로가기 / 전체화면 해제 방어 (무한 루프 방지)
 // =========================================================
 function showExitPopup() {
-  if (currentScreen === 'game' || currentScreen === 'avatar') {
+  if (!isExiting && (currentScreen === 'game' || currentScreen === 'avatar')) {
     layers.exit.classList.add('active');
   }
 }
 
 document.addEventListener('fullscreenchange', () => {
-  if (!document.fullscreenElement && (currentScreen === 'game' || currentScreen === 'avatar')) {
+  if (!isExiting && !document.fullscreenElement && (currentScreen === 'game' || currentScreen === 'avatar')) {
     showExitPopup();
   }
 });
 
-history.pushState(null, null, location.href);
 window.addEventListener('popstate', () => {
-  history.pushState(null, null, location.href);
-  showExitPopup();
+  if (isExiting) {
+    window.location.replace('../index.html');
+    return;
+  }
+
+  hasBackGuard = false;
+  if (currentScreen === 'game' || currentScreen === 'avatar') {
+    showExitPopup();
+  }
 });
 
 document.getElementById('btn-exit-yes').addEventListener('click', () => {
-  window.location.href = '../index.html';
+  isExiting = true;
+  layers.exit.classList.remove('active');
+
+  if (document.fullscreenElement && document.exitFullscreen) {
+    document.exitFullscreen().catch(() => {});
+  }
+
+  if (cameFromLobby) {
+    // 게임 기록을 남기지 않고 원래 로비 히스토리로 바로 복귀
+    history.go(hasBackGuard ? -2 : -1);
+  } else if (hasBackGuard) {
+    // URL 직접 접속 시: 가드를 1칸 비운 뒤 popstate에서 location.replace로 게임 기록 덮어쓰기
+    history.back();
+    setTimeout(() => window.location.replace('../index.html'), 250);
+  } else {
+    window.location.replace('../index.html');
+  }
 });
+
 document.getElementById('btn-exit-no').addEventListener('click', () => {
   layers.exit.classList.remove('active');
+  armBackGuard();
   forceFullscreen();
 });
 
