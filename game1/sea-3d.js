@@ -188,15 +188,27 @@ function makePlayerVisual(avatarCfg, swordLv, swordMeta) {
   root.userData.rodPivot = rodPivot;
   root.userData.rodTip = rodTip;
 
-  const vortex = new THREE.Mesh(
-    new THREE.RingGeometry(0.55, 0.95, 14),
-    new THREE.MeshBasicMaterial({ color: 0xf43f5e, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
-  );
-  vortex.rotation.x = -Math.PI / 2;
-  vortex.position.y = 0.06;
-  vortex.visible = false;
-  root.add(vortex);
-  root.userData.vortex = vortex;
+  const vortexGroup = new THREE.Group();
+  const vortexOuterMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e, side: THREE.DoubleSide, transparent: true, opacity: 0.88 });
+  const vortexOuter = new THREE.Mesh(new THREE.RingGeometry(0.58, 1.02, 18), vortexOuterMat);
+  vortexOuter.rotation.x = -Math.PI / 2;
+  const vortexCoreMat = new THREE.MeshBasicMaterial({ color: 0x090514, side: THREE.DoubleSide, transparent: true, opacity: 0.88 });
+  const vortexCore = new THREE.Mesh(new THREE.CircleGeometry(0.58, 18), vortexCoreMat);
+  vortexCore.rotation.x = -Math.PI / 2;
+  vortexCore.position.y = -0.01;
+  const vortexInnerMat = new THREE.MeshBasicMaterial({ color: 0xfb7185, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
+  const vortexInner = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.42, 14), vortexInnerMat);
+  vortexInner.rotation.x = -Math.PI / 2;
+  vortexInner.position.y = 0.015;
+  vortexGroup.add(vortexCore, vortexOuter, vortexInner);
+  vortexGroup.position.y = 0.06;
+  vortexGroup.visible = false;
+  root.add(vortexGroup);
+  root.userData.vortex = vortexGroup;
+  root.userData.vortexOuter = vortexOuter;
+  root.userData.vortexInner = vortexInner;
+  root.userData.vortexOuterMat = vortexOuterMat;
+  root.userData.vortexInnerMat = vortexInnerMat;
   return root;
 }
 
@@ -538,8 +550,8 @@ export function createSea3D(container, labelsEl) {
     let el = labelEls.get(key);
     if (!el) {
       el = document.createElement("div");
-      el.className = `p-label ${isMe ? "me" : ""}`;
-      el.innerHTML = `<div class="p-bubble hidden"></div><div class="p-name"></div>`;
+      el.className = "p-tag";
+      el.innerHTML = `<div class="p-bubble hidden"></div><div class="p-name${isMe ? " me" : ""}"></div>`;
       labelsEl.appendChild(el);
       labelEls.set(key, el);
     }
@@ -685,17 +697,33 @@ export function createSea3D(container, labelsEl) {
   window.addEventListener("resize", resize);
   resize();
 
-  function animateAvatar(mesh, walk, casting, isFever, anim, animT, biting, t) {
+  function animateAvatar(mesh, walk, casting, isFever, anim, animT, biting, t, isSucking = false, suckT = 0) {
     const u = mesh.userData;
     const sw = walk > 0 ? Math.sin(walk) * 0.5 : 0;
     u.leftLeg.rotation.x = sw;
     u.rightLeg.rotation.x = -sw;
     u.leftArm.rotation.x = -sw * 0.7;
     u.body.rotation.x = 0;
+    u.body.rotation.y = 0;
+    u.body.rotation.z = 0;
+    u.body.scale.set(1, 1, 1);
+    u.leftLeg.visible = true;
+    u.rightLeg.visible = true;
     let hop = walk > 0 ? Math.abs(Math.sin(walk)) * 0.22 : Math.sin(t * 2.5) * 0.025;
-    const showRod = !!casting || anim === "cast" || anim === "yank";
+    const showRod = !isSucking && (!!casting || anim === "cast" || anim === "yank");
 
-    if (anim === "cast") {
+    if (isSucking) {
+      const p = Math.max(0, Math.min(1, suckT || 0));
+      u.body.rotation.y = t * (10 + p * 18);
+      u.body.rotation.z = Math.sin(t * 32) * 0.28;
+      u.leftArm.rotation.x = -2.6;
+      u.rightArm.rotation.x = -2.6;
+      hop = -Math.pow(p, 1.45) * 1.35 + Math.sin(t * 28) * 0.05;
+      const sc = Math.max(0.16, 1 - p * 0.8);
+      u.body.scale.set(sc, sc, sc);
+      u.leftLeg.visible = p < 0.55;
+      u.rightLeg.visible = p < 0.55;
+    } else if (anim === "cast") {
       if (animT < 0.35) {
         const k = animT / 0.35;
         u.rodPivot.rotation.x = 0.35 - k * 1.15; u.rightArm.rotation.x = -1.2 - k * 1.1; u.body.rotation.x = -0.18 * k;
@@ -722,24 +750,43 @@ export function createSea3D(container, labelsEl) {
     u.body.position.y = hop;
     if (u.rodPivot) u.rodPivot.visible = showRod;
     if (u.vortex) {
-      u.vortex.visible = !!isFever;
-      u.vortex.material.color.setHex(region === "east" ? 0x38bdf8 : 0xf43f5e);
-      u.vortex.rotation.z = t * 4;
+      u.vortex.visible = !!isFever || !!isSucking;
+      const cOuter = region === "east" ? 0x38bdf8 : 0xf43f5e;
+      const cInner = region === "east" ? 0xe0f2fe : 0xfb7185;
+      if (u.vortexOuterMat) u.vortexOuterMat.color.setHex(cOuter);
+      if (u.vortexInnerMat) u.vortexInnerMat.color.setHex(cInner);
+      if (isSucking) {
+        const p = Math.max(0, Math.min(1, suckT || 0));
+        const sc = 0.85 + p * 1.95;
+        u.vortex.scale.set(sc, 1, sc);
+        u.vortexOuter.rotation.z = t * 11;
+        u.vortexInner.rotation.z = -t * 16;
+      } else {
+        u.vortex.scale.set(1, 1, 1);
+        u.vortexOuter.rotation.z = t * 4;
+        u.vortexInner.rotation.z = -t * 6;
+      }
     }
   }
 
   const projVec = new THREE.Vector3(), tipVec = new THREE.Vector3();
-  function projectLabel(key, mesh, nick, swordLv, chatText, isMe, isFever) {
+  function projectLabel(key, mesh, nick, swordLv, chatText, isMe, isFever, isSucking = false) {
     const el = ensureLabel(key, isMe);
-    projVec.set(mesh.position.x, mesh.position.y + 1.85, mesh.position.z).project(camera);
-    if (projVec.z > 1) { el.style.display = "none"; return; }
-    const rectW = container.clientWidth || window.innerWidth;
-    const rectH = container.clientHeight || window.innerHeight;
+    projVec.set(mesh.position.x, mesh.position.y + 1.58, mesh.position.z).project(camera);
+    if (projVec.z > 1 || projVec.z < -1) { el.style.display = "none"; return; }
+    const cRect = renderer.domElement.getBoundingClientRect();
+    const lRect = labelsEl.getBoundingClientRect();
+    const w = cRect.width || container.clientWidth || window.innerWidth;
+    const h = cRect.height || container.clientHeight || window.innerHeight;
+    const offX = cRect.left - lRect.left;
+    const offY = cRect.top - lRect.top;
     el.style.display = "flex";
-    el.style.left = `${(projVec.x * 0.5 + 0.5) * rectW}px`;
-    el.style.top = `${(-projVec.y * 0.5 + 0.5) * rectH}px`;
+    el.style.left = `${offX + (projVec.x * 0.5 + 0.5) * w}px`;
+    el.style.top = `${offY + (-projVec.y * 0.5 + 0.5) * h}px`;
     const tag = swordLv > 0 ? `+${swordLv} ${nick}` : nick;
-    const prefix = isFever ? (region === "east" ? "❄️ " : "👁️ ") : "";
+    const prefix = isSucking
+      ? (region === "east" ? "❄️ [침잠중] " : "🌀 [흡입중] ")
+      : isFever ? (region === "east" ? "❄️ " : "👁️ ") : "";
     el.querySelector(".p-name").textContent = `${prefix}${tag}`;
     const bub = el.querySelector(".p-bubble");
     if (chatText) { bub.textContent = chatText; bub.classList.remove("hidden"); }
@@ -827,7 +874,10 @@ export function createSea3D(container, labelsEl) {
     resize,
     render(t, dt, me, bobber, remotes) {
       camera.position.x += (me.x - camera.position.x) * Math.min(1, dt * 8);
-      camera.lookAt(camera.position.x, 2.0, -5.5);
+      const shk = me.sucking ? (0.14 + (me.suckT || 0) * 0.24) : 0;
+      const sx = shk ? (Math.random() - 0.5) * shk : 0;
+      const sy = shk ? (Math.random() - 0.5) * shk : 0;
+      camera.lookAt(camera.position.x + sx, 2.0 + sy, -5.5);
 
       updateSky(t, dt, camera.position.x, me.x);
       westBoat.position.y = -0.78 + Math.sin(t * 2.2) * 0.1;
@@ -852,15 +902,16 @@ export function createSea3D(container, labelsEl) {
       if (myMesh) {
         myMesh.position.set(me.x, myGroundY, me.z);
         myMesh.rotation.y = me.rot;
-        animateAvatar(myMesh, me.walk, bobber.active, chaosMode, me.anim, me.animT || 0, bobber.golden || bobber.biting, t);
+        animateAvatar(myMesh, me.walk, bobber.active, chaosMode, me.anim, me.animT || 0, bobber.golden || bobber.biting, t, !!me.sucking, me.suckT || 0);
         myMesh.updateMatrixWorld(true);
-        projectLabel("__me__", myMesh, me.nick, me.swordLv, me.chat, true, chaosMode);
+        projectLabel("__me__", myMesh, me.nick, me.swordLv, me.chat, true, chaosMode, !!me.sucking);
       }
-      updateFishingRig(myRig, myMesh, bobber.active ? bobber.x : me.x, me.z, myGroundY, me.anim, me.animT || 0, bobber.active, bobber.golden, bobber.biting, me.catchCol, chaosMode, t, dt);
+      updateFishingRig(myRig, myMesh, bobber.active ? bobber.x : me.x, me.z, myGroundY, me.anim, me.animT || 0, bobber.active && !me.sucking, bobber.golden, bobber.biting, me.catchCol, chaosMode, t, dt);
 
       const alive = new Set();
       remotes.forEach((p, key) => {
-        if (chaosMode !== !!p.fever) return;
+        const visibleInDim = chaosMode ? !!p.fever : (!p.fever || !!p.suck);
+        if (!visibleInDim) return;
         alive.add(key);
         const sig = `${p.av?.species}_${p.av?.color}_${p.av?.hat}_${p.lv}_${p.sw?.element}`;
         let rm = remoteMeshes.get(key);
@@ -877,10 +928,10 @@ export function createSea3D(container, labelsEl) {
         const gy = getGroundY(p.x, region);
         rm.position.set(p.x, gy, p.z);
         rm.rotation.y = p.rot || 0;
-        animateAvatar(rm, p.walk || 0, p.cast, p.fever, p.anim || "", p.animT || 0, false, t);
+        animateAvatar(rm, p.walk || 0, p.cast, p.fever, p.anim || "", p.animT || 0, false, t, !!p.suck, p.suckT || 0);
         rm.updateMatrixWorld(true);
-        projectLabel(key, rm, p.n, p.lv || 0, p.chat, false, p.fever);
-        updateFishingRig(rg, rm, p.x, p.z, gy, p.anim || "", p.animT || 0, !!p.cast, false, false, 0x38bdf8, !!p.fever, t, dt);
+        projectLabel(key, rm, p.n, p.lv || 0, p.chat, false, p.fever, !!p.suck);
+        updateFishingRig(rg, rm, p.x, p.z, gy, p.anim || "", p.animT || 0, !!p.cast && !p.suck, false, false, 0x38bdf8, !!p.fever, t, dt);
       });
 
       remoteMeshes.forEach((rm, key) => {

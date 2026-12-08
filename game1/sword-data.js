@@ -1,4 +1,4 @@
-// 12대 무기 계열 × 8대 속성 + +30강 v1.2.3 골드 소모·절제력 밸런스 + 일출/일몰
+// 12대 무기 계열 × 8대 속성 + +30강 v1.2.4 밸런스 (파괴율 직관화 · 초중반 판매가 상향 · 8대 속성 리밸런싱)
 export const MAX_SWORD_LV = 30;
 export const AVATAR_CHANGE_COST = 50000;
 
@@ -17,15 +17,16 @@ export const FAMILIES = [
   { id: "fish",     name: "생선검", tiers: ["말라비틀어진 멸치", "냉동 고등어", "살 오른 갈치검", "단단한 참돔검", "황금 다금바리검", "대왕 참치 대검", "심해 청새치 검", "레비아탄 대검", "우주 고래 신검"] }
 ];
 
+// v1.2.4 8대 속성 리밸런싱 (무속성=무결점 올라운더 · 타 속성 장단점 뚜렷화 · 암흑 리스크 보상 강화)
 export const ELEMENTS = [
-  { id: "normal",  name: "무속성", emoji: "⚪", w: 26, atkM: 1.00, sellM: 1.00, costM: 1.00, brkD: 0,  col: "#cbd5e1", glow: "#64748b", desc: "기본 속성" },
-  { id: "fire",    name: "화염",   emoji: "🔥", w: 14, atkM: 1.18, sellM: 1.00, costM: 1.00, brkD: 0,  col: "#fb923c", glow: "#ef4444", desc: "공격력 +18%" },
-  { id: "water",   name: "해양",   emoji: "💧", w: 14, atkM: 1.05, sellM: 1.18, costM: 1.00, brkD: 0,  col: "#38bdf8", glow: "#0284c7", desc: "판매가 +18%" },
-  { id: "thunder", name: "번개",   emoji: "⚡", w: 12, atkM: 1.12, sellM: 1.05, costM: 0.92, brkD: 0,  col: "#fde047", glow: "#eab308", desc: "공+12% · 비용-8%" },
-  { id: "poison",  name: "맹독",   emoji: "🌿", w: 10, atkM: 1.10, sellM: 1.12, costM: 1.00, brkD: 0,  col: "#4ade80", glow: "#16a34a", desc: "공+10% · 판매+12%" },
-  { id: "ice",     name: "빙결",   emoji: "❄️", w: 10, atkM: 1.05, sellM: 1.05, costM: 1.00, brkD: -2, col: "#67e8f9", glow: "#06b6d4", desc: "파괴율 -2%p 완화" },
-  { id: "dark",    name: "암흑",   emoji: "🌑", w: 9,  atkM: 1.28, sellM: 1.15, costM: 1.00, brkD: 2,  col: "#c084fc", glow: "#7e22ce", desc: "공+28% · 파괴+2%p" },
-  { id: "sun",     name: "태양",   emoji: "✨", w: 5,  atkM: 1.38, sellM: 1.30, costM: 0.95, brkD: -3, col: "#fef08a", glow: "#f59e0b", desc: "희귀! 공+38%·판매+30%·파괴-3%p" }
+  { id: "normal",  name: "무속성", emoji: "⚪", w: 26, atkM: 1.00, sellM: 1.00, costM: 1.00, brkD: 0,  col: "#cbd5e1", glow: "#64748b", desc: "단점 없는 표준 올라운더" },
+  { id: "fire",    name: "화염",   emoji: "🔥", w: 14, atkM: 1.22, sellM: 0.88, costM: 1.00, brkD: 0,  col: "#fb923c", glow: "#ef4444", desc: "공격+22% · 판매-12%" },
+  { id: "water",   name: "해양",   emoji: "💧", w: 14, atkM: 0.90, sellM: 1.16, costM: 1.10, brkD: 0,  col: "#38bdf8", glow: "#0284c7", desc: "판매+16% · 비용+10%·공-10%" },
+  { id: "thunder", name: "번개",   emoji: "⚡", w: 12, atkM: 0.95, sellM: 0.88, costM: 0.88, brkD: 0,  col: "#fde047", glow: "#eab308", desc: "비용-12% · 판매-12%·공-5%" },
+  { id: "poison",  name: "맹독",   emoji: "🌿", w: 10, atkM: 1.10, sellM: 1.08, costM: 1.12, brkD: 0,  col: "#4ade80", glow: "#16a34a", desc: "공+10%·판매+8% · 비용+12%" },
+  { id: "ice",     name: "빙결",   emoji: "❄️", w: 10, atkM: 0.90, sellM: 0.82, costM: 1.00, brkD: -2, col: "#67e8f9", glow: "#06b6d4", desc: "파괴-2%p · 판매-18%·공-10%" },
+  { id: "dark",    name: "암흑",   emoji: "🌑", w: 9,  atkM: 1.38, sellM: 1.28, costM: 1.00, brkD: 2,  col: "#c084fc", glow: "#7e22ce", desc: "공+38%·판매+28% · 파괴+2%p" },
+  { id: "sun",     name: "태양",   emoji: "✨", w: 5,  atkM: 1.30, sellM: 1.20, costM: 1.20, brkD: -3, col: "#fef08a", glow: "#f59e0b", desc: "희귀! 공+30%·판매+20%·파괴-3%p · 비용+20%" }
 ];
 
 // 매 강화(0~30)마다 추가되는 시각 진화 라벨
@@ -40,29 +41,29 @@ export const LV_UPGRADE_TAG = [
 ];
 
 // 레벨별 기본 스탯 [atk, cost, ok%, brk%, sell]
-// v1.2.3: 강화비·판매가는 v1.2.2 그대로 유지, 확률표만 골드 소모·절제력 구조로 전면 개편
+// v1.2.4: 1~10강 파괴 1~10%, 11~19강 10.5~14.5%, 20~29강 17~17.5% 유지 · 초중반 판매가 대폭 상향
 const BASE = [
   [10,      100,    95,   0,    0],
-  [18,      200,    90,   0,    80],
-  [30,      300,    85,   0,    180],
-  [48,      450,    80,   0,    350],
-  [75,      620,    75,   0,    650],
-  [115,     900,    57.5, 4,    1200],
-  [170,     1250,   49,   6,    2100],
-  [250,     1650,   41.5, 7,    3600],
-  [360,     2200,   34.5, 8,    6000],
-  [510,     2900,   28.5, 9,    9800],
-  [740,     3900,   23.5, 10.5, 16000],
-  [1050,    5000,   20.5, 11.5, 27000],
-  [1480,    6400,   18,   12.5, 47000],
-  [2050,    8000,   16,   13,   85000],
-  [2850,    10200,  14,   13,   160000],
-  [4000,    13000,  11.5, 13.5, 310000],
-  [5600,    16500,  10,   14,   650000],
-  [7900,    21500,  8.5,  14.5, 1500000],
-  [11200,   27500,  7,    15,   3800000],
-  [16000,   36000,  6,    15.5, 11000000],
-  [25000,   48000,  3.5,  17,   36000000],
+  [18,      200,    90,   1,    80],
+  [30,      300,    85,   2,    240],
+  [48,      450,    80,   3,    520],
+  [75,      620,    75,   4,    950],
+  [115,     900,    57.5, 5,    1650],
+  [170,     1250,   49,   6,    2900],
+  [250,     1650,   41.5, 7,    5200],
+  [360,     2200,   34.5, 8,    9000],
+  [510,     2900,   28.5, 9,    15500],
+  [740,     3900,   23.5, 10,   27000],
+  [1050,    5000,   20.5, 10.5, 48000],
+  [1480,    6400,   18,   11,   88000],
+  [2050,    8000,   16,   11.5, 160000],
+  [2850,    10200,  14,   12,   300000],
+  [4000,    13000,  11.5, 12.5, 580000],
+  [5600,    16500,  10,   13,   1150000],
+  [7900,    21500,  8.5,  13.5, 2400000],
+  [11200,   27500,  7,    14,   5200000],
+  [16000,   36000,  6,    14.5, 13000000],
+  [25000,   48000,  3.5,  17,   38000000],
   [38000,   66000,  3,    17,   180000000],
   [58000,   90000,  2.5,  17.5, 900000000],
   [88000,   122000, 2,    17.5, 4500000000],
@@ -130,7 +131,7 @@ export function rollSwordEnhance(lv, meta = null) {
   return { result: "keep", nextLv: cur.lv };
 }
 
-// 3D 아바타 등 뒤 장착용 로우폴리 검
+// 3D 아바타 장착용 로우폴리 검
 export function buildSwordMesh(THREE, lv = 0, meta = null) {
   const info = getSwordInfo(lv, meta);
   const g = new THREE.Group();
@@ -143,6 +144,14 @@ export function buildSwordMesh(THREE, lv = 0, meta = null) {
     new THREE.MeshStandardMaterial({ color: lv >= 10 ? 0xfacc15 : 0x451a03, flatShading: true })
   );
   hilt.position.y = -0.11; g.add(hilt);
+
+  if (lv >= 1) {
+    const guard = new THREE.Mesh(
+      new THREE.BoxGeometry(0.22 + Math.min(lv, 15) * 0.01, 0.055, 0.075),
+      new THREE.MeshStandardMaterial({ color: lv >= 10 ? 0xfacc15 : 0x64748b, metalness: 0.5, roughness: 0.35, flatShading: true })
+    );
+    g.add(guard);
+  }
 
   const bladeMat = new THREE.MeshStandardMaterial({
     color: lv === 0 ? 0x6b7280 : colHex, emissive: lv >= 5 ? glowHex : 0x000000,

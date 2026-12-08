@@ -1,4 +1,4 @@
-// 계정 로그인/자동가입 & 안전 저장 (game1_users_v4 · v1.2 콜로세움·모험 영구 저장 확장)
+// 계정 로그인/자동가입 & 안전 저장 (game1_users_v4 · v1.2.4 출석·연속기록 영구 저장 확장)
 import { db } from "./firebase-config.js";
 import { doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -7,6 +7,7 @@ export const USER_COLLECTION = "game1_users_v4";
 function hydrateUser(nickname, raw = {}) {
   const bs = raw.battleStats && typeof raw.battleStats === "object" ? raw.battleStats : {};
   const ad = raw.aiDaily && typeof raw.aiDaily === "object" ? raw.aiDaily : {};
+  const at = raw.attendance && typeof raw.attendance === "object" ? raw.attendance : {};
   return {
     nickname,
     password: String(raw.password || ""),
@@ -33,6 +34,13 @@ function hydrateUser(nickname, raw = {}) {
     aiDaily: {
       date: String(ad.date || ""),
       count: Number(ad.count || 0)
+    },
+    attendance: {
+      lastDate: String(at.lastDate || ""),
+      streak: Number(at.streak || 0),
+      maxStreak: Number(at.maxStreak || 0),
+      totalDays: Number(at.totalDays || 0),
+      milestoneAt: String(at.milestoneAt || "")
     },
     advMaxStage: Number(raw.advMaxStage || 0),
     advCleared: raw.advCleared && typeof raw.advCleared === "object" ? raw.advCleared : {},
@@ -84,6 +92,7 @@ export async function saveUserData(user) {
       }))
     : [];
 
+  const at = user.attendance && typeof user.attendance === "object" ? user.attendance : {};
   await setDoc(ref, {
     gold: Math.round(user.gold || 0),
     rodLevel: Math.max(1, user.rodLevel || 1),
@@ -98,6 +107,13 @@ export async function saveUserData(user) {
     swordCodex: user.swordCodex || {},
     battleStats: user.battleStats || { wins: 0, losses: 0, streak: 0, bestStreak: 0, rating: 1000, realWins: 0, realLosses: 0 },
     aiDaily: user.aiDaily || { date: "", count: 0 },
+    attendance: {
+      lastDate: String(at.lastDate || ""),
+      streak: Number(at.streak || 0),
+      maxStreak: Number(at.maxStreak || 0),
+      totalDays: Number(at.totalDays || 0),
+      milestoneAt: String(at.milestoneAt || "")
+    },
     advMaxStage: Number(user.advMaxStage || 0),
     advCleared: user.advCleared || {},
     activeRealDuel: user.activeRealDuel || null,
