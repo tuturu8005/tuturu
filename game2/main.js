@@ -1,0 +1,688 @@
+import * as THREE from 'three';
+import {
+  loginUser,
+  saveUserAvatar,
+  updateUserProfile,
+  adminDeleteData,
+  adminGrantCoins
+} from './firebase.js';
+import { KART_CATALOG, getKartById, DEFAULT_KART_ID } from './kartData.js';
+import { createLobbyWorld } from './lobby.js';
+
+// =========================================================
+// 1. 렌더러 & 3D 로비 월드 초기화
+// =========================================================
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.getElementById('webgl-container').appendChild(renderer.domElement);
+
+const world = createLobbyWorld(renderer);
+
+// =========================================================
+// 2. DOM & 앱 상태
+// =========================================================
+const layers = {
+  login: document.getElementById('login-container'),
+  admin: document.getElementById('admin-popup'),
+  intro: document.getElementById('intro-screen'),
+  avatar: document.getElementById('avatar-container'),
+  game: document.getElementById('game-ui'),
+  shop: document.getElementById('shop-modal'),
+  garage: document.getElementById('garage-modal'),
+  mode: document.getElementById('mode-modal'),
+  exit: document.getElementById('exit-popup')
+};
+
+const btnLogin = document.getElementById('btn-login');
+const errorMsg = document.getElementById('error-msg');
+const bgm = document.getElementById('plaza-bgm');
+
+const hudRoomTitle = document.getElementById('hud-room-title');
+const hudMoney = document.getElementById('hud-money');
+const lobbyDock = document.getElementById('lobby-dock');
+const joystickZone = document.getElementById('joystick-zone');
+const joystickKnob = document.getElementById('joystick-knob');
+const kartCtrlLeft = document.getElementById('kart-controls-left');
+const kartCtrlRight = document.getElementById('kart-controls-right');
+const speedometer = document.getElementById('speedometer');
+const speedKartName = document.getElementById('speed-kart-name');
+const speedValueEl = document.getElementById('speed-value');
+const speedBarEl = document.getElementById('speed-bar');
+const btnAction = document.getElementById('btn-action');
+const btnActionText = document.getElementById('btn-action-text');
+const btnActionSub = document.getElementById('btn-action-sub');
+const myNameLabel = document.getElementById('my-name-label');
+
+let currentScreen = 'login'; // 'login' | 'intro' | 'avatar' | 'game'
+let activeModal = null;      // null | 'shop' | 'garage' | 'mode'
+let canStartGame = false;
+let myNickname = '';
+let userProfile = null;
+let nearKartCache = null;
+
+let avatarConfig = {
+  style: 'round',
+  species: 'bear',
+  color: '#ef4444'
+};
+
+function switchBaseLayer(name) {
+  ['login', 'intro', 'avatar', 'game'].forEach(k => layers[k].classList.remove('active'));
+  if (layers[name]) layers[name].classList.add('active');
+}
+
+function forceFullscreen() {
+  try {
+    if (document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+    if (screen.orientation && screen.orientation.lock) {
+      screen.orientation.lock('landscape').catch(() => {});
+    }
+  } catch (e) {}
+}
+
+function updateMoneyUI() {
+  const formatted = (userProfile?.money ?? 0).toLocaleString();
+  hudMoney.textContent = formatted;
+  document.getElementById('shop-money').textContent = formatted;
+}
+
+// =========================================================
+// 3. 뒤로가기 / 전체화면 해제 방어
+// =========================================================
+function showExitPopup() {
+  if (currentScreen === 'game' || currentScreen === 'avatar') {
+    layers.exit.classList.add('active');
+  }
+}
+
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement && (currentScreen === 'game' || currentScreen === 'avatar')) {
+    showExitPopup();
+  }
+});
+
+history.pushState(null, null, location.href);
+window.addEventListener('popstate', () => {
+  history.pushState(null, null, location.href);
+  showExitPopup();
+});
+
+document.getElementById('btn-exit-yes').addEventListener('click', () => {
+  window.location.href = '../index.html';
+});
+document.getElementById('btn-exit-no').addEventListener('click', () => {
+  layers.exit.classList.remove('active');
+  forceFullscreen();
+});
+
+// =========================================================
+// 4. 관리자 팝업 (DB 초기화 & 테스트 코인 지급)
+// =========================================================
+document.getElementById('btn-admin-open').addEventListener('click', () => {
+  layers.admin.classList.add('active');
+  document.getElementById('admin-msg').textContent = '';
+});
+document.getElementById('btn-admin-close').addEventListener('click', () => {
+  layers.admin.classList.remove('active');
+});
+
+document.getElementById('btn-admin-delete').addEventListener('click', async () => {
+  const pw = document.getElementById('admin-pw').value;
+  const target = document.getElementById('admin-target').value.trim();
+  const msg = document.getElementById('admin-msg');
+  try {
+    const res = await adminDeleteData(pw, target);
+    msg.style.color = '#10b981';
+    msg.textContent = res;
+  } catch (err) {
+    msg.style.color = '#ef4444';
+    msg.textContent = err.message;
+  }
+});
+
+document.getElementById('btn-admin-coins').addEventListener('click', async () => {
+  const pw = document.getElementById('admin-pw').value;
+  const target = document.getElementById('admin-target').value.trim();
+  const msg = document.getElementById('admin-msg');
+  try {
+    const res = await adminGrantCoins(pw, target, 5000);
+    msg.style.color = '#10b981';
+    msg.textContent = res;
+  } catch (err) {
+    msg.style.color = '#ef4444';
+    msg.textContent = err.message;
+  }
+});
+
+// =========================================================
+// 5. 로그인 -> 인트로(고정 연출) -> 아바타 생성 / 개인 마이룸
+// =========================================================
+btnLogin.addEventListener('click', async () => {
+  const nickname = document.getElementById('nickname').value.trim();
+  const password = document.getElementById('password').value.trim();
+
+  if (nickname.length < 2 || password.length < 4) {
+    errorMsg.textContent = '닉네임 2자, 비밀번호 4자 이상 입력해주세요.';
+    return;
+  }
+
+  errorMsg.textContent = '접속 중...';
+  btnLogin.disabled = true;
+  forceFullscreen();
+
+  try {
+    userProfile = await loginUser(nickname, password);
+    myNickname = nickname;
+    if (userProfile.avatar) {
+      avatarConfig = { ...userProfile.avatar };
+    }
+    startIntro();
+  } catch (err) {
+    errorMsg.textContent = err.message || '서버 접속 실패';
+    btnLogin.disabled = false;
+  }
+});
+
+function startIntro() {
+  currentScreen = 'intro';
+  switchBaseLayer('intro');
+  canStartGame = false;
+
+  const pub = document.getElementById('intro-publisher');
+  const game = document.getElementById('intro-game');
+  const loader = document.getElementById('loading-indicator');
+  const touchText = document.getElementById('touch-to-start');
+
+  pub.style.display = 'flex';
+  game.style.display = 'none';
+  loader.style.display = 'flex';
+  touchText.style.display = 'none';
+
+  setTimeout(() => pub.classList.add('fade-in'), 100);
+
+  setTimeout(() => {
+    pub.classList.remove('fade-in');
+    setTimeout(() => {
+      pub.style.display = 'none';
+      game.style.display = 'flex';
+      setTimeout(() => game.classList.add('fade-in'), 50);
+    }, 800);
+  }, 2000);
+
+  setTimeout(() => {
+    loader.style.display = 'none';
+    touchText.style.display = 'block';
+    canStartGame = true;
+  }, 4800);
+}
+
+function proceedAfterIntro() {
+  if (!canStartGame) return;
+  canStartGame = false;
+
+  // BGM은 터치 시점(아바타 생성창부터) 재생
+  bgm.volume = 0.5;
+  bgm.play().catch(() => {});
+
+  if (!userProfile.avatar) {
+    openAvatarCreator();
+  } else {
+    enterMyRoomLobby();
+  }
+}
+
+layers.intro.addEventListener('pointerdown', proceedAfterIntro);
+
+// =========================================================
+// 6. 아바타 생성창
+// =========================================================
+function openAvatarCreator() {
+  currentScreen = 'avatar';
+  switchBaseLayer('avatar');
+  world.rebuildPreviewAvatar(avatarConfig);
+}
+
+document.querySelectorAll('.style-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.style-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    avatarConfig.style = btn.dataset.style;
+    world.rebuildPreviewAvatar(avatarConfig);
+  });
+});
+
+document.querySelectorAll('.species-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.species-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    avatarConfig.species = btn.dataset.species;
+    world.rebuildPreviewAvatar(avatarConfig);
+  });
+});
+
+document.querySelectorAll('.color-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    avatarConfig.color = btn.dataset.color;
+    world.rebuildPreviewAvatar(avatarConfig);
+  });
+});
+
+let dragActive = false, dragLastX = 0;
+renderer.domElement.addEventListener('pointerdown', e => {
+  if (currentScreen === 'avatar') {
+    dragActive = true;
+    dragLastX = e.clientX;
+  }
+});
+window.addEventListener('pointermove', e => {
+  if (dragActive && currentScreen === 'avatar') {
+    world.rotatePreview(e.clientX - dragLastX);
+    dragLastX = e.clientX;
+  }
+});
+window.addEventListener('pointerup', () => { dragActive = false; });
+
+document.getElementById('btn-create-avatar').addEventListener('click', async () => {
+  const btn = document.getElementById('btn-create-avatar');
+  btn.disabled = true;
+  btn.textContent = '저장 중...';
+  try {
+    await saveUserAvatar(myNickname, avatarConfig);
+    userProfile.avatar = { ...avatarConfig };
+    enterMyRoomLobby();
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = '이 아바타로 마이룸 입장!';
+  }
+});
+
+// =========================================================
+// 7. 개인 마이룸 로비 진입 & 탑승 UI 전환
+// =========================================================
+function enterMyRoomLobby() {
+  currentScreen = 'game';
+  switchBaseLayer('game');
+
+  hudRoomTitle.textContent = `${myNickname}의 마이룸`;
+  myNameLabel.textContent = myNickname;
+  updateMoneyUI();
+
+  const owned = userProfile.ownedKarts || [DEFAULT_KART_ID];
+  world.initLobby(avatarConfig, owned);
+  setRidingUI(false);
+}
+
+function setRidingUI(isRiding, kartData = null) {
+  if (isRiding && kartData) {
+    // 카트 탑승 시 하단 4개 아이콘 자동 숨김
+    lobbyDock.style.display = 'none';
+    joystickZone.style.display = 'none';
+    kartCtrlLeft.style.display = 'flex';
+    kartCtrlRight.style.display = 'flex';
+    speedometer.style.display = 'block';
+    speedKartName.textContent = kartData.name;
+    speedValueEl.textContent = '000';
+    speedBarEl.style.width = '0%';
+
+    btnAction.classList.add('riding-pos');
+    btnActionText.textContent = '내리기';
+    btnActionSub.textContent = '';
+    btnAction.style.display = 'flex';
+  } else {
+    lobbyDock.style.display = 'flex';
+    joystickZone.style.display = 'block';
+    kartCtrlLeft.style.display = 'none';
+    kartCtrlRight.style.display = 'none';
+    speedometer.style.display = 'none';
+
+    btnAction.classList.remove('riding-pos');
+    btnActionText.textContent = '타기';
+    btnActionSub.textContent = '';
+    btnAction.style.display = 'none';
+  }
+}
+
+function toggleMount() {
+  if (activeModal) return;
+  if (world.playerState.mode === 'avatar') {
+    const target = world.findNearestKart(25);
+    if (!target) return;
+    const mounted = world.mountKart(target);
+    if (mounted) setRidingUI(true, mounted.kartData);
+  } else {
+    world.dismountKart();
+    setRidingUI(false);
+  }
+}
+
+btnAction.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  toggleMount();
+});
+
+// =========================================================
+// 8. 하단 4개 아이콘 & 상점 / 차고 / 모드 모달
+// =========================================================
+function openModal(name) {
+  activeModal = name;
+  ['shop', 'garage', 'mode'].forEach(k => layers[k].classList.remove('active'));
+  layers[name].classList.add('active');
+  resetAllInputs();
+}
+
+function closeModals() {
+  ['shop', 'garage', 'mode'].forEach(k => layers[k].classList.remove('active'));
+  activeModal = null;
+}
+
+document.querySelectorAll('.modal-close').forEach(btn => {
+  btn.addEventListener('click', closeModals);
+});
+
+// 1) 퀴즈 아이콘
+document.getElementById('btn-dock-quiz').addEventListener('click', () => {
+  document.getElementById('mode-modal-title').textContent = '❓ 실시간 OX 퀴즈';
+  document.getElementById('mode-modal-desc').textContent =
+    'OX 퀴즈장 이동 시스템이 곧 연결됩니다! 퀴즈를 맞히면 상점에서 카트를 살 수 있는 코인을 획득하게 됩니다.';
+  openModal('mode');
+});
+
+// 2) 레이스 아이콘
+document.getElementById('btn-dock-race').addEventListener('click', () => {
+  const eq = getKartById(userProfile.equippedKart);
+  document.getElementById('mode-modal-title').textContent = '🏁 멀티플레이 레이스';
+  document.getElementById('mode-modal-desc').textContent =
+    `레이싱 서킷 매칭이 곧 연결됩니다! 현재 레이스 출전 대표 카트는 [${eq.name}] 입니다. 차고에서 변경할 수 있습니다.`;
+  openModal('mode');
+});
+
+// 3) 상점 아이콘
+document.getElementById('btn-dock-shop').addEventListener('click', () => {
+  renderShop();
+  openModal('shop');
+});
+
+function renderShop() {
+  updateMoneyUI();
+  const list = document.getElementById('shop-list');
+  list.innerHTML = '';
+
+  const ownedSet = new Set(userProfile.ownedKarts);
+
+  KART_CATALOG.forEach(k => {
+    const isOwned = ownedSet.has(k.id);
+    const canAfford = userProfile.money >= k.price;
+
+    const card = document.createElement('div');
+    card.className = 'kart-card';
+    card.innerHTML = `
+      <div class="kart-card-top">
+        <div class="kart-swatch" style="background:${k.color};"></div>
+        <div class="kart-title-wrap">
+          <div class="kart-name">${k.name}</div>
+          <div class="kart-tier">${k.tier} · 최고 ${Math.round(k.maxSpeed * 55)} km/h</div>
+        </div>
+      </div>
+      <div class="kart-desc">${k.desc}</div>
+      <div class="stat-row"><span>속도</span><div class="stat-track"><div class="stat-fill" style="width:${k.statSpeed}%"></div></div></div>
+      <div class="stat-row"><span>가속</span><div class="stat-track"><div class="stat-fill" style="width:${k.statAccel}%"></div></div></div>
+      <div class="stat-row"><span>조향</span><div class="stat-track"><div class="stat-fill" style="width:${k.statHandle}%"></div></div></div>
+    `;
+
+    const btn = document.createElement('button');
+    if (isOwned) {
+      btn.className = 'card-btn owned';
+      btn.textContent = '보유 중';
+      btn.disabled = true;
+    } else {
+      btn.className = 'card-btn buy';
+      btn.textContent = `💰 ${k.price.toLocaleString()} 코인 구매`;
+      btn.disabled = !canAfford;
+      btn.addEventListener('click', async () => {
+        if (userProfile.money < k.price) return;
+        btn.disabled = true;
+        btn.textContent = '구매 중...';
+
+        const nextMoney = userProfile.money - k.price;
+        const nextOwned = [...userProfile.ownedKarts, k.id];
+        await updateUserProfile(myNickname, { money: nextMoney, ownedKarts: nextOwned });
+
+        userProfile.money = nextMoney;
+        userProfile.ownedKarts = nextOwned;
+        // 구매 즉시 개인 마이룸 마당에 전시!
+        world.syncOwnedKarts(userProfile.ownedKarts);
+        renderShop();
+      });
+    }
+
+    card.appendChild(btn);
+    list.appendChild(card);
+  });
+}
+
+// 4) 차고(인벤토리) 아이콘
+document.getElementById('btn-dock-garage').addEventListener('click', () => {
+  renderGarage();
+  openModal('garage');
+});
+
+document.getElementById('btn-repark-karts').addEventListener('click', () => {
+  world.resetKartPositions();
+  closeModals();
+});
+
+function renderGarage() {
+  const list = document.getElementById('garage-list');
+  list.innerHTML = '';
+
+  userProfile.ownedKarts.forEach(id => {
+    const k = getKartById(id);
+    const isEquipped = userProfile.equippedKart === id;
+
+    const card = document.createElement('div');
+    card.className = 'kart-card' + (isEquipped ? ' equipped' : '');
+    card.innerHTML = `
+      <div class="kart-card-top">
+        <div class="kart-swatch" style="background:${k.color};"></div>
+        <div class="kart-title-wrap">
+          <div class="kart-name">${k.name}</div>
+          <div class="kart-tier">${k.tier} · 최고 ${Math.round(k.maxSpeed * 55)} km/h</div>
+        </div>
+      </div>
+      <div class="kart-desc">${k.desc}</div>
+      <div class="stat-row"><span>속도</span><div class="stat-track"><div class="stat-fill" style="width:${k.statSpeed}%"></div></div></div>
+      <div class="stat-row"><span>가속</span><div class="stat-track"><div class="stat-fill" style="width:${k.statAccel}%"></div></div></div>
+      <div class="stat-row"><span>조향</span><div class="stat-track"><div class="stat-fill" style="width:${k.statHandle}%"></div></div></div>
+    `;
+
+    const btn = document.createElement('button');
+    if (isEquipped) {
+      btn.className = 'card-btn equipped-btn';
+      btn.textContent = '★ 대표 카트 장착 중';
+      btn.disabled = true;
+    } else {
+      btn.className = 'card-btn equip';
+      btn.textContent = '대표 카트로 설정';
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        await updateUserProfile(myNickname, { equippedKart: id });
+        userProfile.equippedKart = id;
+        renderGarage();
+      });
+    }
+
+    card.appendChild(btn);
+    list.appendChild(card);
+  });
+}
+
+// =========================================================
+// 9. 입력 컨트롤러 (PC 키보드 + 모바일 멀티터치)
+// =========================================================
+const keys = { up: false, down: false, left: false, right: false, accel: false, brake: false };
+let joyPointerId = null, joyX = 0, joyY = 0;
+
+function resetAllInputs() {
+  Object.keys(keys).forEach(k => { keys[k] = false; });
+  joyPointerId = null;
+  joyX = 0; joyY = 0;
+  joystickKnob.style.transform = 'translate(-50%, -50%)';
+}
+
+window.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (currentScreen === 'intro' && canStartGame && (k === ' ' || k === 'enter')) {
+    e.preventDefault();
+    proceedAfterIntro();
+    return;
+  }
+  if (currentScreen !== 'game' || activeModal) return;
+
+  if (k === 'w' || k === 'arrowup') { keys.up = true; keys.accel = true; }
+  if (k === 's' || k === 'arrowdown') { keys.down = true; keys.brake = true; }
+  if (k === 'a' || k === 'arrowleft') keys.left = true;
+  if (k === 'd' || k === 'arrowright') keys.right = true;
+
+  if (k === ' ' && btnAction.style.display !== 'none') {
+    e.preventDefault();
+    toggleMount();
+  }
+});
+
+window.addEventListener('keyup', e => {
+  const k = e.key.toLowerCase();
+  if (k === 'w' || k === 'arrowup') { keys.up = false; keys.accel = false; }
+  if (k === 's' || k === 'arrowdown') { keys.down = false; keys.brake = false; }
+  if (k === 'a' || k === 'arrowleft') keys.left = false;
+  if (k === 'd' || k === 'arrowright') keys.right = false;
+});
+
+// 모바일 조이스틱
+joystickZone.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  joyPointerId = e.pointerId;
+  joystickZone.setPointerCapture(e.pointerId);
+  updateJoy(e);
+});
+joystickZone.addEventListener('pointermove', e => {
+  if (e.pointerId === joyPointerId) updateJoy(e);
+});
+function releaseJoy(e) {
+  if (e.pointerId === joyPointerId) {
+    joyPointerId = null;
+    joyX = 0; joyY = 0;
+    joystickKnob.style.transform = 'translate(-50%, -50%)';
+  }
+}
+joystickZone.addEventListener('pointerup', releaseJoy);
+joystickZone.addEventListener('pointercancel', releaseJoy);
+
+function updateJoy(e) {
+  const rect = joystickZone.getBoundingClientRect();
+  let dx = e.clientX - rect.left - rect.width / 2;
+  let dy = e.clientY - rect.top - rect.height / 2;
+  const dist = Math.hypot(dx, dy);
+  const maxDist = rect.width / 2 - 12;
+  if (dist > maxDist) {
+    dx = (dx / dist) * maxDist;
+    dy = (dy / dist) * maxDist;
+  }
+  joystickKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+  joyX = dx / maxDist;
+  joyY = dy / maxDist;
+}
+
+// 모바일 카트 버튼 (멀티터치 지원)
+function bindTouchBtn(id, keyName) {
+  const btn = document.getElementById(id);
+  btn.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    btn.setPointerCapture(e.pointerId);
+    btn.classList.add('pressed');
+    keys[keyName] = true;
+  });
+  const release = e => {
+    e.preventDefault();
+    btn.classList.remove('pressed');
+    keys[keyName] = false;
+  };
+  btn.addEventListener('pointerup', release);
+  btn.addEventListener('pointercancel', release);
+}
+bindTouchBtn('btn-left', 'left');
+bindTouchBtn('btn-right', 'right');
+bindTouchBtn('btn-accel', 'accel');
+bindTouchBtn('btn-brake', 'brake');
+
+// =========================================================
+// 10. 메인 통합 루프 (dt 기반)
+// =========================================================
+let lastTime = performance.now();
+
+function mainLoop(nowMs) {
+  const dt = (nowMs - lastTime) * 0.001;
+  lastTime = nowMs;
+  const timeSec = nowMs * 0.001;
+
+  if (currentScreen === 'avatar') {
+    world.renderStudio(timeSec);
+    return;
+  }
+
+  if (currentScreen === 'game') {
+    let moveX = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    let moveZ = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+    if (moveX === 0 && moveZ === 0 && joyPointerId !== null) {
+      moveX = joyX;
+      moveZ = joyY;
+    }
+
+    const inputState = activeModal
+      ? { moveX: 0, moveZ: 0, left: false, right: false, accel: false, brake: false }
+      : { moveX, moveZ, left: keys.left, right: keys.right, accel: keys.accel, brake: keys.brake };
+
+    world.updateLobby(dt, timeSec, inputState, {
+      onNearKartChange(nearKart) {
+        if (nearKart !== nearKartCache) {
+          nearKartCache = nearKart;
+          if (nearKart) {
+            btnActionText.textContent = '타기';
+            btnActionSub.textContent = nearKart.kartData.name;
+            btnAction.style.display = 'flex';
+          } else {
+            btnAction.style.display = 'none';
+          }
+        }
+      },
+      onSpeedUpdate(kmh, maxKmh) {
+        speedValueEl.textContent = String(kmh).padStart(3, '0');
+        speedBarEl.style.width = `${Math.min(100, (kmh / Math.max(1, maxKmh)) * 100)}%`;
+      },
+      onNameTagPosition(projected) {
+        if (projected.z < 1 && projected.z > -1) {
+          myNameLabel.style.display = 'block';
+          myNameLabel.style.left = `${(projected.x * 0.5 + 0.5) * window.innerWidth}px`;
+          myNameLabel.style.top = `${(-projected.y * 0.5 + 0.5) * window.innerHeight}px`;
+        } else {
+          myNameLabel.style.display = 'none';
+        }
+      }
+    });
+  }
+}
+
+renderer.setAnimationLoop(mainLoop);
+
+function onResize() {
+  world.handleResize(window.innerWidth, window.innerHeight);
+}
+window.addEventListener('resize', onResize);
+window.addEventListener('orientationchange', () => setTimeout(onResize, 200));
