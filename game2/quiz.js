@@ -4,7 +4,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 import { db, getServerNow, saveQuizResult } from './firebase.js';
 import { renderAvatarSVG } from './avatar2d.js';
-import { pickRandomQuestion, getInitialsHint, normalizeAnswer } from './quizData.js';
+import { pickRandomQuestion, getInitialsHint, normalizeAnswer, loadExternalQuestions, getQuestionCount } from './quizData.js';
 
 export function createQuizController(deps) {
   const { renderer, getNickname, getProfile, onProfileUpdated, onExitToLobby } = deps;
@@ -695,6 +695,10 @@ export function createQuizController(deps) {
   let isKbOpen = false;
   let activeChallengerSeatIdx = null;
 
+  let baseFullWidth = window.innerWidth || 1;
+  let baseFullHeight = window.innerHeight || 1;
+  let canvasCoveredByKb = false;
+
   function updateCameraTargets() {
     const w = window.innerWidth;
     const h = window.innerHeight;
@@ -710,34 +714,59 @@ export function createQuizController(deps) {
     const tanHalfV = Math.tan(THREE.MathUtils.degToRad(vFovDeg / 2));
     const tanHalfH = tanHalfV * aspect;
 
+    // Android(resizes-content)는 캔버스 자체가 키보드 위로 축소되므로 과도한 상향 이동 금지
+    // iOS(resizes-visual)처럼 키보드가 캔버스 하단을 덮는 경우에만 시선 보정
     if (activeChallengerSeatIdx === null) {
       const halfWidth = 18.2;
       const neededDist = halfWidth / tanHalfH;
       const camZ = 7.5 + Math.max(20, neededDist);
-      const camY = isPortrait ? (isKbOpen ? 16.5 : 15.5) : 14.5;
-      const lookY = isPortrait ? (isKbOpen ? 1.5 : 7.2) : 8.2;
+      const camY = isPortrait ? (canvasCoveredByKb ? 16.0 : 15.2) : 14.5;
+      const lookY = isPortrait ? (canvasCoveredByKb ? 2.8 : 7.0) : 8.0;
 
       camTargetPos.set(0, camY, camZ);
       camTargetLook.set(0, lookY, 0.5);
     } else {
       const s = seats[activeChallengerSeatIdx];
       if (!s) return;
-      const distZ = isPortrait ? (isKbOpen ? 13.5 : 11.8) : 10.5;
-      camTargetPos.set(s.x, s.y + (isKbOpen ? 7.8 : 7.0), s.z + distZ);
-      camTargetLook.set(s.x, s.y + (isKbOpen ? 2.6 : 5.4), s.z + 0.9);
+      const distZ = isPortrait ? (isKbOpen ? 12.2 : 11.8) : 10.6;
+      const camY = s.y + (canvasCoveredByKb ? 7.6 : 7.0);
+      const lookY = s.y + (canvasCoveredByKb ? 3.2 : (isKbOpen ? 4.8 : 5.4));
+      camTargetPos.set(s.x, camY, s.z + distZ);
+      camTargetLook.set(s.x, lookY, s.z + 0.9);
     }
   }
 
-  // 모바일 실제 키보드(visualViewport) 자동 대응
-  if (window.visualViewport) {
-    window.visualViewport.addEventListener('resize', () => {
-      if (activeView !== 'playing') return;
-      const shrunk = window.visualViewport.height < window.innerHeight * 0.78;
-      isKbOpen = shrunk;
+  function syncVisualViewport() {
+    const winW = window.innerWidth || 1;
+    const winH = window.innerHeight || 1;
+    const vv = window.visualViewport;
+    const visH = vv ? Math.round(vv.height) : winH;
+    const visTop = vv ? Math.round(vv.offsetTop) : 0;
+
+    if (Math.abs(winW - baseFullWidth) > 40) {
+      baseFullWidth = winW;
+      baseFullHeight = Math.max(winH, visH);
+    } else if (document.activeElement !== mainInput) {
+      baseFullHeight = Math.max(baseFullHeight, winH, visH);
+    }
+
+    const shrunk = visH < baseFullHeight * 0.82;
+    isKbOpen = shrunk;
+    canvasCoveredByKb = shrunk && (winH - visH > 60);
+
+    if (activeView === 'playing') {
       document.body.classList.toggle('sgb-kb-open', shrunk);
-      hudOverlay.style.bottom = shrunk ? `${Math.max(0, window.innerHeight - window.visualViewport.height)}px` : '0px';
+      // 이중 밀림 원천 차단: bottom을 따로 밀지 않고 실제 가시 영역(top, height)에만 정확히 고정
+      hudOverlay.style.top = `${visTop}px`;
+      hudOverlay.style.height = `${visH}px`;
+      hudOverlay.style.bottom = 'auto';
       updateCameraTargets();
-    });
+    }
+  }
+
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncVisualViewport);
+    window.visualViewport.addEventListener('scroll', syncVisualViewport);
   }
 
   // =========================================================
@@ -907,11 +936,14 @@ export function createQuizController(deps) {
     if (view === 'waiting') elWaiting.classList.add('active');
     if (view === 'playing') {
       elStage.classList.add('active');
-      updateCameraTargets();
+      syncVisualViewport();
     } else {
       document.body.classList.remove('sgb-kb-open');
+      hudOverlay.style.top = '0px';
+      hudOverlay.style.height = '';
       hudOverlay.style.bottom = '0px';
       isKbOpen = false;
+      canvasCoveredByKb = false;
       cdOverlay.classList.remove('show');
       setAnswerInputMode(false);
     }
@@ -920,6 +952,10 @@ export function createQuizController(deps) {
 
   function openBrowser() {
     showQuizView('browser');
+    loadExternalQuestions(true).then(cnt => {
+      const lbl = document.querySelector('.room-list-label');
+      if (lbl) lbl.textContent = `열려 있는 상식 퀴즈 방 (최대 8명 · 보유 문제 ${cnt.toLocaleString()}개)`;
+    });
     if (roomsRef) off(roomsRef);
     roomsRef = ref(db, 'game2/quizRooms');
     onValue(roomsRef, snap => renderRoomList(snap.val() || {}));
@@ -1203,6 +1239,7 @@ export function createQuizController(deps) {
 
   async function startMatch() {
     if (!roomData || roomData.meta.host !== getNickname()) return;
+    await loadExternalQuestions();
     const players = roomData.players || {};
     const seatMap = assignRandomSeats(players);
     const updates = {};
@@ -1587,6 +1624,8 @@ export function createQuizController(deps) {
   }
 
   mainInput.addEventListener('input', syncMyLiveWhiteboard);
+  mainInput.addEventListener('focus', () => setTimeout(syncVisualViewport, 120));
+  mainInput.addEventListener('blur', () => setTimeout(syncVisualViewport, 150));
   mainInput.addEventListener('compositionupdate', syncMyLiveWhiteboard);
   btnSend.addEventListener('click', handleMainSubmit);
   mainInput.addEventListener('keydown', e => {
@@ -1898,6 +1937,7 @@ export function createQuizController(deps) {
 
   function handleResize(w, h) {
     if (!w || !h) return;
+    syncVisualViewport();
     updateCameraTargets();
   }
   handleResize(window.innerWidth, window.innerHeight);
