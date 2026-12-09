@@ -14,7 +14,7 @@
   </script>
 </head>
 <body>
-  <!-- WebGL 3D 캔버스 -->
+  <!-- WebGL 3D 캔버스 (아바타 스튜디오 / 마이룸 / 3D OX 아레나 공용) -->
   <div id="webgl-container"></div>
 
   <!-- 1. 로그인 화면 -->
@@ -107,7 +107,6 @@
 
   <!-- 4. 개인 마이룸 로비 UI -->
   <div id="game-ui" class="ui-layer pointer-none">
-    <!-- 상단 개인 정보 HUD -->
     <div id="lobby-topbar">
       <div class="hud-chip room-chip">
         <span>🏠</span>
@@ -120,7 +119,6 @@
       </div>
     </div>
 
-    <!-- 카트 탑승 시 속도계 -->
     <div id="speedometer" style="display: none;">
       <div class="speed-kart-name" id="speed-kart-name">고물 연습카트</div>
       <div class="speed-num" id="speed-value">000</div>
@@ -128,12 +126,10 @@
       <div class="speed-bar-bg"><div class="speed-bar-fill" id="speed-bar"></div></div>
     </div>
 
-    <!-- 아바타 조이스틱 -->
     <div id="joystick-zone" class="pointer-auto">
       <div id="joystick-knob"></div>
     </div>
 
-    <!-- 카트 조작계 -->
     <div id="kart-controls-left" class="pointer-auto" style="display: none;">
       <button id="btn-left" class="ctrl-btn">◀</button>
       <button id="btn-right" class="ctrl-btn">▶</button>
@@ -143,13 +139,11 @@
       <button id="btn-accel" class="ctrl-btn accel-btn">악셀</button>
     </div>
 
-    <!-- 탑승/하차 버튼 -->
     <button id="btn-action" class="pointer-auto" style="display: none;">
       <span id="btn-action-text">타기</span>
       <span id="btn-action-sub"></span>
     </button>
 
-    <!-- 하단 카트라이더풍 4개 아이콘 독 (카트 탑승 시 자동 숨김) -->
     <div id="lobby-dock" class="pointer-auto">
       <button class="dock-btn dock-quiz" id="btn-dock-quiz">
         <span class="dock-icon">❓</span>
@@ -169,11 +163,146 @@
       </button>
     </div>
 
-    <!-- 내 닉네임 태그 -->
     <div id="my-name-label" class="name-label is-me" style="display: none;"></div>
   </div>
 
-  <!-- 5. 상점 모달 -->
+  <!-- 5. 퀴즈 방 목록 브라우저 (카트/크아 스타일) -->
+  <div id="quiz-browser-layer" class="ui-layer quiz-screen">
+    <div class="quiz-shell">
+      <div class="quiz-header">
+        <button id="btn-quiz-back-lobby" class="q-back-btn">← 마이룸</button>
+        <h2>❓ 올랜덤 퀴즈 로비</h2>
+        <div class="q-header-spacer"></div>
+      </div>
+
+      <div class="create-room-bar">
+        <input type="text" id="input-room-title" placeholder="방 제목 (비우면 자동 생성)" maxlength="22" autocomplete="off">
+        <div class="create-room-actions">
+          <select id="select-room-rounds">
+            <option value="3">3라운드</option>
+            <option value="5" selected>5라운드</option>
+            <option value="7">7라운드</option>
+            <option value="10">10라운드</option>
+          </select>
+          <button id="btn-create-room">+ 방 만들기</button>
+        </div>
+      </div>
+
+      <div class="room-list-wrap">
+        <div class="room-list-label">열려 있는 퀴즈 방 (혼자서도 바로 시작 가능)</div>
+        <div id="quiz-room-list" class="room-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. 퀴즈 대기방 (방장 + READY 슬롯) -->
+  <div id="quiz-waiting-layer" class="ui-layer quiz-screen">
+    <div class="quiz-shell">
+      <div class="quiz-header">
+        <button id="btn-wait-leave" class="q-back-btn">← 나가기</button>
+        <div class="wait-title-group">
+          <h2 id="wait-room-title">퀴즈 대기방</h2>
+          <p id="wait-room-info">5라운드 올랜덤 · 1/6명</p>
+        </div>
+        <div class="q-header-spacer"></div>
+      </div>
+
+      <div id="wait-slots" class="wait-slots-grid"></div>
+
+      <div class="wait-footer">
+        <div class="wait-mode-tags">
+          <span>⭕ 3D OX</span>
+          <span>🔢 4지선다</span>
+          <span>⌨️ 주관식</span>
+          <span>🤖 AI 그림</span>
+          <span>🎨 캐치마인드</span>
+        </div>
+        <button id="btn-wait-start" class="btn-wait-primary">혼자 시작하기!</button>
+        <button id="btn-wait-ready" class="btn-wait-ready" style="display: none;">준비 완료 (READY)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. 퀴즈 인게임 스테이지 (3D OX + 2D 올랜덤 공용) -->
+  <div id="quiz-stage-layer" class="ui-layer pointer-none">
+    <div class="q-stage-topbar pointer-auto">
+      <div class="q-stage-badges">
+        <span id="q-round-badge" class="q-badge round">R1/5</span>
+        <span id="q-mode-badge" class="q-badge mode">퀴즈</span>
+      </div>
+      <div class="q-stage-right">
+        <span id="q-timer-badge" class="q-badge timer">⏱ 15초</span>
+        <button id="btn-stage-leave" class="q-leave-mini">나가기</button>
+      </div>
+    </div>
+
+    <!-- [A] 3D OX 아레나 HUD (배경 투명 -> 뒤쪽 3D 캔버스 노출) -->
+    <div id="q-ox-hud" class="q-ox-hud pointer-none" style="display: none;">
+      <div id="q-ox-question" class="q-ox-question">문제를 불러오는 중...</div>
+      <div id="q-ox-banner" class="q-ox-banner" style="display: none;"></div>
+      <div id="q-ox-labels" class="q-ox-labels"></div>
+      <div id="ox-joystick-zone" class="ox-joystick-zone pointer-auto">
+        <div id="ox-joystick-knob" class="ox-joystick-knob"></div>
+      </div>
+    </div>
+
+    <!-- [B] 2D 올랜덤 스테이지 (4지선다 / 주관식 / AI 그림 / 캐치마인드) -->
+    <div id="q-2d-stage" class="q-2d-stage pointer-auto" style="display: none;">
+      <div class="q-2d-main">
+        <div class="q-question-card">
+          <div class="q-question-meta">
+            <span id="q-cat-pill" class="q-cat-pill">상식</span>
+            <span id="q-hint-text" class="q-hint-text"></span>
+          </div>
+          <div id="q-prompt-text" class="q-prompt-text">문제를 준비 중입니다...</div>
+          <div id="q-reveal-banner" class="q-reveal-banner" style="display: none;"></div>
+        </div>
+
+        <!-- 4지선다 보기 -->
+        <div id="q-mc-options" class="q-mc-options" style="display: none;"></div>
+
+        <!-- AI 그림 / 캐치마인드 캔버스 -->
+        <div id="q-canvas-wrap" class="q-canvas-wrap" style="display: none;">
+          <canvas id="q-draw-canvas" width="480" height="320"></canvas>
+          <div id="q-draw-tools" class="q-draw-tools" style="display: none;">
+            <button class="draw-color-btn active" style="background:#111827;" data-color="#111827"></button>
+            <button class="draw-color-btn" style="background:#ef4444;" data-color="#ef4444"></button>
+            <button class="draw-color-btn" style="background:#2563eb;" data-color="#2563eb"></button>
+            <button class="draw-color-btn" style="background:#16a34a;" data-color="#16a34a"></button>
+            <button class="draw-color-btn" style="background:#f59e0b;" data-color="#f59e0b"></button>
+            <button class="draw-color-btn" style="background:#ffffff;" data-color="#ffffff"></button>
+            <button id="btn-draw-clear" class="btn-draw-clear">지우기</button>
+          </div>
+        </div>
+
+        <!-- 2D 아바타 참가자 스트립 (캐치마인드식 말풍선 & 표정) -->
+        <div id="q-players-strip" class="q-players-strip"></div>
+
+        <!-- 주관식 / 그림 맞추기 정답 입력 바 -->
+        <div id="q-input-bar" class="q-input-bar" style="display: none;">
+          <input type="text" id="q-answer-input" placeholder="정답을 입력하세요..." autocomplete="off">
+          <button id="q-answer-send">전송</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. 퀴즈 최종 결과 & 코인 정산 화면 -->
+  <div id="quiz-result-layer" class="ui-layer quiz-screen">
+    <div class="quiz-shell result-shell">
+      <div class="result-header">
+        <h2>🏆 퀴즈 결과 발표</h2>
+        <div id="q-result-coins" class="result-coin-pill">+0 코인 획득!</div>
+      </div>
+      <div id="q-result-list" class="result-list"></div>
+      <div class="result-actions">
+        <button id="btn-result-again" class="btn-wait-primary">대기방으로 (한 판 더!)</button>
+        <button id="btn-result-lobby" class="btn-result-lobby">마이룸으로 돌아가기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 9. 상점 모달 -->
   <div id="shop-modal" class="ui-layer modal-backdrop">
     <div class="modal-window">
       <div class="modal-header">
@@ -187,7 +316,7 @@
     </div>
   </div>
 
-  <!-- 6. 차고 (인벤토리) 모달 -->
+  <!-- 10. 차고 (인벤토리) 모달 -->
   <div id="garage-modal" class="ui-layer modal-backdrop">
     <div class="modal-window">
       <div class="modal-header">
@@ -202,7 +331,7 @@
     </div>
   </div>
 
-  <!-- 7. 퀴즈 / 레이스 준비 안내 모달 -->
+  <!-- 11. 레이스 준비 안내 모달 -->
   <div id="mode-modal" class="ui-layer modal-backdrop">
     <div class="modal-window modal-compact">
       <div class="modal-header">
@@ -214,7 +343,7 @@
     </div>
   </div>
 
-  <!-- 8. 게임 종료 확인 팝업 -->
+  <!-- 12. 게임 종료 확인 팝업 -->
   <div id="exit-popup" class="ui-layer">
     <div class="exit-box">
       <h3>게임을 종료하시겠습니까?</h3>
