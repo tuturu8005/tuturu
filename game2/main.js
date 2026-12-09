@@ -8,9 +8,10 @@ import {
 } from './firebase.js';
 import { KART_CATALOG, getKartById, DEFAULT_KART_ID } from './kartData.js';
 import { createLobbyWorld } from './lobby.js';
+import { createQuizController } from './quiz.js';
 
 // =========================================================
-// 1. 렌더러 & 3D 로비 월드 초기화
+// 1. 렌더러 & 3D 로비 / 퀴즈 컨트롤러 초기화
 // =========================================================
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -46,6 +47,8 @@ const hudMoney = document.getElementById('hud-money');
 const lobbyDock = document.getElementById('lobby-dock');
 const joystickZone = document.getElementById('joystick-zone');
 const joystickKnob = document.getElementById('joystick-knob');
+const oxJoystickZone = document.getElementById('ox-joystick-zone');
+const oxJoystickKnob = document.getElementById('ox-joystick-knob');
 const kartCtrlLeft = document.getElementById('kart-controls-left');
 const kartCtrlRight = document.getElementById('kart-controls-right');
 const speedometer = document.getElementById('speedometer');
@@ -57,7 +60,7 @@ const btnActionText = document.getElementById('btn-action-text');
 const btnActionSub = document.getElementById('btn-action-sub');
 const myNameLabel = document.getElementById('my-name-label');
 
-let currentScreen = 'login'; // 'login' | 'intro' | 'avatar' | 'game'
+let currentScreen = 'login'; // 'login' | 'intro' | 'avatar' | 'game' | 'quiz'
 let activeModal = null;      // null | 'shop' | 'garage' | 'mode'
 let canStartGame = false;
 let myNickname = '';
@@ -70,10 +73,68 @@ let avatarConfig = {
   color: '#ef4444'
 };
 
+// 입력 상태 (로비 & 3D OX 공용)
+const keys = { up: false, down: false, left: false, right: false, accel: false, brake: false };
+let joyPointerId = null, joyX = 0, joyY = 0;
+let oxJoyPointerId = null, oxJoyX = 0, oxJoyY = 0;
+
+function resetAllInputs() {
+  Object.keys(keys).forEach(k => { keys[k] = false; });
+  joyPointerId = null;
+  joyX = 0; joyY = 0;
+  joystickKnob.style.transform = 'translate(-50%, -50%)';
+  oxJoyPointerId = null;
+  oxJoyX = 0; oxJoyY = 0;
+  oxJoystickKnob.style.transform = 'translate(-50%, -50%)';
+  document.querySelectorAll('.ctrl-btn.pressed').forEach(b => b.classList.remove('pressed'));
+}
+
+function getMoveInputVector(useOxJoy = false) {
+  let moveX = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  let moveZ = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+  if (moveX === 0 && moveZ === 0) {
+    if (useOxJoy && oxJoyPointerId !== null) {
+      moveX = oxJoyX;
+      moveZ = oxJoyY;
+    } else if (!useOxJoy && joyPointerId !== null) {
+      moveX = joyX;
+      moveZ = joyY;
+    }
+  }
+  return { moveX, moveZ };
+}
+
+function updateMoneyUI() {
+  const formatted = (userProfile?.money ?? 0).toLocaleString();
+  hudMoney.textContent = formatted;
+  document.getElementById('shop-money').textContent = formatted;
+}
+
+// 퀴즈 컨트롤러 연결
+const quiz = createQuizController({
+  renderer,
+  getNickname: () => myNickname,
+  getProfile: () => userProfile,
+  onProfileUpdated: updated => {
+    userProfile = updated;
+    updateMoneyUI();
+  },
+  onExitToLobby: () => {
+    currentScreen = 'game';
+    switchBaseLayer('game');
+    updateMoneyUI();
+    resetAllInputs();
+    nearKartCache = null;
+  },
+  getMoveInput: () => getMoveInputVector(true)
+});
+
+// =========================================================
+// 3. 화면 전환 & 뒤로가기 방어 (세로/PC 자연 비율, 무한루프 방지)
+// =========================================================
 let hasBackGuard = false;
 let isExiting = false;
 
-// 오락실 로비에서 들어왔는지 판별
 const cameFromLobby = (() => {
   if (!document.referrer) return false;
   try {
@@ -94,69 +155,46 @@ function armBackGuard() {
 function switchBaseLayer(name) {
   ['login', 'intro', 'avatar', 'game'].forEach(k => layers[k].classList.remove('active'));
   if (layers[name]) layers[name].classList.add('active');
-  // 로그인 화면이 아닌 실제 게임/아바타 진입 시에만 뒤로가기 가드 활성화
   if (name === 'avatar' || name === 'game') {
     armBackGuard();
   }
 }
 
-function forceFullscreen() {
-  try {
-    if (document.documentElement.requestFullscreen) {
-      document.documentElement.requestFullscreen().catch(() => {});
-    }
-    if (screen.orientation && screen.orientation.lock) {
-      screen.orientation.lock('landscape').catch(() => {});
-    }
-  } catch (e) {}
+function isProtectedScreen() {
+  return currentScreen === 'game' || currentScreen === 'avatar' || currentScreen === 'quiz';
 }
 
-function updateMoneyUI() {
-  const formatted = (userProfile?.money ?? 0).toLocaleString();
-  hudMoney.textContent = formatted;
-  document.getElementById('shop-money').textContent = formatted;
-}
-
-// =========================================================
-// 3. 뒤로가기 / 전체화면 해제 방어 (무한 루프 방지)
-// =========================================================
 function showExitPopup() {
-  if (!isExiting && (currentScreen === 'game' || currentScreen === 'avatar')) {
+  if (!isExiting && isProtectedScreen()) {
+    resetAllInputs();
     layers.exit.classList.add('active');
   }
 }
-
-document.addEventListener('fullscreenchange', () => {
-  if (!isExiting && !document.fullscreenElement && (currentScreen === 'game' || currentScreen === 'avatar')) {
-    showExitPopup();
-  }
-});
 
 window.addEventListener('popstate', () => {
   if (isExiting) {
     window.location.replace('../index.html');
     return;
   }
-
   hasBackGuard = false;
-  if (currentScreen === 'game' || currentScreen === 'avatar') {
+  if (isProtectedScreen()) {
     showExitPopup();
   }
 });
 
-document.getElementById('btn-exit-yes').addEventListener('click', () => {
+document.getElementById('btn-exit-yes').addEventListener('click', async () => {
   isExiting = true;
   layers.exit.classList.remove('active');
 
-  if (document.fullscreenElement && document.exitFullscreen) {
-    document.exitFullscreen().catch(() => {});
+  if (currentScreen === 'quiz') {
+    await quiz.leaveRoom(true).catch(() => {});
   }
 
   if (cameFromLobby) {
-    // 게임 기록을 남기지 않고 원래 로비 히스토리로 바로 복귀
     history.go(hasBackGuard ? -2 : -1);
+    // 새 탭 진입 등으로 history.go가 무시될 경우 소프트락 방지 폴백
+    setTimeout(() => window.location.replace('../index.html'), 300);
   } else if (hasBackGuard) {
-    // URL 직접 접속 시: 가드를 1칸 비운 뒤 popstate에서 location.replace로 게임 기록 덮어쓰기
     history.back();
     setTimeout(() => window.location.replace('../index.html'), 250);
   } else {
@@ -167,7 +205,6 @@ document.getElementById('btn-exit-yes').addEventListener('click', () => {
 document.getElementById('btn-exit-no').addEventListener('click', () => {
   layers.exit.classList.remove('active');
   armBackGuard();
-  forceFullscreen();
 });
 
 // =========================================================
@@ -210,9 +247,9 @@ document.getElementById('btn-admin-coins').addEventListener('click', async () =>
 });
 
 // =========================================================
-// 5. 로그인 -> 인트로(고정 연출) -> 아바타 생성 / 개인 마이룸
+// 5. 로그인 -> 인트로(고정 연출) -> 아바타 생성 / 마이룸
 // =========================================================
-btnLogin.addEventListener('click', async () => {
+async function submitLogin() {
   const nickname = document.getElementById('nickname').value.trim();
   const password = document.getElementById('password').value.trim();
 
@@ -223,7 +260,6 @@ btnLogin.addEventListener('click', async () => {
 
   errorMsg.textContent = '접속 중...';
   btnLogin.disabled = true;
-  forceFullscreen();
 
   try {
     userProfile = await loginUser(nickname, password);
@@ -236,6 +272,13 @@ btnLogin.addEventListener('click', async () => {
     errorMsg.textContent = err.message || '서버 접속 실패';
     btnLogin.disabled = false;
   }
+}
+
+btnLogin.addEventListener('click', submitLogin);
+['nickname', 'password'].forEach(id => {
+  document.getElementById(id).addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !btnLogin.disabled) submitLogin();
+  });
 });
 
 function startIntro() {
@@ -275,7 +318,6 @@ function proceedAfterIntro() {
   if (!canStartGame) return;
   canStartGame = false;
 
-  // BGM은 터치 시점(아바타 생성창부터) 재생
   bgm.volume = 0.5;
   bgm.play().catch(() => {});
 
@@ -366,12 +408,13 @@ function enterMyRoomLobby() {
 
   const owned = userProfile.ownedKarts || [DEFAULT_KART_ID];
   world.initLobby(avatarConfig, owned);
+  nearKartCache = null;
   setRidingUI(false);
 }
 
 function setRidingUI(isRiding, kartData = null) {
+  resetAllInputs();
   if (isRiding && kartData) {
-    // 카트 탑승 시 하단 4개 아이콘 자동 숨김
     lobbyDock.style.display = 'none';
     joystickZone.style.display = 'none';
     kartCtrlLeft.style.display = 'flex';
@@ -405,9 +448,14 @@ function toggleMount() {
     const target = world.findNearestKart(25);
     if (!target) return;
     const mounted = world.mountKart(target);
-    if (mounted) setRidingUI(true, mounted.kartData);
+    if (mounted) {
+      nearKartCache = null;
+      setRidingUI(true, mounted.kartData);
+    }
   } else {
     world.dismountKart();
+    // 하차 직후에도 바로 근처 카트의 타기 버튼이 재감지되도록 캐시 초기화
+    nearKartCache = null;
     setRidingUI(false);
   }
 }
@@ -418,7 +466,7 @@ btnAction.addEventListener('pointerdown', e => {
 });
 
 // =========================================================
-// 8. 하단 4개 아이콘 & 상점 / 차고 / 모드 모달
+// 8. 하단 4개 아이콘 (퀴즈 / 레이스 / 상점 / 차고)
 // =========================================================
 function openModal(name) {
   activeModal = name;
@@ -436,12 +484,13 @@ document.querySelectorAll('.modal-close').forEach(btn => {
   btn.addEventListener('click', closeModals);
 });
 
-// 1) 퀴즈 아이콘
+// 1) 퀴즈 아이콘 -> 올랜덤 퀴즈 방 목록 진입
 document.getElementById('btn-dock-quiz').addEventListener('click', () => {
-  document.getElementById('mode-modal-title').textContent = '❓ 실시간 OX 퀴즈';
-  document.getElementById('mode-modal-desc').textContent =
-    'OX 퀴즈장 이동 시스템이 곧 연결됩니다! 퀴즈를 맞히면 상점에서 카트를 살 수 있는 코인을 획득하게 됩니다.';
-  openModal('mode');
+  closeModals();
+  resetAllInputs();
+  currentScreen = 'quiz';
+  switchBaseLayer('none');
+  quiz.openBrowser();
 });
 
 // 2) 레이스 아이콘
@@ -449,7 +498,7 @@ document.getElementById('btn-dock-race').addEventListener('click', () => {
   const eq = getKartById(userProfile.equippedKart);
   document.getElementById('mode-modal-title').textContent = '🏁 멀티플레이 레이스';
   document.getElementById('mode-modal-desc').textContent =
-    `레이싱 서킷 매칭이 곧 연결됩니다! 현재 레이스 출전 대표 카트는 [${eq.name}] 입니다. 차고에서 변경할 수 있습니다.`;
+    `레이싱 서킷은 퀴즈 시스템 완성 후 확장 예정입니다! 현재 대표 카트는 [${eq.name}] 입니다.`;
   openModal('mode');
 });
 
@@ -506,7 +555,6 @@ function renderShop() {
 
         userProfile.money = nextMoney;
         userProfile.ownedKarts = nextOwned;
-        // 구매 즉시 개인 마이룸 마당에 전시!
         world.syncOwnedKarts(userProfile.ownedKarts);
         renderShop();
       });
@@ -517,7 +565,7 @@ function renderShop() {
   });
 }
 
-// 4) 차고(인벤토리) 아이콘
+// 4) 차고 아이콘
 document.getElementById('btn-dock-garage').addEventListener('click', () => {
   renderGarage();
   openModal('garage');
@@ -525,6 +573,8 @@ document.getElementById('btn-dock-garage').addEventListener('click', () => {
 
 document.getElementById('btn-repark-karts').addEventListener('click', () => {
   world.resetKartPositions();
+  nearKartCache = null;
+  setRidingUI(false);
   closeModals();
 });
 
@@ -574,33 +624,28 @@ function renderGarage() {
 }
 
 // =========================================================
-// 9. 입력 컨트롤러 (PC 키보드 + 모바일 멀티터치)
+// 9. 입력 컨트롤러 (PC 키보드 + 로비/OX 모바일 멀티터치)
 // =========================================================
-const keys = { up: false, down: false, left: false, right: false, accel: false, brake: false };
-let joyPointerId = null, joyX = 0, joyY = 0;
-
-function resetAllInputs() {
-  Object.keys(keys).forEach(k => { keys[k] = false; });
-  joyPointerId = null;
-  joyX = 0; joyY = 0;
-  joystickKnob.style.transform = 'translate(-50%, -50%)';
-}
-
 window.addEventListener('keydown', e => {
+  const tag = e.target?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
   const k = e.key.toLowerCase();
   if (currentScreen === 'intro' && canStartGame && (k === ' ' || k === 'enter')) {
     e.preventDefault();
     proceedAfterIntro();
     return;
   }
-  if (currentScreen !== 'game' || activeModal) return;
+
+  const canMove = (currentScreen === 'game' && !activeModal) || (currentScreen === 'quiz' && quiz.isOxActive());
+  if (!canMove) return;
 
   if (k === 'w' || k === 'arrowup') { keys.up = true; keys.accel = true; }
   if (k === 's' || k === 'arrowdown') { keys.down = true; keys.brake = true; }
   if (k === 'a' || k === 'arrowleft') keys.left = true;
   if (k === 'd' || k === 'arrowright') keys.right = true;
 
-  if (k === ' ' && btnAction.style.display !== 'none') {
+  if (currentScreen === 'game' && k === ' ' && btnAction.style.display !== 'none') {
     e.preventDefault();
     toggleMount();
   }
@@ -614,42 +659,50 @@ window.addEventListener('keyup', e => {
   if (k === 'd' || k === 'arrowright') keys.right = false;
 });
 
-// 모바일 조이스틱
-joystickZone.addEventListener('pointerdown', e => {
-  e.preventDefault();
-  joyPointerId = e.pointerId;
-  joystickZone.setPointerCapture(e.pointerId);
-  updateJoy(e);
-});
-joystickZone.addEventListener('pointermove', e => {
-  if (e.pointerId === joyPointerId) updateJoy(e);
-});
-function releaseJoy(e) {
-  if (e.pointerId === joyPointerId) {
-    joyPointerId = null;
-    joyX = 0; joyY = 0;
-    joystickKnob.style.transform = 'translate(-50%, -50%)';
-  }
-}
-joystickZone.addEventListener('pointerup', releaseJoy);
-joystickZone.addEventListener('pointercancel', releaseJoy);
+function bindJoystick(zoneEl, knobEl, onUpdate) {
+  let activeId = null;
 
-function updateJoy(e) {
-  const rect = joystickZone.getBoundingClientRect();
-  let dx = e.clientX - rect.left - rect.width / 2;
-  let dy = e.clientY - rect.top - rect.height / 2;
-  const dist = Math.hypot(dx, dy);
-  const maxDist = rect.width / 2 - 12;
-  if (dist > maxDist) {
-    dx = (dx / dist) * maxDist;
-    dy = (dy / dist) * maxDist;
+  function calc(e) {
+    const rect = zoneEl.getBoundingClientRect();
+    let dx = e.clientX - rect.left - rect.width / 2;
+    let dy = e.clientY - rect.top - rect.height / 2;
+    const dist = Math.hypot(dx, dy);
+    const maxDist = rect.width / 2 - 12;
+    if (dist > maxDist) {
+      dx = (dx / dist) * maxDist;
+      dy = (dy / dist) * maxDist;
+    }
+    knobEl.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+    onUpdate(activeId, dx / maxDist, dy / maxDist);
   }
-  joystickKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-  joyX = dx / maxDist;
-  joyY = dy / maxDist;
+
+  zoneEl.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    activeId = e.pointerId;
+    zoneEl.setPointerCapture(e.pointerId);
+    calc(e);
+  });
+  zoneEl.addEventListener('pointermove', e => {
+    if (e.pointerId === activeId) calc(e);
+  });
+  function release(e) {
+    if (e.pointerId === activeId) {
+      activeId = null;
+      knobEl.style.transform = 'translate(-50%, -50%)';
+      onUpdate(null, 0, 0);
+    }
+  }
+  zoneEl.addEventListener('pointerup', release);
+  zoneEl.addEventListener('pointercancel', release);
 }
 
-// 모바일 카트 버튼 (멀티터치 지원)
+bindJoystick(joystickZone, joystickKnob, (id, x, y) => {
+  joyPointerId = id; joyX = x; joyY = y;
+});
+bindJoystick(oxJoystickZone, oxJoystickKnob, (id, x, y) => {
+  oxJoyPointerId = id; oxJoyX = x; oxJoyY = y;
+});
+
 function bindTouchBtn(id, keyName) {
   const btn = document.getElementById(id);
   btn.addEventListener('pointerdown', e => {
@@ -686,14 +739,13 @@ function mainLoop(nowMs) {
     return;
   }
 
-  if (currentScreen === 'game') {
-    let moveX = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-    let moveZ = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
-    if (moveX === 0 && moveZ === 0 && joyPointerId !== null) {
-      moveX = joyX;
-      moveZ = joyY;
-    }
+  if (currentScreen === 'quiz') {
+    quiz.tick(dt, timeSec);
+    return;
+  }
 
+  if (currentScreen === 'game') {
+    const { moveX, moveZ } = getMoveInputVector(false);
     const inputState = activeModal
       ? { moveX: 0, moveZ: 0, left: false, right: false, accel: false, brake: false }
       : { moveX, moveZ, left: keys.left, right: keys.right, accel: keys.accel, brake: keys.brake };
@@ -731,7 +783,10 @@ function mainLoop(nowMs) {
 renderer.setAnimationLoop(mainLoop);
 
 function onResize() {
-  world.handleResize(window.innerWidth, window.innerHeight);
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  world.handleResize(w, h);
+  quiz.handleResize(w, h);
 }
 window.addEventListener('resize', onResize);
 window.addEventListener('orientationchange', () => setTimeout(onResize, 200));
