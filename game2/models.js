@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 
-// 3단계 셀 셰이딩(Toon) 그라데이션 맵
 const toonGradientData = new Uint8Array([
   115, 115, 115, 255,
   198, 198, 198, 255,
@@ -25,7 +24,6 @@ export function createToonMat(color, extra = {}) {
   });
 }
 
-// 카트라이더풍 균일 검은 외곽선 부착
 export function addOutlinedMesh(parent, geometry, material, outlineSize = 0.3, castShadow = true) {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.castShadow = castShadow;
@@ -46,7 +44,6 @@ export function addOutlinedMesh(parent, geometry, material, outlineSize = 0.3, c
   return mesh;
 }
 
-// --- 프로시저럴 텍스처 ---
 export function createCobbleTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 256; canvas.height = 256;
@@ -115,7 +112,6 @@ const rearPlateTex = createPlateTexture('C A-R');
 const scrapPlateTex = createPlateTexture('OLD-0', '#d6d3d1', '#44403c');
 const frontNumTex = createPlateTexture('1', '#ffffff', '#111827');
 
-// --- 3D 아바타 빌더 (둥근형 / 각진형 x 6종 동물) ---
 function createShapeGeo(isRound, w, h, d) {
   if (isRound) {
     const geo = new THREE.SphereGeometry(0.5, 16, 14);
@@ -143,12 +139,11 @@ export function buildAvatarModel({ style = 'round', species = 'bear', color = '#
   const bodyGroup = new THREE.Group();
   bodyGroup.position.y = 6.2;
   root.add(bodyGroup);
-
   addOutlinedMesh(bodyGroup, createShapeGeo(isRound, 8.6, 7.6, 7.4), mainMat, outline);
   const belly = addOutlinedMesh(bodyGroup, createShapeGeo(isRound, 5.4, 5.0, 2.0), creamMat, 0);
   belly.position.set(0, -0.3, 3.1);
 
-  // 머리 (2등신 큰 머리)
+  // 머리
   const headGroup = new THREE.Group();
   headGroup.position.y = 14.4;
   root.add(headGroup);
@@ -180,7 +175,6 @@ export function buildAvatarModel({ style = 'round', species = 'bear', color = '#
     headGroup.add(cheek);
   });
 
-  // 종족별 디테일
   if (species === 'bear') {
     [-1, 1].forEach(s => {
       const ear = addOutlinedMesh(headGroup, createShapeGeo(isRound, 4.2, 4.2, 2.6), mainMat, outline * 0.8);
@@ -282,50 +276,40 @@ export function buildAvatarModel({ style = 'round', species = 'bear', color = '#
     tail.rotation.x = 0.35;
   }
 
-  // 팔
+  // 팔 (지오메트리 translate 대신 메쉬 position 이동으로 균일한 외곽선 유지)
   const armW = species === 'bird' || species === 'whale' ? 2.4 : 3.2;
   const armH = 5.4;
   const armD = species === 'bird' || species === 'whale' ? 4.2 : 3.2;
 
-  const armLPivot = new THREE.Group();
-  armLPivot.position.set(-5.3, 8.8, 0);
-  const armLGeo = createShapeGeo(isRound, armW, armH, armD);
-  armLGeo.translate(0, -armH * 0.45, 0);
-  addOutlinedMesh(armLPivot, armLGeo, mainMat, outline * 0.8);
-  if (species !== 'bird' && species !== 'whale') {
-    const handL = addOutlinedMesh(armLPivot, createShapeGeo(isRound, 3.0, 2.4, 3.0), creamMat, outline * 0.6);
-    handL.position.set(0, -armH * 0.85, 0);
+  function makeArm(x) {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, 8.8, 0);
+    const armMesh = addOutlinedMesh(pivot, createShapeGeo(isRound, armW, armH, armD), mainMat, outline * 0.8);
+    armMesh.position.y = -armH * 0.45;
+    if (species !== 'bird' && species !== 'whale') {
+      const hand = addOutlinedMesh(pivot, createShapeGeo(isRound, 3.0, 2.4, 3.0), creamMat, outline * 0.6);
+      hand.position.y = -armH * 0.85;
+    }
+    root.add(pivot);
+    return pivot;
   }
-  root.add(armLPivot);
+  const armLPivot = makeArm(-5.3);
+  const armRPivot = makeArm(5.3);
 
-  const armRPivot = new THREE.Group();
-  armRPivot.position.set(5.3, 8.8, 0);
-  const armRGeo = createShapeGeo(isRound, armW, armH, armD);
-  armRGeo.translate(0, -armH * 0.45, 0);
-  addOutlinedMesh(armRPivot, armRGeo, mainMat, outline * 0.8);
-  if (species !== 'bird' && species !== 'whale') {
-    const handR = addOutlinedMesh(armRPivot, createShapeGeo(isRound, 3.0, 2.4, 3.0), creamMat, outline * 0.6);
-    handR.position.set(0, -armH * 0.85, 0);
-  }
-  root.add(armRPivot);
-
-  // 다리
+  // 다리 (균일 외곽선)
   const legMat = species === 'bird' ? beakMat : mainMat;
   const legH = 4.4;
 
-  const legLPivot = new THREE.Group();
-  legLPivot.position.set(-2.3, 3.8, 0);
-  const legLGeo = createShapeGeo(isRound, 3.3, legH, 4.0);
-  legLGeo.translate(0, -legH * 0.45, 0.3);
-  addOutlinedMesh(legLPivot, legLGeo, legMat, outline * 0.8);
-  root.add(legLPivot);
-
-  const legRPivot = new THREE.Group();
-  legRPivot.position.set(2.3, 3.8, 0);
-  const legRGeo = createShapeGeo(isRound, 3.3, legH, 4.0);
-  legRGeo.translate(0, -legH * 0.45, 0.3);
-  addOutlinedMesh(legRPivot, legRGeo, legMat, outline * 0.8);
-  root.add(legRPivot);
+  function makeLeg(x) {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, 3.8, 0);
+    const legMesh = addOutlinedMesh(pivot, createShapeGeo(isRound, 3.3, legH, 4.0), legMat, outline * 0.8);
+    legMesh.position.set(0, -legH * 0.45, 0.3);
+    root.add(pivot);
+    return pivot;
+  }
+  const legLPivot = makeLeg(-2.3);
+  const legRPivot = makeLeg(2.3);
 
   root.userData = {
     body: bodyGroup,
@@ -338,7 +322,6 @@ export function buildAvatarModel({ style = 'round', species = 'bear', color = '#
   return root;
 }
 
-// --- 3D 카트 빌더 (등급별 외형 차별화) ---
 export function buildKartModel(kartData) {
   const group = new THREE.Group();
   const tier = kartData.visualTier || 'classic';
@@ -352,32 +335,25 @@ export function buildKartModel(kartData) {
   const tailLightMat = createToonMat('#f97316');
   const outline = 0.28;
 
-  // 1) 하부 섀시
   const chassis = addOutlinedMesh(group, new THREE.BoxGeometry(15.5, 2.6, 25), darkMetal, outline);
   chassis.position.set(0, 3.0, 0);
 
-  // 2) 메인 차체
   const mainBody = addOutlinedMesh(group, new THREE.BoxGeometry(14.0, 4.4, 15.5), bodyMat, outline);
   mainBody.position.set(0, 5.8, -2.5);
 
   if (tier === 'scrap') {
-    // 고물 카트: 녹슨 패치 & 투박한 나무 상자 느낌 앞코
     const patch = addOutlinedMesh(group, new THREE.BoxGeometry(6, 0.8, 6), accentMat, 0.14);
     patch.position.set(2.5, 8.1, -1.5);
     patch.rotation.y = 0.3;
-
     const frontBox = addOutlinedMesh(group, new THREE.BoxGeometry(12.2, 4.2, 8.5), bodyMat, outline);
     frontBox.position.set(0, 5.4, 8.5);
   } else {
-    // 일반 이상: 사이드 포드 + 날렵한 노즈콘
     [-1, 1].forEach(s => {
       const pod = addOutlinedMesh(group, new THREE.BoxGeometry(3.8, 3.5, 13.5), bodyMat, outline * 0.85);
       pod.position.set(s * 8.2, 5.0, -1);
-
       const stripe = addOutlinedMesh(group, new THREE.BoxGeometry(4.0, 1.0, 10.0), accentMat, 0);
       stripe.position.set(s * 8.2, 6.2, -1);
     });
-
     const nose = addOutlinedMesh(group, new THREE.BoxGeometry(11.4, 3.9, 9.5), bodyMat, outline);
     nose.position.set(0, 5.5, 9.0);
     nose.rotation.x = 0.14;
@@ -391,7 +367,6 @@ export function buildKartModel(kartData) {
     group.add(numSticker);
   }
 
-  // 앞 범퍼 & 헤드라이트
   const frontBumper = addOutlinedMesh(group, new THREE.BoxGeometry(19.0, 2.3, 3.0), darkMetal, outline * 0.8);
   frontBumper.position.set(0, 3.2, 13.8);
 
@@ -402,13 +377,11 @@ export function buildKartModel(kartData) {
       hl.position.set(s * 4.4, 5.8, 13.6);
     });
   } else {
-    // 고물 카트는 외눈 헤드라이트 하나만 삐뚤게
     const hl = addOutlinedMesh(group, new THREE.CylinderGeometry(1.1, 1.1, 1.2, 8), lightMat, 0.16);
     hl.rotation.x = Math.PI / 2;
     hl.position.set(-3.2, 5.6, 13.0);
   }
 
-  // 시트 & 핸들
   const seatBack = addOutlinedMesh(group, new THREE.BoxGeometry(9.2, 6.2, 2.2), seatMat, outline * 0.8);
   seatBack.position.set(0, 9.2, -7.6);
   seatBack.rotation.x = -0.15;
@@ -421,7 +394,6 @@ export function buildKartModel(kartData) {
   steerWheel.position.set(0, 10.4, 3.0);
   steerWheel.rotation.x = -0.5;
 
-  // 뒤쪽 엔진룸 & 번호판 & 배기구
   const rearBox = addOutlinedMesh(group, new THREE.BoxGeometry(12.2, 5.8, 5.2), bodyMat, outline);
   rearBox.position.set(0, 7.0, -10.5);
 
@@ -443,13 +415,11 @@ export function buildKartModel(kartData) {
       const pipe = addOutlinedMesh(group, new THREE.CylinderGeometry(pipeR * 0.85, pipeR, 4.5, 10), rimMat, 0.18);
       pipe.rotation.x = Math.PI / 2;
       pipe.position.set(s * 3.8, 4.6, -14.0);
-
       const tl = addOutlinedMesh(group, new THREE.SphereGeometry(0.95, 8, 8), tailLightMat, 0.14);
       tl.position.set(s * 4.8, 8.0, -13.2);
     });
   }
 
-  // 고급/희귀/전설 리어 윙(스포일러)
   if (tier === 'cruiser' || tier === 'gt' || tier === 'pro') {
     const wingW = tier === 'pro' ? 20 : 16.5;
     const wingY = tier === 'pro' ? 13.6 : 12.6;
@@ -460,7 +430,6 @@ export function buildKartModel(kartData) {
     const wing = addOutlinedMesh(group, new THREE.BoxGeometry(wingW, 1.3, 3.6), accentMat, 0.22);
     wing.position.set(0, wingY, -11.6);
     wing.rotation.x = 0.16;
-
     if (tier === 'pro') {
       [-1, 1].forEach(s => {
         const endPlate = addOutlinedMesh(group, new THREE.BoxGeometry(0.9, 3.2, 4.6), bodyMat, 0.16);
@@ -469,7 +438,6 @@ export function buildKartModel(kartData) {
     }
   }
 
-  // 바퀴 4개
   const wRadius = tier === 'scrap' ? 3.1 : 3.6;
   const tireGeo = new THREE.CylinderGeometry(wRadius, wRadius, 3.6, 16);
   tireGeo.rotateZ(Math.PI / 2);
@@ -477,14 +445,12 @@ export function buildKartModel(kartData) {
   rimGeo.rotateZ(Math.PI / 2);
 
   const frontWheels = [];
-  const wheelCoords = [
+  [
     [-9.6, wRadius, 8.6, true],
     [9.6, wRadius, 8.6, true],
     [-10.0, wRadius * 1.08, -8.3, false],
     [10.0, wRadius * 1.08, -8.3, false]
-  ];
-
-  wheelCoords.forEach(([x, y, z, isFront]) => {
+  ].forEach(([x, y, z, isFront]) => {
     const pivot = new THREE.Group();
     pivot.position.set(x, y, z);
     pivot.scale.setScalar(isFront ? 1.0 : 1.08);
@@ -498,7 +464,6 @@ export function buildKartModel(kartData) {
   return group;
 }
 
-// 걷기/대기 애니메이션 (느긋한 걸음걸이 템포)
 export function animateLimbs(limbs, isMoving, timeSec) {
   if (isMoving) {
     const t = timeSec * 8.2;
