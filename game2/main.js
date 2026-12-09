@@ -11,10 +11,10 @@ import { createLobbyWorld } from './lobby.js';
 import { createQuizController } from './quiz.js';
 
 // =========================================================
-// 1. 렌더러 & 3D 로비 / 퀴즈 컨트롤러 초기화
+// 1. 렌더러 & 3D 로비 / 상식 퀴즈 스튜디오 컨트롤러 초기화
 // =========================================================
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setSize(window.innerWidth, window.innerHeight);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth || 1, window.innerHeight || 1);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -47,8 +47,6 @@ const hudMoney = document.getElementById('hud-money');
 const lobbyDock = document.getElementById('lobby-dock');
 const joystickZone = document.getElementById('joystick-zone');
 const joystickKnob = document.getElementById('joystick-knob');
-const oxJoystickZone = document.getElementById('ox-joystick-zone');
-const oxJoystickKnob = document.getElementById('ox-joystick-knob');
 const kartCtrlLeft = document.getElementById('kart-controls-left');
 const kartCtrlRight = document.getElementById('kart-controls-right');
 const speedometer = document.getElementById('speedometer');
@@ -73,33 +71,24 @@ let avatarConfig = {
   color: '#ef4444'
 };
 
-// 입력 상태 (로비 & 3D OX 공용)
+// 입력 상태 (로비 전용)
 const keys = { up: false, down: false, left: false, right: false, accel: false, brake: false };
 let joyPointerId = null, joyX = 0, joyY = 0;
-let oxJoyPointerId = null, oxJoyX = 0, oxJoyY = 0;
 
 function resetAllInputs() {
   Object.keys(keys).forEach(k => { keys[k] = false; });
   joyPointerId = null;
   joyX = 0; joyY = 0;
   joystickKnob.style.transform = 'translate(-50%, -50%)';
-  oxJoyPointerId = null;
-  oxJoyX = 0; oxJoyY = 0;
-  oxJoystickKnob.style.transform = 'translate(-50%, -50%)';
   document.querySelectorAll('.ctrl-btn.pressed').forEach(b => b.classList.remove('pressed'));
 }
 
-function getMoveInputVector(useOxJoy = false) {
+function getMoveInputVector() {
   let moveX = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
   let moveZ = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
-  if (moveX === 0 && moveZ === 0) {
-    if (useOxJoy && oxJoyPointerId !== null) {
-      moveX = oxJoyX;
-      moveZ = oxJoyY;
-    } else if (!useOxJoy && joyPointerId !== null) {
-      moveX = joyX;
-      moveZ = joyY;
-    }
+  if (moveX === 0 && moveZ === 0 && joyPointerId !== null) {
+    moveX = joyX;
+    moveZ = joyY;
   }
   return { moveX, moveZ };
 }
@@ -110,7 +99,7 @@ function updateMoneyUI() {
   document.getElementById('shop-money').textContent = formatted;
 }
 
-// 퀴즈 컨트롤러 연결
+// 3D 스타 골든벨 상식 퀴즈 컨트롤러 연결
 const quiz = createQuizController({
   renderer,
   getNickname: () => myNickname,
@@ -125,12 +114,11 @@ const quiz = createQuizController({
     updateMoneyUI();
     resetAllInputs();
     nearKartCache = null;
-  },
-  getMoveInput: () => getMoveInputVector(true)
+  }
 });
 
 // =========================================================
-// 3. 화면 전환 & 뒤로가기 방어 (세로/PC 자연 비율, 무한루프 방지)
+// 3. 화면 전환 & 뒤로가기 방어
 // =========================================================
 let hasBackGuard = false;
 let isExiting = false;
@@ -192,7 +180,6 @@ document.getElementById('btn-exit-yes').addEventListener('click', async () => {
 
   if (cameFromLobby) {
     history.go(hasBackGuard ? -2 : -1);
-    // 새 탭 진입 등으로 history.go가 무시될 경우 소프트락 방지 폴백
     setTimeout(() => window.location.replace('../index.html'), 300);
   } else if (hasBackGuard) {
     history.back();
@@ -208,7 +195,7 @@ document.getElementById('btn-exit-no').addEventListener('click', () => {
 });
 
 // =========================================================
-// 4. 관리자 팝업 (DB 초기화 & 테스트 코인 지급)
+// 4. 관리자 팝업
 // =========================================================
 document.getElementById('btn-admin-open').addEventListener('click', () => {
   layers.admin.classList.add('active');
@@ -247,7 +234,7 @@ document.getElementById('btn-admin-coins').addEventListener('click', async () =>
 });
 
 // =========================================================
-// 5. 로그인 -> 인트로(고정 연출) -> 아바타 생성 / 마이룸
+// 5. 로그인 -> 인트로 -> 아바타 생성 / 마이룸
 // =========================================================
 async function submitLogin() {
   const nickname = document.getElementById('nickname').value.trim();
@@ -454,7 +441,6 @@ function toggleMount() {
     }
   } else {
     world.dismountKart();
-    // 하차 직후에도 바로 근처 카트의 타기 버튼이 재감지되도록 캐시 초기화
     nearKartCache = null;
     setRidingUI(false);
   }
@@ -466,7 +452,7 @@ btnAction.addEventListener('pointerdown', e => {
 });
 
 // =========================================================
-// 8. 하단 4개 아이콘 (퀴즈 / 레이스 / 상점 / 차고)
+// 8. 하단 4개 아이콘 (상식퀴즈 / 레이스 / 상점 / 차고)
 // =========================================================
 function openModal(name) {
   activeModal = name;
@@ -484,7 +470,7 @@ document.querySelectorAll('.modal-close').forEach(btn => {
   btn.addEventListener('click', closeModals);
 });
 
-// 1) 퀴즈 아이콘 -> 올랜덤 퀴즈 방 목록 진입
+// 1) 상식 퀴즈 스튜디오 방 목록 진입
 document.getElementById('btn-dock-quiz').addEventListener('click', () => {
   closeModals();
   resetAllInputs();
@@ -498,7 +484,7 @@ document.getElementById('btn-dock-race').addEventListener('click', () => {
   const eq = getKartById(userProfile.equippedKart);
   document.getElementById('mode-modal-title').textContent = '🏁 멀티플레이 레이스';
   document.getElementById('mode-modal-desc').textContent =
-    `레이싱 서킷은 퀴즈 시스템 완성 후 확장 예정입니다! 현재 대표 카트는 [${eq.name}] 입니다.`;
+    `레이싱 서킷은 상식 퀴즈 스튜디오 완성 후 확장 예정입니다! 현재 대표 카트는 [${eq.name}] 입니다.`;
   openModal('mode');
 });
 
@@ -624,7 +610,7 @@ function renderGarage() {
 }
 
 // =========================================================
-// 9. 입력 컨트롤러 (PC 키보드 + 로비/OX 모바일 멀티터치)
+// 9. 입력 컨트롤러 (로비 전용)
 // =========================================================
 window.addEventListener('keydown', e => {
   const tag = e.target?.tagName;
@@ -637,15 +623,14 @@ window.addEventListener('keydown', e => {
     return;
   }
 
-  const canMove = (currentScreen === 'game' && !activeModal) || (currentScreen === 'quiz' && quiz.isOxActive());
-  if (!canMove) return;
+  if (currentScreen !== 'game' || activeModal) return;
 
   if (k === 'w' || k === 'arrowup') { keys.up = true; keys.accel = true; }
   if (k === 's' || k === 'arrowdown') { keys.down = true; keys.brake = true; }
   if (k === 'a' || k === 'arrowleft') keys.left = true;
   if (k === 'd' || k === 'arrowright') keys.right = true;
 
-  if (currentScreen === 'game' && k === ' ' && btnAction.style.display !== 'none') {
+  if (k === ' ' && btnAction.style.display !== 'none') {
     e.preventDefault();
     toggleMount();
   }
@@ -699,9 +684,6 @@ function bindJoystick(zoneEl, knobEl, onUpdate) {
 bindJoystick(joystickZone, joystickKnob, (id, x, y) => {
   joyPointerId = id; joyX = x; joyY = y;
 });
-bindJoystick(oxJoystickZone, oxJoystickKnob, (id, x, y) => {
-  oxJoyPointerId = id; oxJoyX = x; oxJoyY = y;
-});
 
 function bindTouchBtn(id, keyName) {
   const btn = document.getElementById(id);
@@ -730,7 +712,7 @@ bindTouchBtn('btn-brake', 'brake');
 let lastTime = performance.now();
 
 function mainLoop(nowMs) {
-  const dt = (nowMs - lastTime) * 0.001;
+  const dt = Math.min(0.05, Math.max(0, (nowMs - lastTime) * 0.001));
   lastTime = nowMs;
   const timeSec = nowMs * 0.001;
 
@@ -745,7 +727,7 @@ function mainLoop(nowMs) {
   }
 
   if (currentScreen === 'game') {
-    const { moveX, moveZ } = getMoveInputVector(false);
+    const { moveX, moveZ } = getMoveInputVector();
     const inputState = activeModal
       ? { moveX: 0, moveZ: 0, left: false, right: false, accel: false, brake: false }
       : { moveX, moveZ, left: keys.left, right: keys.right, accel: keys.accel, brake: keys.brake };
@@ -785,6 +767,7 @@ renderer.setAnimationLoop(mainLoop);
 function onResize() {
   const w = window.innerWidth;
   const h = window.innerHeight;
+  if (!w || !h) return;
   world.handleResize(w, h);
   quiz.handleResize(w, h);
 }

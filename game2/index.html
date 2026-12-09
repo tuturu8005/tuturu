@@ -14,7 +14,7 @@
   </script>
 </head>
 <body>
-  <!-- WebGL 3D 캔버스 (아바타 스튜디오 / 마이룸 / 3D OX 아레나 공용) -->
+  <!-- WebGL 3D 캔버스 (아바타 스튜디오 / 마이룸 / 3D 스타 골든벨 스튜디오 공용) -->
   <div id="webgl-container"></div>
 
   <!-- 1. 로그인 화면 -->
@@ -146,8 +146,8 @@
 
     <div id="lobby-dock" class="pointer-auto">
       <button class="dock-btn dock-quiz" id="btn-dock-quiz">
-        <span class="dock-icon">❓</span>
-        <span class="dock-label">퀴즈</span>
+        <span class="dock-icon">🔔</span>
+        <span class="dock-label">상식퀴즈</span>
       </button>
       <button class="dock-btn dock-race" id="btn-dock-race">
         <span class="dock-icon">🏁</span>
@@ -166,12 +166,12 @@
     <div id="my-name-label" class="name-label is-me" style="display: none;"></div>
   </div>
 
-  <!-- 5. 퀴즈 방 목록 브라우저 (카트/크아 스타일) -->
+  <!-- 5. 상식 퀴즈 방 목록 브라우저 (최대 8인) -->
   <div id="quiz-browser-layer" class="ui-layer quiz-screen">
     <div class="quiz-shell">
       <div class="quiz-header">
         <button id="btn-quiz-back-lobby" class="q-back-btn">← 마이룸</button>
-        <h2>❓ 올랜덤 퀴즈 로비</h2>
+        <h2>🔔 상식 퀴즈 스튜디오</h2>
         <div class="q-header-spacer"></div>
       </div>
 
@@ -179,30 +179,30 @@
         <input type="text" id="input-room-title" placeholder="방 제목 (비우면 자동 생성)" maxlength="22" autocomplete="off">
         <div class="create-room-actions">
           <select id="select-room-rounds">
-            <option value="3">3라운드</option>
-            <option value="5" selected>5라운드</option>
-            <option value="7">7라운드</option>
-            <option value="10">10라운드</option>
+            <option value="5" selected>5문제</option>
+            <option value="7">7문제</option>
+            <option value="10">10문제</option>
+            <option value="15">15문제</option>
           </select>
           <button id="btn-create-room">+ 방 만들기</button>
         </div>
       </div>
 
       <div class="room-list-wrap">
-        <div class="room-list-label">열려 있는 퀴즈 방 (혼자서도 바로 시작 가능)</div>
+        <div class="room-list-label">열려 있는 상식 퀴즈 방 (최대 8명 · 혼자서도 시작 가능)</div>
         <div id="quiz-room-list" class="room-list"></div>
       </div>
     </div>
   </div>
 
-  <!-- 6. 퀴즈 대기방 (방장 + READY 슬롯) -->
+  <!-- 6. 상식 퀴즈 대기방 (최대 8인 슬롯) -->
   <div id="quiz-waiting-layer" class="ui-layer quiz-screen">
     <div class="quiz-shell">
       <div class="quiz-header">
         <button id="btn-wait-leave" class="q-back-btn">← 나가기</button>
         <div class="wait-title-group">
-          <h2 id="wait-room-title">퀴즈 대기방</h2>
-          <p id="wait-room-info">5라운드 올랜덤 · 1/6명</p>
+          <h2 id="wait-room-title">상식 퀴즈 대기방</h2>
+          <p id="wait-room-info">5문제 · 1/8명</p>
         </div>
         <div class="q-header-spacer"></div>
       </div>
@@ -211,11 +211,10 @@
 
       <div class="wait-footer">
         <div class="wait-mode-tags">
-          <span>⭕ 3D OX</span>
-          <span>🔢 4지선다</span>
-          <span>⌨️ 주관식</span>
-          <span>🤖 AI 그림</span>
-          <span>🎨 캐치마인드</span>
+          <span>🪑 4×2 랜덤 착석</span>
+          <span>🔔 선착순 버저</span>
+          <span>✍️ 실시간 화이트보드</span>
+          <span>⏱ 4초 카운트</span>
         </div>
         <button id="btn-wait-start" class="btn-wait-primary">혼자 시작하기!</button>
         <button id="btn-wait-ready" class="btn-wait-ready" style="display: none;">준비 완료 (READY)</button>
@@ -223,65 +222,54 @@
     </div>
   </div>
 
-  <!-- 7. 퀴즈 인게임 스테이지 (3D OX + 2D 올랜덤 공용) -->
+  <!-- 7. 스타 골든벨 3D 상식 퀴즈 스튜디오 HUD (배경 투명 -> 3D 캔버스 노출) -->
   <div id="quiz-stage-layer" class="ui-layer pointer-none">
-    <div class="q-stage-topbar pointer-auto">
-      <div class="q-stage-badges">
-        <span id="q-round-badge" class="q-badge round">R1/5</span>
-        <span id="q-mode-badge" class="q-badge mode">퀴즈</span>
-      </div>
-      <div class="q-stage-right">
-        <span id="q-timer-badge" class="q-badge timer">⏱ 15초</span>
-        <button id="btn-stage-leave" class="q-leave-mini">나가기</button>
-      </div>
+    <!-- 2D 투영 말풍선 레이어 -->
+    <div id="sgb-bubble-layer"></div>
+
+    <!-- 중앙 대형 카운트다운 (3 · 2 · 1 · 0) -->
+    <div id="sgb-countdown-overlay">
+      <div id="sgb-cd-who" class="sgb-cd-who">도전 중!</div>
+      <div id="sgb-cd-num" class="sgb-cd-num">3</div>
     </div>
 
-    <!-- [A] 3D OX 아레나 HUD (배경 투명 -> 뒤쪽 3D 캔버스 노출) -->
-    <div id="q-ox-hud" class="q-ox-hud pointer-none" style="display: none;">
-      <div id="q-ox-question" class="q-ox-question">문제를 불러오는 중...</div>
-      <div id="q-ox-banner" class="q-ox-banner" style="display: none;"></div>
-      <div id="q-ox-labels" class="q-ox-labels"></div>
-      <div id="ox-joystick-zone" class="ox-joystick-zone pointer-auto">
-        <div id="ox-joystick-knob" class="ox-joystick-knob"></div>
-      </div>
-    </div>
-
-    <!-- [B] 2D 올랜덤 스테이지 (4지선다 / 주관식 / AI 그림 / 캐치마인드) -->
-    <div id="q-2d-stage" class="q-2d-stage pointer-auto" style="display: none;">
-      <div class="q-2d-main">
-        <div class="q-question-card">
-          <div class="q-question-meta">
-            <span id="q-cat-pill" class="q-cat-pill">상식</span>
-            <span id="q-hint-text" class="q-hint-text"></span>
+    <!-- 상단/하단 메인 HUD -->
+    <div id="sgb-hud-overlay">
+      <div>
+        <div class="sgb-top-bar">
+          <div class="sgb-badge-group">
+            <span id="sgb-round-pill" class="sgb-pill sgb-pill-round">제 1문제</span>
+            <span id="sgb-score-pill" class="sgb-pill sgb-pill-score">🏆 0점</span>
           </div>
-          <div id="q-prompt-text" class="q-prompt-text">문제를 준비 중입니다...</div>
-          <div id="q-reveal-banner" class="q-reveal-banner" style="display: none;"></div>
-        </div>
-
-        <!-- 4지선다 보기 -->
-        <div id="q-mc-options" class="q-mc-options" style="display: none;"></div>
-
-        <!-- AI 그림 / 캐치마인드 캔버스 -->
-        <div id="q-canvas-wrap" class="q-canvas-wrap" style="display: none;">
-          <canvas id="q-draw-canvas" width="480" height="320"></canvas>
-          <div id="q-draw-tools" class="q-draw-tools" style="display: none;">
-            <button class="draw-color-btn active" style="background:#111827;" data-color="#111827"></button>
-            <button class="draw-color-btn" style="background:#ef4444;" data-color="#ef4444"></button>
-            <button class="draw-color-btn" style="background:#2563eb;" data-color="#2563eb"></button>
-            <button class="draw-color-btn" style="background:#16a34a;" data-color="#16a34a"></button>
-            <button class="draw-color-btn" style="background:#f59e0b;" data-color="#f59e0b"></button>
-            <button class="draw-color-btn" style="background:#ffffff;" data-color="#ffffff"></button>
-            <button id="btn-draw-clear" class="btn-draw-clear">지우기</button>
+          <div class="sgb-tool-group">
+            <button id="sgb-btn-sfx" class="sgb-tool-btn active">🔊 소리</button>
+            <button id="sgb-btn-leave" class="sgb-tool-btn sgb-leave-btn">나가기</button>
           </div>
         </div>
 
-        <!-- 2D 아바타 참가자 스트립 (캐치마인드식 말풍선 & 표정) -->
-        <div id="q-players-strip" class="q-players-strip"></div>
+        <div class="sgb-question-wrap">
+          <div class="sgb-question-card">
+            <div class="sgb-q-meta">
+              <div class="sgb-q-meta-left">
+                <span id="sgb-q-cat" class="sgb-q-cat">준비</span>
+                <span id="sgb-q-hint" class="sgb-q-hint">곧 문제가 공개됩니다...</span>
+              </div>
+              <span id="sgb-q-timer" class="sgb-q-timer">⏱ 25.0s</span>
+            </div>
+            <div id="sgb-q-text" class="sgb-q-text">제 1문제 준비하세요!</div>
+          </div>
+        </div>
+      </div>
 
-        <!-- 주관식 / 그림 맞추기 정답 입력 바 -->
-        <div id="q-input-bar" class="q-input-bar" style="display: none;">
-          <input type="text" id="q-answer-input" placeholder="정답을 입력하세요..." autocomplete="off">
-          <button id="q-answer-send">전송</button>
+      <!-- 하단 통합 바 (자유 채팅 <-> 정답 입력 모드) -->
+      <div class="sgb-bottom-wrap">
+        <div class="sgb-bottom-stack">
+          <div id="sgb-chat-log" class="sgb-chat-log"></div>
+          <div id="sgb-unified-bar" class="sgb-unified-bar">
+            <input id="sgb-main-input" type="text" placeholder="채팅을 입력하세요..." maxlength="40" autocomplete="off">
+            <button id="sgb-btn-send">전송</button>
+            <button id="sgb-btn-buzzer">🔔 정답!</button>
+          </div>
         </div>
       </div>
     </div>
@@ -291,7 +279,7 @@
   <div id="quiz-result-layer" class="ui-layer quiz-screen">
     <div class="quiz-shell result-shell">
       <div class="result-header">
-        <h2>🏆 퀴즈 결과 발표</h2>
+        <h2>🏆 상식 퀴즈 결과 발표</h2>
         <div id="q-result-coins" class="result-coin-pill">+0 코인 획득!</div>
       </div>
       <div id="q-result-list" class="result-list"></div>
