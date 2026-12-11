@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>SUITE 3416 — 메인룸 3D 둘러보기 (ZONE 1)</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="scene-canvas"></canvas>
+
+    <!-- 로딩 화면 -->
+    <div id="loading-overlay">
+      <div class="loading-card">
+        <div class="loading-kicker">LOTTE HOTEL · 34F</div>
+        <h1>SUITE 3416</h1>
+        <p class="loading-sub">ZONE 1 메인룸 3D 실측 공간 구축 중...</p>
+        <div class="loading-meta">2026.12.10 (목) 16:56 · 블루아워 · DOUZONE 뷰</div>
+        <div class="loading-bar-wrap"><div id="loading-bar"></div></div>
+        <button id="btn-enter-room" class="enter-btn hidden">3416호 입장하기 ▶</button>
+      </div>
+    </div>
+
+    <!-- 상단 HUD -->
+    <header id="hud-top">
+      <div class="hud-left">
+        <a href="../index.html" class="hud-pill back-pill" title="게임3 메인으로">← 돌아가기</a>
+        <div class="zone-badge">
+          <strong>3416호</strong>
+          <span>ZONE 1 · 메인룸</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button id="btn-preset-toggle" class="hud-pill active-pill" title="실사/깔끔 모드 전환">📸 실사 그대로</button>
+        <button id="btn-open-curtain" class="hud-pill" title="전동 커튼 리모컨 (C)">🪟 커튼</button>
+        <button id="btn-open-lights" class="hud-pill" title="조명 제어 (L)">💡 조명</button>
+        <button id="btn-open-help" class="hud-pill icon-pill" title="조작 안내">?</button>
+      </div>
+    </header>
+
+    <!-- 중앙 조준점 & 상호작용 프롬프트 -->
+    <div id="crosshair" aria-hidden="true">
+      <div class="ch-dot"></div>
+      <div class="ch-ring"></div>
+    </div>
+
+    <div id="interact-prompt" class="hidden">
+      <span class="ip-key">터치 / E</span>
+      <span id="interact-label">상호작용</span>
+    </div>
+
+    <!-- 하단 토스트 알림 -->
+    <div id="toast-box" class="hidden"></div>
+
+    <!-- 모바일 & PC 조작 컨트롤 -->
+    <div id="controls-layer">
+      <div id="joy-zone" aria-label="이동 조이스틱">
+        <div id="joy-base">
+          <div id="joy-knob"></div>
+        </div>
+        <div class="joy-hint">이동</div>
+      </div>
+
+      <div id="action-cluster">
+        <button id="btn-action-interact" class="action-btn primary-act hidden">✋ 상호작용</button>
+        <div class="mini-pos-row">
+          <button id="btn-cam-reset" class="mini-btn" title="입구 시점으로 리셋">↻ 입구</button>
+          <span id="pos-readout">X: 4.5 · Z: 5.0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 모달 1: 7단계 순환 전동 커튼 리모컨 ================= -->
+    <div id="modal-curtain" class="modal-backdrop hidden">
+      <div class="remote-shell">
+        <div class="remote-head">
+          <div>
+            <div class="remote-brand">SUITE 3416 · DUAL CURTAIN</div>
+            <h3>전동 커튼 리모컨</h3>
+          </div>
+          <button class="modal-x" data-close="modal-curtain">✕</button>
+        </div>
+
+        <div class="remote-lcd">
+          <div class="lcd-ch-row">
+            <span class="lcd-dot" data-ch="1">1</span>
+            <span class="lcd-dot" data-ch="2">2</span>
+            <span class="lcd-dot" data-ch="3">3</span>
+            <span class="lcd-dot" data-ch="4">4</span>
+          </div>
+          <div id="curtain-ch-desc" class="lcd-desc">CH 1 · 메인룸 겉커튼 (베이지 암막)</div>
+          <div id="curtain-status-line" class="lcd-status">겉커튼: 100% 열림 · 속커튼: 100% 열림</div>
+        </div>
+
+        <div class="remote-btn-stack">
+          <button id="btn-curtain-open" class="rem-btn rem-open">▲ OPEN (열기)</button>
+          <button id="btn-curtain-stop" class="rem-btn rem-stop">■ STOP</button>
+          <button id="btn-curtain-close" class="rem-btn rem-close">▼ CLOSE (닫기)</button>
+          <button id="btn-curtain-ch" class="rem-btn rem-ch">CH 채널 순환 (1→2→3→4→12→34→1234)</button>
+        </div>
+        <p class="remote-note">※ CH 3·4는 침실(ZONE 2 · 다음 단계 확장) 커튼 채널입니다.</p>
+      </div>
+    </div>
+
+    <!-- ================= 모달 2: 조명 스위치 제어판 ================= -->
+    <div id="modal-lights" class="modal-backdrop hidden">
+      <div class="panel-card">
+        <div class="panel-head">
+          <div>
+            <div class="panel-kicker">WARM WHITE · 2800K HOTEL CIRCUIT</div>
+            <h3>메인룸 조명 스위치</h3>
+          </div>
+          <button class="modal-x" data-close="modal-lights">✕</button>
+        </div>
+
+        <div class="switch-group">
+          <div class="switch-row">
+            <div class="sw-info">
+              <strong>입구 위 버튼 — 샹들리에 & 하부장 2구</strong>
+              <small>북쪽 6구 샹들리에 + 대리석 붙박이장 스포트라이트 2개</small>
+            </div>
+            <button id="sw-top" class="toggle-pill on">ON</button>
+          </div>
+
+          <div class="switch-row">
+            <div class="sw-info">
+              <strong>입구 아래 버튼 — 우물천장 ①·② 메인등</strong>
+              <small>천장 사각 우물 2개 사이로 퍼지는 따뜻한 호텔 주광원</small>
+            </div>
+            <button id="sw-bottom" class="toggle-pill on">ON</button>
+          </div>
+
+          <div class="switch-row">
+            <div class="sw-info">
+              <strong>침실 ROOM 연동 — 대리석 위 천장 5cm 틈빛</strong>
+              <small>붙박이장 가로 길이 그대로 뚫린 얇은 천장 슬릿 간접등</small>
+            </div>
+            <button id="sw-slit" class="toggle-pill on">ON</button>
+          </div>
+
+          <div class="switch-row">
+            <div class="sw-info">
+              <strong>남서 코너 — 크리스탈 플로어 램프</strong>
+              <small>브라운 3인용 소파 옆 스탠드 (상단 홈캠 장착)</small>
+            </div>
+            <button id="sw-lamp" class="toggle-pill on">ON</button>
+          </div>
+        </div>
+
+        <div class="light-presets">
+          <button id="btn-lights-all-on" class="preset-chip">💡 전체 점등</button>
+          <button id="btn-lights-mood" class="preset-chip">🕯️ 은은한 무드</button>
+          <button id="btn-lights-dark" class="preset-chip">🌑 전체 소등 (창빛만)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 모달 3: RB-Y1 상단 인터페이스 패널 근접 검사 ================= -->
+    <div id="modal-rby1" class="modal-backdrop hidden">
+      <div class="rby1-plate">
+        <div class="panel-head">
+          <div>
+            <div class="panel-kicker">RAINBOW ROBOTICS · RB-Y1 TOP INTERFACE</div>
+            <h3>RB-Y1 상단 버튼 & 포트 패널</h3>
+          </div>
+          <button class="modal-x" data-close="modal-rby1">✕</button>
+        </div>
+
+        <div class="rby1-deck">
+          <div class="rby1-left-hub">
+            <div class="ludec-brand">LUDEC</div>
+            <div class="usb-port"><span>USB1</span><i class="usb-blue"></i></div>
+            <div class="usb-port"><span>USB2</span><i class="usb-blue"></i></div>
+            <div class="usb-port plugged"><span>USB3</span><b>흑색 케이블</b></div>
+            <div class="usb-port plugged-w"><span>USB4</span><b>백색 케이블</b></div>
+          </div>
+
+          <div class="rby1-right-main">
+            <div class="terminal-row">
+              <div class="term-block">
+                <div class="term-title">EXT POWER</div>
+                <div class="term-pins">
+                  <i></i><i></i><i></i><i></i><i></i><i></i>
+                </div>
+                <div class="term-labels">GND +24V GND +12V GND +5V</div>
+              </div>
+              <div class="term-block">
+                <div class="term-title">R-ARM BYPASS</div>
+                <div class="term-pins">
+                  <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+                </div>
+                <div class="term-labels">UPC DN/DP · BP5 ~ BP0</div>
+              </div>
+            </div>
+
+            <div class="io-row">
+              <span class="io-chip">HDMI</span>
+              <span class="io-chip active">USB×2 연결</span>
+              <span class="io-chip">U-PC LAN (빈 포트)</span>
+              <span class="io-chip active">LAN (회색 케이블)</span>
+            </div>
+
+            <div class="metal-btn-grid">
+              <button class="metal-btn" data-rby="rpc">
+                <span class="mb-ring" id="led-rpc"></span>
+                <strong>R-PC ON/OFF</strong>
+                <small id="txt-rpc">STANDBY</small>
+              </button>
+              <button class="metal-btn" data-rby="upc">
+                <span class="mb-ring on" id="led-upc"></span>
+                <strong>U-PC ON/OFF</strong>
+                <small id="txt-upc">ONLINE</small>
+              </button>
+              <button class="metal-btn" data-rby="hotspot">
+                <span class="mb-ring" id="led-hotspot"></span>
+                <strong>R-PC HOTSPOT</strong>
+                <small id="txt-hotspot">OFF</small>
+              </button>
+              <button class="metal-btn" data-rby="alarm">
+                <span class="mb-ring warn" id="led-alarm"></span>
+                <strong>U-PC ALARM</strong>
+                <small id="txt-alarm">READY</small>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div id="rby1-console" class="rby1-console">[RB-Y1] U-PC 연결됨 · 엄빌리컬 케이블 정상 · ZED-M 대기 중</div>
+      </div>
+    </div>
+
+    <!-- ================= 모달 4: 조작 & 공간 안내 ================= -->
+    <div id="modal-help" class="modal-backdrop hidden">
+      <div class="panel-card">
+        <div class="panel-head">
+          <div>
+            <div class="panel-kicker">SUITE 3416 · ZONE 1 WALKTHROUGH</div>
+            <h3>조작 및 상호작용 안내</h3>
+          </div>
+          <button class="modal-x" data-close="modal-help">✕</button>
+        </div>
+        <ul class="help-list">
+          <li><strong>📱 스마트폰:</strong> 좌측 조이스틱으로 이동 · 화면 드래그로 360° 둘러보기 · 중앙 조준점이 빛나면 <b>✋ 상호작용</b>(또는 오브젝트 직접 터치)</li>
+          <li><strong>💻 PC:</strong> <b>WASD / 방향키</b> 이동 · 화면 클릭 드래그(또는 <b>더블클릭</b> 시점 잠금) · <b>E</b> 상호작용 · <b>C</b> 커튼 리모컨 · <b>L</b> 조명 · <b>M</b> 실사/깔끔 전환</li>
+          <li><strong>🚪 포켓 슬라이딩 도어 (문 ①·②):</strong> 실물과 동일하게 매립 손잡이가 드러나는 지점(~13.5cm)까지만 열립니다. (침실 ZONE 2는 다음 단계에서 개방)</li>
+          <li><strong>🗄️ 대리석 붙박이 하부장:</strong> 문을 클릭해 내부 <b>와인잔 랙 · 스낵 · 객실 금고 · 미니 냉장고 · 서랍</b>을 직접 열어볼 수 있습니다.</li>
+          <li><strong>🤖 RB-Y1 & TV:</strong> 로봇을 클릭하면 <b>상단 패널</b> 버튼을 직접 눌러볼 수 있고, 남쪽 TV를 클릭하면 <b>남서쪽 홈캠(CCTV)</b> 화면으로 전환됩니다.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
