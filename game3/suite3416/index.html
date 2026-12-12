@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>SUITE 3416 — 메인룸 3D 둘러보기 (ZONE 1)</title>
+  <title>SUITE 3416 — 메인룸 3D 둘러보기 v2 (실사 리마스터)</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
@@ -13,10 +13,10 @@
     <!-- 로딩 화면 -->
     <div id="loading-overlay">
       <div class="loading-card">
-        <div class="loading-kicker">LOTTE HOTEL · 34F</div>
+        <div class="loading-kicker">LOTTE HOTEL · 34F · REMASTER v2</div>
         <h1>SUITE 3416</h1>
-        <p class="loading-sub">ZONE 1 메인룸 3D 실측 공간 구축 중...</p>
-        <div class="loading-meta">2026.12.10 (목) 16:56 · 블루아워 · DOUZONE 뷰</div>
+        <p class="loading-sub">실사 텍스처 · 7.5cm 스케일 교정 · 실시간 그림자 구축 중...</p>
+        <div class="loading-meta">2026.12.10 (목) 16:56 · 블루아워 · DOUZONE 실사 뷰</div>
         <div class="loading-bar-wrap"><div id="loading-bar"></div></div>
         <button id="btn-enter-room" class="enter-btn hidden">3416호 입장하기 ▶</button>
       </div>
@@ -27,13 +27,14 @@
       <div class="hud-left">
         <a href="../index.html" class="hud-pill back-pill" title="게임3 메인으로">← 돌아가기</a>
         <div class="zone-badge">
-          <strong>3416호</strong>
+          <strong>3416호 v2</strong>
           <span>ZONE 1 · 메인룸</span>
         </div>
       </div>
 
       <div class="hud-right">
-        <button id="btn-preset-toggle" class="hud-pill active-pill" title="실사/깔끔 모드 전환">📸 실사 그대로</button>
+        <button id="btn-preset-toggle" class="hud-pill active-pill" title="실사/깔끔 모드 전환 (M)">📸 실사</button>
+        <button id="btn-fov-toggle" class="hud-pill" title="표준 시야 / 0.6x 광각 전환 (V)">👁️ 표준</button>
         <button id="btn-open-curtain" class="hud-pill" title="전동 커튼 리모컨 (C)">🪟 커튼</button>
         <button id="btn-open-lights" class="hud-pill" title="조명 제어 (L)">💡 조명</button>
         <button id="btn-open-help" class="hud-pill icon-pill" title="조작 안내">?</button>
@@ -67,12 +68,12 @@
         <button id="btn-action-interact" class="action-btn primary-act hidden">✋ 상호작용</button>
         <div class="mini-pos-row">
           <button id="btn-cam-reset" class="mini-btn" title="입구 시점으로 리셋">↻ 입구</button>
-          <span id="pos-readout">X: 4.5 · Z: 5.0</span>
+          <span id="pos-readout">X: 4.6 · Z: 5.0</span>
         </div>
       </div>
     </div>
 
-    <!-- ================= 모달 1: 7단계 순환 전동 커튼 리모컨 ================= -->
+    <!-- 모달 1: 7단계 순환 전동 커튼 리모컨 -->
     <div id="modal-curtain" class="modal-backdrop hidden">
       <div class="remote-shell">
         <div class="remote-head">
@@ -104,7 +105,7 @@
       </div>
     </div>
 
-    <!-- ================= 모달 2: 조명 스위치 제어판 ================= -->
+    <!-- 모달 2: 조명 스위치 제어판 -->
     <div id="modal-lights" class="modal-backdrop hidden">
       <div class="panel-card">
         <div class="panel-head">
@@ -119,7 +120,7 @@
           <div class="switch-row">
             <div class="sw-info">
               <strong>입구 위 버튼 — 샹들리에 & 하부장 2구</strong>
-              <small>북쪽 6구 샹들리에 + 대리석 붙박이장 스포트라이트 2개</small>
+              <small>북쪽 6구 크리스탈 샹들리에 + 대리석 붙박이장 스포트라이트 2개</small>
             </div>
             <button id="sw-top" class="toggle-pill on">ON</button>
           </div>
@@ -157,7 +158,7 @@
       </div>
     </div>
 
-    <!-- ================= 모달 3: RB-Y1 상단 인터페이스 패널 근접 검사 ================= -->
+    <!-- 모달 3: RB-Y1 상단 인터페이스 패널 근접 검사 -->
     <div id="modal-rby1" class="modal-backdrop hidden">
       <div class="rby1-plate">
         <div class="panel-head">
@@ -230,22 +231,22 @@
       </div>
     </div>
 
-    <!-- ================= 모달 4: 조작 & 공간 안내 ================= -->
+    <!-- 모달 4: 조작 & 리마스터 v2 안내 -->
     <div id="modal-help" class="modal-backdrop hidden">
       <div class="panel-card">
         <div class="panel-head">
           <div>
-            <div class="panel-kicker">SUITE 3416 · ZONE 1 WALKTHROUGH</div>
-            <h3>조작 및 상호작용 안내</h3>
+            <div class="panel-kicker">SUITE 3416 · REMASTER v2 GUIDE</div>
+            <h3>조작 및 리마스터 v2 변경점</h3>
           </div>
           <button class="modal-x" data-close="modal-help">✕</button>
         </div>
         <ul class="help-list">
-          <li><strong>📱 스마트폰:</strong> 좌측 조이스틱으로 이동 · 화면 드래그로 360° 둘러보기 · 중앙 조준점이 빛나면 <b>✋ 상호작용</b>(또는 오브젝트 직접 터치)</li>
-          <li><strong>💻 PC:</strong> <b>WASD / 방향키</b> 이동 · 화면 클릭 드래그(또는 <b>더블클릭</b> 시점 잠금) · <b>E</b> 상호작용 · <b>C</b> 커튼 리모컨 · <b>L</b> 조명 · <b>M</b> 실사/깔끔 전환</li>
-          <li><strong>🚪 포켓 슬라이딩 도어 (문 ①·②):</strong> 실물과 동일하게 매립 손잡이가 드러나는 지점(~13.5cm)까지만 열립니다. (침실 ZONE 2는 다음 단계에서 개방)</li>
-          <li><strong>🗄️ 대리석 붙박이 하부장:</strong> 문을 클릭해 내부 <b>와인잔 랙 · 스낵 · 객실 금고 · 미니 냉장고 · 서랍</b>을 직접 열어볼 수 있습니다.</li>
-          <li><strong>🤖 RB-Y1 & TV:</strong> 로봇을 클릭하면 <b>상단 패널</b> 버튼을 직접 눌러볼 수 있고, 남쪽 TV를 클릭하면 <b>남서쪽 홈캠(CCTV)</b> 화면으로 전환됩니다.</li>
+          <li><strong>📱 스마트폰:</strong> 좌측 조이스틱 이동 · 화면 드래그 360° 시점 · 조준점이 빛나면 <b>✋ 상호작용</b>(또는 터치) · 세로 화면 자동 화각 보정 적용</li>
+          <li><strong>👁️ 시야 전환 (V):</strong> 상단 <b>👁️ 표준 / 0.6x 광각</b> 버튼으로 실제 눈높이 시야와 촬영한 0.6x 광각 느낌을 즉시 비교할 수 있습니다.</li>
+          <li><strong>📏 7.5cm AprilTag 실측 교정:</strong> RB-Y1 앞 바닥과 테이블에 <b>7.5×7.5cm AprilTag 2×3 A4 시트</b>가 배치되어 로봇·카펫·가구 비율을 실측 기준으로 맞췄습니다.</li>
+          <li><strong>🖼️ 실사 텍스처 & 반사/그림자:</strong> 원본 사진에서 추출한 <b>16:56 DOUZONE 뷰 · 덩굴 카펫 · 은빛 아트월 · 배너 · 액자 · 대리석 · 커튼 · RB-Y1 상단 패널</b> + 실시간 그림자·환경맵 반사 적용</li>
+          <li><strong>💻 PC 단축키:</strong> <b>WASD</b> 이동 · <b>더블클릭</b> 시점잠금 · <b>E</b> 상호작용 · <b>C</b> 커튼 · <b>L</b> 조명 · <b>M</b> 실사/깔끔 · <b>V</b> 표준/0.6x</li>
         </ul>
       </div>
     </div>

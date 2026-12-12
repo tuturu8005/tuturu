@@ -1,10 +1,10 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
-import { createTextures } from "./textures.js";
+import { loadTexturesAsync, buildIndoorEnvMap } from "./textures.js";
 import { buildRoomShell } from "./room-shell.js";
 import { buildCoreFurniture } from "./furniture-core.js";
 import { buildPropsLayers } from "./props-lab-clutter.js";
 import { createInteractionManager } from "./interactables.js";
-import { createPlayerControls } from "./player-controls.js";
+import { createPlayerControls, computeResponsiveFov } from "./player-controls.js";
 
 const canvas = document.getElementById("scene-canvas");
 const loadingOverlay = document.getElementById("loading-overlay");
@@ -13,7 +13,7 @@ const btnEnter = document.getElementById("btn-enter-room");
 const toastBox = document.getElementById("toast-box");
 
 let toastTimer = null;
-function showToast(msg, ms = 2600) {
+function showToast(msg, ms = 2700) {
   if (!toastBox || !msg) return;
   toastBox.textContent = msg;
   toastBox.classList.remove("hidden");
@@ -21,7 +21,6 @@ function showToast(msg, ms = 2600) {
   toastTimer = setTimeout(() => toastBox.classList.add("hidden"), ms);
 }
 
-// 모달 관리
 const MODAL_IDS = ["modal-curtain", "modal-lights", "modal-rby1", "modal-help"];
 function isAnyModalOpen() {
   return MODAL_IDS.some((id) => {
@@ -36,49 +35,70 @@ function closeAllModals() {
   });
 }
 function openModal(id) {
-  if (document.pointerLockElement) {
-    document.exitPointerLock();
-  }
+  if (document.pointerLockElement) document.exitPointerLock();
   closeAllModals();
   const el = document.getElementById(id);
   if (el) el.classList.remove("hidden");
 }
 
-// =========================================================================
-// 1. Three.js 렌더러 · 씬 · 카메라 (모바일 60fps 최적화 + ACES Filmic 톤매핑)
-// =========================================================================
-const renderer = new THREE.WebGLRenderer({
-  canvas,
-  antialias: true,
-  powerPreference: "high-performance"
-});
+// 1. 렌더러 (실시간 PCFSoftShadowMap + ACES Filmic + PMREM 반사 환경맵)
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.10;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x526b82); // 16:56 겨울 블루아워 배경색
+scene.background = new THREE.Color(0x526b82);
+scene.environment = buildIndoorEnvMap(renderer);
 
-const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.08, 45);
+let isWideFov = false;
+const camera = new THREE.PerspectiveCamera(
+  computeResponsiveFov(window.innerWidth / window.innerHeight, isWideFov),
+  window.innerWidth / window.innerHeight,
+  0.07,
+  48
+);
 
-// =========================================================================
-// 2. 2800K 호텔 웜화이트 실내 조명 + 16:56 블루아워 창빛 시스템
-// =========================================================================
+function updateCameraProjection() {
+  const aspect = window.innerWidth / window.innerHeight;
+  camera.aspect = aspect;
+  camera.fov = computeResponsiveFov(aspect, isWideFov);
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+}
+
+// 2. 2800K 호텔 웜화이트 조명 + 실시간 그림자 키라이트 + 16:56 블루아워 창빛
 const hemi = new THREE.HemisphereLight(0xffe9c7, 0x3b2f26, 0.85);
 scene.add(hemi);
 
-// 우물천장 ①(북) & ②(남) 메인 웜화이트 광원 (입구 아래 버튼)
-const coffer1 = new THREE.PointLight(0xffcf88, 1.65, 9.0, 1.35);
+// 메인룸 전체에 부드러운 실제 그림자를 떨어뜨리는 실내 천장 키라이트
+const keyShadow = new THREE.DirectionalLight(0xffdba8, 1.05);
+keyShadow.position.set(2.9, 2.85, 4.1);
+keyShadow.target.position.set(2.7, 0.0, 4.4);
+keyShadow.castShadow = true;
+keyShadow.shadow.mapSize.set(1024, 1024);
+keyShadow.shadow.camera.near = 0.4;
+keyShadow.shadow.camera.far = 11.5;
+keyShadow.shadow.camera.left = -4.2;
+keyShadow.shadow.camera.right = 4.2;
+keyShadow.shadow.camera.top = 5.2;
+keyShadow.shadow.camera.bottom = -5.2;
+keyShadow.shadow.bias = -0.0012;
+keyShadow.shadow.radius = 2.8;
+scene.add(keyShadow, keyShadow.target);
+
+const coffer1 = new THREE.PointLight(0xffcf88, 1.55, 9.0, 1.35);
 coffer1.position.set(2.82, 2.52, 2.25);
 scene.add(coffer1);
 
-const coffer2 = new THREE.PointLight(0xffce84, 1.75, 9.5, 1.35);
+const coffer2 = new THREE.PointLight(0xffce84, 1.65, 9.5, 1.35);
 coffer2.position.set(2.82, 2.52, 6.15);
 scene.add(coffer2);
 
-// 북쪽 6구 샹들리에 & 동쪽 붙박이장 2구 스포트라이트 (입구 위 버튼)
 const chandelierLight = new THREE.PointLight(0xffc36b, 1.25, 6.2, 1.45);
 chandelierLight.position.set(2.86, 2.26, 2.22);
 scene.add(chandelierLight);
@@ -87,27 +107,25 @@ const alcoveSpot = new THREE.PointLight(0xffc873, 0.85, 4.2, 1.5);
 alcoveSpot.position.set(5.40, 2.10, 1.75);
 scene.add(alcoveSpot);
 
-// 대리석 붙박이장 위 숨겨진 천장 5cm 틈빛 (침실 ROOM 연동)
 const slitGlow = new THREE.PointLight(0xffcb78, 0.55, 3.6, 1.5);
 slitGlow.position.set(5.15, 2.58, 1.75);
 scene.add(slitGlow);
 
-// 남서 크리스탈 플로어 램프
 const swLamp = new THREE.PointLight(0xffc777, 0.85, 4.5, 1.5);
 swLamp.position.set(0.42, 1.58, 7.42);
 scene.add(swLamp);
 
-// 서쪽 통창 ① & ②에서 들어오는 2026-12-10 16:56 겨울 블루아워 자연광 (커튼 개방도 실시간 연동!)
-const windowBlue1 = new THREE.PointLight(0x88b4dc, 1.15, 7.0, 1.4);
+const windowBlue1 = new THREE.PointLight(0x88b4dc, 1.15, 7.2, 1.4);
 windowBlue1.position.set(0.45, 1.65, 1.60);
 scene.add(windowBlue1);
 
-const windowBlue2 = new THREE.PointLight(0x88b4dc, 1.35, 8.0, 1.4);
+const windowBlue2 = new THREE.PointLight(0x88b4dc, 1.35, 8.2, 1.4);
 windowBlue2.position.set(0.45, 1.65, 5.90);
 scene.add(windowBlue2);
 
 const lights = {
   hemi,
+  keyShadow,
   coffer1,
   coffer2,
   chandelier: chandelierLight,
@@ -118,147 +136,122 @@ const lights = {
   windowBlue2
 };
 
-// =========================================================================
-// 3. 텍스처 · 공간 뼈대 · 가구 · 연구/생활 소품 모듈 조립
-// =========================================================================
-if (loadingBar) loadingBar.style.width = "35%";
-const tex = createTextures();
-
-if (loadingBar) loadingBar.style.width = "58%";
-const colliders = [];
-const pendingInteractables = [];
-const registerInteractable = (obj, meta) => pendingInteractables.push([obj, meta]);
-
-const shell = buildRoomShell(scene, tex, registerInteractable, colliders);
-if (loadingBar) loadingBar.style.width = "76%";
-
-const core = buildCoreFurniture(scene, tex, registerInteractable, colliders);
-if (loadingBar) loadingBar.style.width = "90%";
-
-let interactMgr = null;
-const props = buildPropsLayers(scene, tex, registerInteractable, colliders, {
-  openRby1Modal: () => openModal("modal-rby1"),
-  toggleTopLight: () => interactMgr.toggleTopLight(),
-  toggleBottomLight: () => interactMgr.toggleBottomLight()
-});
-
-interactMgr = createInteractionManager({
-  camera,
-  shell,
-  core,
-  lights,
-  showToast
-});
-pendingInteractables.forEach(([obj, meta]) => interactMgr.register(obj, meta));
-interactMgr.bindUI(props);
-
-// =========================================================================
-// 4. 실사 그대로 vs 깔끔 연구실 모드 전환
-// =========================================================================
-let isPhotoReal = true;
-const btnPreset = document.getElementById("btn-preset-toggle");
-function togglePropPreset() {
-  isPhotoReal = !isPhotoReal;
-  props.clutterGroup.visible = isPhotoReal;
-  if (btnPreset) {
-    btnPreset.textContent = isPhotoReal ? "📸 실사 그대로" : "🧪 깔끔 연구실";
-    btnPreset.classList.toggle("active-pill", isPhotoReal);
-  }
-  interactMgr.sfx.play("click");
-  showToast(
-    isPhotoReal
-      ? "📸 [실사 그대로 모드] 패딩 · 택배박스 · 멀티탭 · 생활 짐 표시"
-      : "🧪 [깔끔 연구실 모드] 생활 짐 정리 완료 · 핵심 연구 장비만 유지"
-  );
-}
-if (btnPreset) btnPreset.onclick = togglePropPreset;
-
-// =========================================================================
-// 5. 플레이어 조작 & 상단/하단 HUD 버튼 연결
-// =========================================================================
-const controls = createPlayerControls({
-  camera,
-  canvas,
-  colliders,
-  isModalOpen: isAnyModalOpen,
-  onInteract: () => interactMgr.triggerHovered(),
-  onShortcut: (cmd) => {
-    if (cmd === "escape") closeAllModals();
-    else if (cmd === "curtain") openModal("modal-curtain");
-    else if (cmd === "lights") openModal("modal-lights");
-    else if (cmd === "preset") togglePropPreset();
-  }
-});
-
-const btnCurtain = document.getElementById("btn-open-curtain");
-if (btnCurtain) btnCurtain.onclick = () => openModal("modal-curtain");
-
-const btnLights = document.getElementById("btn-open-lights");
-if (btnLights) btnLights.onclick = () => openModal("modal-lights");
-
-const btnHelp = document.getElementById("btn-open-help");
-if (btnHelp) btnHelp.onclick = () => openModal("modal-help");
-
-const btnActInteract = document.getElementById("btn-action-interact");
-if (btnActInteract) btnActInteract.onclick = () => interactMgr.triggerHovered();
-
-const btnCamReset = document.getElementById("btn-cam-reset");
-if (btnCamReset) {
-  btnCamReset.onclick = () => {
-    controls.resetToEntrance();
-    interactMgr.sfx.play("click");
-    showToast("↻ 3416호 메인룸 입구 시점으로 복귀했습니다.");
-  };
-}
-
-document.querySelectorAll(".modal-x").forEach((b) => {
-  b.onclick = () => closeAllModals();
-});
-document.querySelectorAll(".modal-backdrop").forEach((bg) => {
-  bg.addEventListener("click", (e) => {
-    if (e.target === bg) closeAllModals();
+// 3. 비동기 실사 텍스처 로딩 후 씬 조립 & 렌더 시작
+async function boot() {
+  const tex = await loadTexturesAsync(renderer, (ratio) => {
+    if (loadingBar) loadingBar.style.width = `${Math.round(15 + ratio * 70)}%`;
   });
-});
 
-// 로딩 완료 → 입장 버튼 표시
-if (loadingBar) loadingBar.style.width = "100%";
-if (btnEnter) {
-  btnEnter.classList.remove("hidden");
-  btnEnter.onclick = () => {
+  const colliders = [];
+  const pendingInteractables = [];
+  const registerInteractable = (obj, meta) => pendingInteractables.push([obj, meta]);
+
+  const shell = buildRoomShell(scene, tex, registerInteractable, colliders);
+  const core = buildCoreFurniture(scene, tex, registerInteractable, colliders);
+
+  let interactMgr = null;
+  const props = buildPropsLayers(scene, tex, registerInteractable, colliders, {
+    openRby1Modal: () => openModal("modal-rby1"),
+    toggleTopLight: () => interactMgr.toggleTopLight(),
+    toggleBottomLight: () => interactMgr.toggleBottomLight()
+  });
+
+  interactMgr = createInteractionManager({ camera, shell, core, lights, showToast });
+  pendingInteractables.forEach(([obj, meta]) => interactMgr.register(obj, meta));
+  interactMgr.bindUI(props);
+
+  // 실사 그대로 vs 깔끔 연구실 토글
+  let isPhotoReal = true;
+  const btnPreset = document.getElementById("btn-preset-toggle");
+  function togglePropPreset() {
+    isPhotoReal = !isPhotoReal;
+    props.clutterGroup.visible = isPhotoReal;
+    if (btnPreset) {
+      btnPreset.textContent = isPhotoReal ? "📸 실사" : "🧪 깔끔";
+      btnPreset.classList.toggle("active-pill", isPhotoReal);
+    }
     interactMgr.sfx.play("click");
-    loadingOverlay.classList.add("fade-out");
-    setTimeout(() => loadingOverlay.classList.add("hidden"), 460);
-    showToast("🚪 SUITE 3416 메인룸 입장 · 주변을 자유롭게 둘러보세요!", 3200);
-  };
-}
+    showToast(isPhotoReal ? "📸 [실사 모드] 생활 짐 & 연구 장비 전체 표시" : "🧪 [깔끔 연구실 모드] 생활 짐 정리 완료");
+  }
+  if (btnPreset) btnPreset.onclick = togglePropPreset;
 
-// 리사이즈 대응
-window.addEventListener("resize", () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight, false);
-});
+  // 표준 시야 vs 0.6x 광각 시야 토글
+  const btnFov = document.getElementById("btn-fov-toggle");
+  function toggleFovMode() {
+    isWideFov = !isWideFov;
+    updateCameraProjection();
+    if (btnFov) {
+      btnFov.textContent = isWideFov ? "👁️ 0.6x" : "👁️ 표준";
+      btnFov.classList.toggle("active-pill", isWideFov);
+    }
+    interactMgr.sfx.play("click");
+    showToast(isWideFov ? "👁️ [0.6x 광각 모드] 촬영한 0.6배 광각 시야로 전환" : "👁️ [표준 시야 모드] 세로/가로 반응형 자연 시야");
+  }
+  if (btnFov) btnFov.onclick = toggleFovMode;
 
-// =========================================================================
-// 6. 메인 렌더 루프
-// =========================================================================
-const clock = new THREE.Clock();
-let rayTick = 0;
+  const controls = createPlayerControls({
+    camera,
+    canvas,
+    colliders,
+    isModalOpen: isAnyModalOpen,
+    onInteract: () => interactMgr.triggerHovered(),
+    onShortcut: (cmd) => {
+      if (cmd === "escape") closeAllModals();
+      else if (cmd === "curtain") openModal("modal-curtain");
+      else if (cmd === "lights") openModal("modal-lights");
+      else if (cmd === "preset") togglePropPreset();
+      else if (cmd === "fov") toggleFovMode();
+    }
+  });
 
-function animate() {
-  requestAnimationFrame(animate);
-  const dt = Math.min(clock.getDelta(), 0.05);
-  const elapsed = clock.elapsedTime;
-
-  controls.update(dt);
-  interactMgr.updateAnimations(dt, elapsed, props);
-
-  // 레이캐스트는 3프레임마다 갱신해 모바일 배터리/프레임 최적화
-  rayTick++;
-  if (rayTick % 3 === 0 && !isAnyModalOpen()) {
-    interactMgr.updateRaycast();
+  const btnCurtain = document.getElementById("btn-open-curtain");
+  if (btnCurtain) btnCurtain.onclick = () => openModal("modal-curtain");
+  const btnLights = document.getElementById("btn-open-lights");
+  if (btnLights) btnLights.onclick = () => openModal("modal-lights");
+  const btnHelp = document.getElementById("btn-open-help");
+  if (btnHelp) btnHelp.onclick = () => openModal("modal-help");
+  const btnActInteract = document.getElementById("btn-action-interact");
+  if (btnActInteract) btnActInteract.onclick = () => interactMgr.triggerHovered();
+  const btnCamReset = document.getElementById("btn-cam-reset");
+  if (btnCamReset) {
+    btnCamReset.onclick = () => {
+      controls.resetToEntrance();
+      interactMgr.sfx.play("click");
+      showToast("↻ 3416호 메인룸 입구 시점으로 복귀했습니다.");
+    };
   }
 
-  renderer.render(scene, camera);
+  document.querySelectorAll(".modal-x").forEach((b) => { b.onclick = () => closeAllModals(); });
+  document.querySelectorAll(".modal-backdrop").forEach((bg) => {
+    bg.addEventListener("click", (e) => { if (e.target === bg) closeAllModals(); });
+  });
+
+  window.addEventListener("resize", updateCameraProjection);
+
+  if (loadingBar) loadingBar.style.width = "100%";
+  if (btnEnter) {
+    btnEnter.classList.remove("hidden");
+    btnEnter.onclick = () => {
+      interactMgr.sfx.play("click");
+      loadingOverlay.classList.add("fade-out");
+      setTimeout(() => loadingOverlay.classList.add("hidden"), 460);
+      showToast("✨ SUITE 3416 v2 리마스터 입장! (상단 👁️ 표준/0.6x 전환 가능)", 3400);
+    };
+  }
+
+  const clock = new THREE.Clock();
+  let rayTick = 0;
+  function animate() {
+    requestAnimationFrame(animate);
+    const dt = Math.min(clock.getDelta(), 0.05);
+    const elapsed = clock.elapsedTime;
+    controls.update(dt);
+    interactMgr.updateAnimations(dt, elapsed, props);
+    rayTick++;
+    if (rayTick % 3 === 0 && !isAnyModalOpen()) interactMgr.updateRaycast();
+    renderer.render(scene, camera);
+  }
+  animate();
 }
-animate();
+
+boot();
