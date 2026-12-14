@@ -328,7 +328,7 @@ async function boot() {
       interactMgr.sfx.play("click");
       loadingOverlay.classList.add("fade-out");
       setTimeout(() => loadingOverlay.classList.add("hidden"), 460);
-      showToast("✨ SUITE 3416 v16 입장! Z-파이팅(면 겹침 떨림) 0% 완치 · 오른쪽 복도 확장(86m) · 메인룸 흰 책상 북벽 밀착 완료!", 4600);
+      showToast("✨ SUITE 3416 v17 입장! 복도 양끝 화물·비상 엘베 & 쓰레기 수거 양문 공간 2곳 신설 · 카펫 문양 균일화 완료!", 4600);
     };
   }
 

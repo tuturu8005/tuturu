@@ -174,7 +174,11 @@ export function createPlayerControls({ camera, canvas, colliders, isModalOpen, o
     if (posReadout) posReadout.textContent = `X: ${state.x.toFixed(1)} · Z: ${state.z.toFixed(1)}`;
     if (zoneLabel) {
       if (state.x > 8.35) {
-        zoneLabel.textContent = state.x > 10.35 ? "ZONE 6 · 엘리베이터 홀" : "ZONE 6 · 34층 복도";
+        if (state.x > 10.35) {
+          zoneLabel.textContent = state.z < 0 ? "ZONE 6 · 북측 화물·서비스 홀" : (state.z > 50 ? "ZONE 6 · 남측 화물·서비스 홀" : "ZONE 6 · 엘리베이터 홀");
+        } else {
+          zoneLabel.textContent = "ZONE 6 · 34층 복도";
+        }
       } else if (state.x > 5.52) {
         zoneLabel.textContent = state.z < 3.4 ? "ZONE 5 · 메인 욕실" : (state.z >= 5.75 ? "ZONE 4 · 게스트 화장실" : "ZONE 3 · 현관 복도");
       } else {

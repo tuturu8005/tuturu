@@ -642,6 +642,31 @@ export function createInteractionManager({ scene, camera, shell, core, zone2, zo
         }
       });
     }
+    // ZONE 6 북·남 서비스 양문 & 화물/비상 엘리베이터 애니메이션
+    if (zone6 && zone6.serviceDoors) {
+      zone6.serviceDoors.forEach((sd) => {
+        const diff = sd.target - sd.angle;
+        if (Math.abs(diff) > 0.005) {
+          sd.angle += diff * Math.min(1, dt * 6.5);
+          sd.pivot.rotation.y = sd.angle;
+        }
+        if (sd.colBox) sd.colBox.disabled = Math.abs(sd.angle) > 0.78;
+      });
+    }
+    if (zone6 && zone6.serviceElevators) {
+      zone6.serviceElevators.forEach((se) => {
+        const diff = se.target - se.open;
+        if (Math.abs(diff) > 0.002) {
+          se.open += diff * Math.min(1, dt * 3.6);
+          const vis = Math.max(0.06, 1.0 - se.open);
+          const curW = se.leafW * vis;
+          se.lMesh.scale.z = vis;
+          se.rMesh.scale.z = vis;
+          se.lMesh.position.z = (se.ez - se.leafW) + curW / 2;
+          se.rMesh.position.z = (se.ez + se.leafW) - curW / 2;
+        }
+      });
+    }
 
     if (props && props.camRecLed) props.camRecLed.visible = Math.sin(elapsed * 3.8) > -0.2;
     if (props && props.rby1Head) props.rby1Head.rotation.y = Math.sin(elapsed * 0.45) * 0.08;
