@@ -1,5 +1,6 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { createSmoothRoundedBox } from "./furniture-core.js";
+import { createRealMirror } from "./mirror-reflector.js";
 
 // ★ v7 공통 48세그먼트 오목 언더마운트 타원 세면볼 (LatheGeometry) ★
 export function createConcaveBasin(rx, rz, depth, mat) {
@@ -91,23 +92,19 @@ export function createMarbleDeckWithRoundedHole(wX, dZ, thickness, holeOffsetX, 
   return mesh;
 }
 
-// ★ v8 공통 뽀얗게 흐린 밀키 에칭 강화유리 (roughness=1.0 × map 0.92 + transmission 0.38 -> 빛과 흐릿한 실루엣만 투과!) ★
-export function createFrostedGlassMaterial(tex, roughness = 1.0, tint = 0xecf1ee, transmission = 0.38) {
+// ★ v9 공통 고프레임 뽀얀 밀키 에칭 강화유리 (transmission 2중 패스 렉 제거 + 안쪽 안 들여다보이는 뽀얀 질감!) ★
+export function createFrostedGlassMaterial(tex, opacity = 0.89, tint = 0xe8efec) {
   return new THREE.MeshPhysicalMaterial({
     color: tint,
-    roughness,
+    roughness: 0.44,
     roughnessMap: tex.frostedRoughnessMap || null,
-    metalness: 0.0,
-    transmission,
-    ior: 1.52,
-    thickness: 0.055,
-    attenuationColor: new THREE.Color(0xe5edea),
-    attenuationDistance: 0.15,
-    clearcoat: 0.85,
-    clearcoatRoughness: 0.11,
-    reflectivity: 0.90,
-    envMapIntensity: 1.25,
-    transparent: false,
+    metalness: 0.02,
+    clearcoat: 0.88,
+    clearcoatRoughness: 0.10,
+    reflectivity: 0.92,
+    envMapIntensity: 1.20,
+    transparent: true,
+    opacity,
     side: THREE.DoubleSide
   });
 }
@@ -251,8 +248,8 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
   const whitePorcelainMat = new THREE.MeshStandardMaterial({ color: 0xf7f8fa, roughness: 0.14, metalness: 0.04, envMapIntensity: 0.82 });
   const whiteTowelMat = new THREE.MeshStandardMaterial({ color: 0xf4f2ee, roughness: 0.92 });
   const glassEdgeMat = new THREE.MeshStandardMaterial({ color: 0x7cb0ac, roughness: 0.14, metalness: 0.12 });
-  const frostedMat = createFrostedGlassMaterial(tex, 1.0, 0xecf1ee, 0.38);
-  const latticeGlassMat = createFrostedGlassMaterial(tex, 1.0, 0xf2f4f0, 0.34);
+  const frostedMat = createFrostedGlassMaterial(tex, 0.89, 0xe8efec);
+  const latticeGlassMat = createFrostedGlassMaterial(tex, 0.92, 0xf2f4f0);
   const redAlertMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x991b1b, emissiveIntensity: 0.4 });
 
   function addBox(w, h, d, mat, x, y, z, parent = z34Group, cast = false, recv = true) {
@@ -337,33 +334,39 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
   entryFaceIn.rotation.y = -Math.PI / 2;
   entryFaceIn.position.set(-0.028, 0, 0.49);
   entryDoorPivot.add(entryFaceIn);
-  // 복도 방향(+X) 어두운 가로 줄무늬 우드 현관문 & 외시경 & 카드리더 도어락 (사진 1000014556!)
-  const stripeMat = new THREE.MeshStandardMaterial({ color: 0x5c2f16, roughness: 0.38 });
-  [0.84, 0.36, -0.18, -0.68].forEach((sy) => {
-    addBox(0.008, 0.036, 0.96, stripeMat, 0.028, sy, 0.49, entryDoorPivot, false, false);
-  });
-  const peepOut = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.012, 24), chromeMat);
-  peepOut.rotation.z = Math.PI / 2;
-  peepOut.position.set(0.029, 0.32, 0.49);
-  entryDoorPivot.add(peepOut);
-  addBox(0.038, 0.26, 0.072, steelMat, 0.040, -0.06, 0.87, entryDoorPivot, false, false); // 외부 카드키 도어락
-  addBox(0.048, 0.018, 0.13, chromeMat, 0.055, -0.12, 0.82, entryDoorPivot, false, false); // 외부 레버
+  // 복도 방향(+X) ★v9 실사 추출 3416 외측 현관문(door_3416_ext.jpg) + 입체 도어락 레버!★
+  const entryFaceOut = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.98, DOOR_H - 0.02),
+    new THREE.MeshStandardMaterial({ map: tex.door3416ExtMap, roughness: 0.38, metalness: 0.10, envMapIntensity: 0.50 })
+  );
+  entryFaceOut.rotation.y = Math.PI / 2;
+  entryFaceOut.position.set(0.028, 0, 0.49);
+  entryDoorPivot.add(entryFaceOut);
+  addBox(0.042, 0.018, 0.12, chromeMat, 0.048, -0.12, 0.84, entryDoorPivot, false, false); // 외부 레버
   // 실내 레버 + 안전걸쇠
   addBox(0.048, 0.018, 0.13, chromeMat, -0.048, -0.12, 0.84, entryDoorPivot, false, false);
   addBox(0.034, 0.024, 0.082, chromeMat, -0.040, 0.10, 0.90, entryDoorPivot, false, false);
   // 우측 벽 카드키 홀더
   addBox(0.022, 0.14, 0.085, whitePorcelainMat, 8.20, 1.28, 5.73, z34Group, false, false);
 
-  // -Y 회전(-1.46 rad) 시 +Z 문짝이 -X(현관 실내 북벽 방향)으로 자연스럽게 활짝 열림!
+  // ★ v9 상호 물리 충돌 연동: 현관문과 현관장 우측 문은 서로 뚫고 열리지 않음! ★
+  const foyerClosetDoors = [];
   const mainEntryDoor = { pivot: entryDoorPivot, angle: 0, target: 0, maxAngle: -1.46, colBox: entryDoorCol };
   registerInteractable(entryDoorPivot, {
     id: "main_entry_door",
     getPrompt: () => Math.abs(mainEntryDoor.target) > 0.2 ? "3416호 현관문 닫기" : "3416호 현관문 열기 (ZONE 6 34층 복도 & 엘리베이터 홀)",
     onInteract: () => {
-      mainEntryDoor.target = Math.abs(mainEntryDoor.target) > 0.2 ? 0 : mainEntryDoor.maxAngle;
+      const wantOpen = Math.abs(mainEntryDoor.target) <= 0.2;
+      if (wantOpen && foyerClosetDoors.some((cd) => Math.abs(cd.target) > 0.1 || Math.abs(cd.angle) > 0.15)) {
+        return {
+          sfx: "click",
+          toast: "🗄️ 현관장 문이 열려 있어 현관문이 걸립니다! 현관장 문을 먼저 닫아주세요."
+        };
+      }
+      mainEntryDoor.target = wantOpen ? mainEntryDoor.maxAngle : 0;
       return {
         sfx: "click",
-        toast: Math.abs(mainEntryDoor.target) > 0.2
+        toast: wantOpen
           ? "🚪 3416호 현관문 개방! 34층 호텔 복도와 엘리베이터 홀(ZONE 6)로 나갈 수 있습니다."
           : "🚪 3416호 현관문을 닫았습니다."
       };
@@ -425,8 +428,7 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
     }
   });
 
-  // 현관장 밝은 허니 체스넛 양문
-  const foyerClosetDoors = [];
+  // 현관장 밝은 허니 체스넛 양문 (현관문이 열려 있으면 물리적으로 걸려서 관통 불가!)
   [
     { id: "foyer_closet_l", hingeX: 6.68, sign: +1, label: "현관장 좌측 문" },
     { id: "foyer_closet_r", hingeX: 8.12, sign: -1, label: "현관장 우측 문 (우측 내벽 통신·배선함)" }
@@ -449,7 +451,14 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
       id,
       getPrompt: () => st.target !== 0 ? `${label} 닫기` : `${label} 열기`,
       onInteract: () => {
-        st.target = st.target === 0 ? st.maxAngle : 0;
+        const wantOpen = st.target === 0;
+        if (wantOpen && (Math.abs(mainEntryDoor.target) > 0.1 || Math.abs(mainEntryDoor.angle) > 0.15)) {
+          return {
+            sfx: "click",
+            toast: "🚪 현관문이 안쪽으로 열려 있어 현관장 문이 걸립니다! 현관문을 먼저 닫아주세요."
+          };
+        }
+        st.target = wantOpen ? st.maxAngle : 0;
         return {
           sfx: "click",
           toast: st.target !== 0
@@ -460,10 +469,14 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
     });
   });
 
-  // 남벽: 격자 포켓문 + 벽거울(DOOR 라이트) + 세로 배너 + 블랙 콘솔
-  addBox(0.24, H, 0.14, wallMat, 5.66, H / 2, Z_DIV);
-  addBox(1.59, H, 0.14, wallMat, 7.56, H / 2, Z_DIV);
-  addBox(1.00, H - DOOR_H, 0.14, wallMat, 6.27, DOOR_H + (H - DOOR_H) / 2, Z_DIV);
+  // 남벽: 현관측(북면 Z=5.68..5.74 베이지) & 게스트 화장실측(남면 Z=5.76..5.82 브라운 대리석) 완벽 분리!
+  addBox(0.24, H, 0.06, wallMat, 5.66, H / 2, Z_DIV - 0.04);
+  addBox(1.59, H, 0.06, wallMat, 7.56, H / 2, Z_DIV - 0.04);
+  addBox(1.00, H - DOOR_H, 0.06, wallMat, 6.27, DOOR_H + (H - DOOR_H) / 2, Z_DIV - 0.04);
+  // 게스트 화장실 북벽 브라운 대리석 마감 (격자문 좌/상/우 빈틈 0%!)
+  addBox(0.24, H, 0.06, guestWallMat, 5.66, H / 2, Z_DIV + 0.04);
+  addBox(1.59, H, 0.06, guestWallMat, 7.56, H / 2, Z_DIV + 0.04);
+  addBox(1.00, H - DOOR_H, 0.06, guestWallMat, 6.27, DOOR_H + (H - DOOR_H) / 2, Z_DIV + 0.04);
   addBox(0.05, DOOR_H, 0.18, walnutMat, 5.78, DOOR_H / 2, Z_DIV);
   addBox(0.05, DOOR_H, 0.18, walnutMat, 6.76, DOOR_H / 2, Z_DIV);
   addBox(1.04, 0.05, 0.18, walnutMat, 6.27, DOOR_H + 0.02, Z_DIV);
@@ -472,7 +485,7 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
   fMirG.position.set(7.44, 1.48, Z_DIV - 0.085);
   z34Group.add(fMirG);
   addBox(1.22, 1.72, 0.035, silverFrameMat, 0, 0, 0, fMirG, false, true);
-  const fMirGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.02, 1.52), mirrorMat);
+  const fMirGlass = createRealMirror(1.02, 1.52, { color: 0xdbe3ea, textureWidth: 512, textureHeight: 512, zone: "zone34", maxDist: 6.5 });
   fMirGlass.rotation.y = Math.PI;
   fMirGlass.position.z = -0.020;
   fMirG.add(fMirGlass);
@@ -610,10 +623,9 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
   gCeil.position.set(fMidX, H, gMidZ);
   z34Group.add(gCeil);
 
-  addBox(0.08, H, gD, guestWallMat, X_W + 0.02, H / 2, gMidZ);
+  addBox(0.05, H, gD, guestWallMat, X_W + 0.025, H / 2, gMidZ);
   addBox(fW + 0.1, H, 0.10, guestWallMat, fMidX, H / 2, Z_S + 0.05);
-  addBox(0.10, H, gD, guestWallMat, X_E + 0.05, H / 2, gMidZ);
-  addBox(1.58, H, 0.04, guestWallMat, 7.56, H / 2, Z_DIV + 0.08);
+  addBox(0.04, H, gD, guestWallMat, X_E + 0.02, H / 2, gMidZ);
 
   const guestBulbMat = new THREE.MeshStandardMaterial({ color: 0xfff4dd, emissive: 0xffcb78, emissiveIntensity: 1.7 });
   [[6.22, 6.45], [7.62, 6.55]].forEach(([gx, gz]) => {
@@ -653,7 +665,7 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
   addBox(0.018, 0.045, 0.022, chromeMat, 6.16, 0.64, 6.775, z34Group, false, false);
   addBox(0.018, 0.045, 0.022, chromeMat, 6.26, 0.64, 6.775, z34Group, false, false);
 
-  const gMir = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 1.38), mirrorMat);
+  const gMir = createRealMirror(1.18, 1.38, { color: 0xe2e8ee, textureWidth: 512, textureHeight: 512, zone: "zone34", maxDist: 6.5 });
   gMir.rotation.y = Math.PI;
   gMir.position.set(6.21, 1.62, 7.31);
   z34Group.add(gMir);

@@ -587,14 +587,18 @@ export function createInteractionManager({ camera, shell, core, zone2, zone34, z
       }
     }
 
-    // ZONE 6 엘리베이터 문 슬라이딩 애니메이션
+    // ZONE 6 엘리베이터 문 포켓 마스킹 슬라이딩 (프레임 밖으로 절대 안 튀어나옴!)
     if (zone6 && zone6.elevatorDoors) {
       zone6.elevatorDoors.forEach((ed) => {
         const diff = ed.target - ed.open;
         if (Math.abs(diff) > 0.002) {
           ed.open += diff * Math.min(1, dt * 3.8);
-          ed.lMesh.position.x = ed.baseLx - ed.open;
-          ed.rMesh.position.x = ed.baseRx + ed.open;
+          const vis = Math.max(0.06, 1.0 - ed.open);
+          const curW = ed.leafW * vis;
+          ed.lMesh.scale.x = vis;
+          ed.rMesh.scale.x = vis;
+          ed.lMesh.position.x = (ed.ex - ed.leafW) + curW / 2;
+          ed.rMesh.position.x = (ed.ex + ed.leafW) - curW / 2;
         }
       });
     }
@@ -603,5 +607,65 @@ export function createInteractionManager({ camera, shell, core, zone2, zone34, z
     if (props && props.rby1Head) props.rby1Head.rotation.y = Math.sin(elapsed * 0.45) * 0.08;
   }
 
-  return { register, bindUI, toggleTopLight, toggleBottomLight, toggleBathVanity, toggleBathShower, toggleGuestLight, updateRaycast, triggerHovered, updateAnimations, sfx };
+    // ★ v9 구역별 동적 조명 컬링 (현재 있는 구역 + 인접 구역 조명만 활성화 -> PC/모바일 60fps 렉 제거!) ★
+  function updateZoneLightCulling(px, pz) {
+    const inZ6 = px > 8.15;
+    const inZ5 = px > 5.20 && px <= 8.45 && pz < 3.40;
+    const inZ34 = px > 5.00 && px <= 8.80 && pz >= 3.40;
+    const inZ2 = px <= 5.80 && pz < 0.80;
+    const inZ1 = px <= 6.20 && pz >= -1.20;
+
+    // ZONE 1 조명
+    const z1Vis = inZ1 || inZ2 || inZ34;
+    lights.coffer1.visible = z1Vis;
+    lights.coffer2.visible = z1Vis;
+    lights.chandelier.visible = inZ1 || inZ2;
+    lights.alcoveSpot.visible = inZ1;
+    lights.slitGlow.visible = inZ1;
+    lights.swLamp.visible = inZ1;
+    lights.windowBlue1.visible = inZ1 || inZ2;
+    lights.windowBlue2.visible = inZ1;
+
+    // ZONE 2 조명
+    if (zone2 && zone2.lights) {
+      const z2Vis = inZ2 || inZ1 || inZ5;
+      zone2.lights.bedRoomLight.visible = z2Vis;
+      zone2.lights.bedSideLight.visible = inZ2 || inZ5;
+      zone2.lights.bedNwLampLight.visible = inZ2;
+      zone2.lights.bedReadingLight.visible = inZ2;
+      zone2.lights.bedNightLight.visible = inZ2;
+      zone2.lights.windowBlue3.visible = inZ2 || inZ1;
+    }
+
+    // ZONE 3 & 4 조명
+    if (zone34 && zone34.lights) {
+      const z34Vis = inZ34 || inZ1 || (inZ6 && pz > 2.5 && pz < 8.5);
+      zone34.lights.foyerHallLight.visible = z34Vis;
+      if (zone34.foyerMirrorLight) zone34.foyerMirrorLight.visible = z34Vis;
+      zone34.lights.guestVanityLight.visible = inZ34;
+      zone34.lights.guestToiletLight.visible = inZ34;
+    }
+
+    // ZONE 5 조명
+    if (zone5 && zone5.lights) {
+      const z5Vis = inZ5 || inZ2;
+      zone5.lights.vanityLight.visible = z5Vis;
+      zone5.lights.toiletLight.visible = inZ5;
+      zone5.lights.showerLight.visible = inZ5;
+    }
+
+    // ZONE 6 복도 & 엘리베이터 홀 조명 (스위트 안에서는 현관문 열린 경우 앞 1개만 켜고 나머지 전부 OFF!)
+    if (zone6 && zone6.zone6Lights) {
+      const entryOpen = zone34 && zone34.mainEntryDoor && Math.abs(zone34.mainEntryDoor.angle) > 0.05;
+      zone6.zone6Lights.forEach((pl, i) => {
+        if (inZ6) {
+          pl.visible = Math.abs(pl.position.z - pz) < 11.5 || (px > 10.0 && i >= 3);
+        } else {
+          pl.visible = entryOpen && i === 1; // 3416 앞 복도등만 현관 열릴 때 보임!
+        }
+      });
+    }
+  }
+
+  return { register, bindUI, toggleTopLight, toggleBottomLight, toggleBathVanity, toggleBathShower, toggleGuestLight, updateRaycast, triggerHovered, updateAnimations, updateZoneLightCulling, sfx };
 }

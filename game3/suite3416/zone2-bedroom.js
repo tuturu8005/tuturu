@@ -54,24 +54,20 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
   const duvetMat = new THREE.MeshStandardMaterial({ color: 0xf8f8f6, roughness: 0.88, metalness: 0.0, envMapIntensity: 0.20 });
   const creamFabricMat = new THREE.MeshStandardMaterial({ color: 0xdcd1bc, roughness: 0.85, metalness: 0.0, envMapIntensity: 0.22 });
   const whiteDeskMat = new THREE.MeshStandardMaterial({ color: 0xeaecef, roughness: 0.36, metalness: 0.06, envMapIntensity: 0.42 });
-  // v8: 진짜 뽀얗게 흐린 밀키 에칭 욕실 양문 유리 (roughness=1.0 × map 0.92 + transmission 0.34 -> 안쪽은 안 보이고 따뜻한 빛만 뽀얗게 투과!)
+  // v9: 고프레임 뽀얀 밀키 에칭 욕실 양문 유리 (transmission 2중 렌더 제거 -> 렉 0 & 실사처럼 뽀얀 빛 투과!)
   const frostedGlassMat = new THREE.MeshPhysicalMaterial({
-    color: 0xf4eee0,
-    emissive: 0xffd188,
-    emissiveIntensity: 0.26,
-    roughness: 1.0,
+    color: 0xf6efe1,
+    emissive: 0xffcf82,
+    emissiveIntensity: 0.34,
+    roughness: 0.42,
     roughnessMap: tex.frostedRoughnessMap || null,
-    metalness: 0.0,
-    transmission: 0.34,
-    ior: 1.52,
-    thickness: 0.055,
-    attenuationColor: new THREE.Color(0xf7ead2),
-    attenuationDistance: 0.14,
-    clearcoat: 0.82,
+    metalness: 0.02,
+    clearcoat: 0.85,
     clearcoatRoughness: 0.12,
     reflectivity: 0.90,
-    envMapIntensity: 1.25,
-    transparent: false
+    envMapIntensity: 1.15,
+    transparent: true,
+    opacity: 0.91
   });
   const shadowMat = new THREE.MeshBasicMaterial({
     map: tex.contactShadowMap,
@@ -253,10 +249,10 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
   // =========================================================================
   // 4. 동쪽 벽 (X = 5.50) — 북동 붙박이 옷장 + 온도조절기/2구 스위치 + ZONE 5 욕실 반투명 유리 양문!
   // =========================================================================
-  addBox(0.16, H, 0.25, wallMat, W + 0.08, H / 2, -4.475);
+  addBox(0.06, H, 0.25, wallMat, W + 0.03, H / 2, -4.475);
   // 붙박이 옷장 알코브 (Z: -4.35 .. -3.15, 깊이 0.62m)
   const CLOSET_H = 2.24;
-  addBox(0.16, H - CLOSET_H, 1.20, wallMat, W + 0.08, CLOSET_H + (H - CLOSET_H) / 2, -3.75);
+  addBox(0.06, H - CLOSET_H, 1.20, wallMat, W + 0.03, CLOSET_H + (H - CLOSET_H) / 2, -3.75);
   addBox(0.02, 0.14, 0.72, ventMat, W - 0.008, 2.48, -3.75, bedGroup, false, false); // 상단 에어컨 그릴
   addBox(0.08, CLOSET_H, 1.24, darkWoodMat, W + 0.62, CLOSET_H / 2, -3.75, bedGroup, false, true);
   addBox(0.62, CLOSET_H, 0.06, darkWoodMat, W + 0.31, CLOSET_H / 2, -4.35, bedGroup, false, true);
@@ -295,7 +291,7 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
   });
 
   // 옷장과 욕실 양문 사이 벽면 (Z: -3.15 .. -2.55) + 온도조절기 + ZONE 5 욕실 상/하 2구 스위치!
-  addBox(0.16, H, 0.60, wallMat, W + 0.08, H / 2, -2.85);
+  addBox(0.06, H, 0.60, wallMat, W + 0.03, H / 2, -2.85);
   addBox(0.022, 0.125, 0.082, whiteDeskMat, W - 0.01, 1.44, -2.86, bedGroup, false, false);
   addBox(0.026, 0.042, 0.052, new THREE.MeshStandardMaterial({ color: 0x1e3a5f, emissive: 0x38bdf8, emissiveIntensity: 0.4 }), W - 0.012, 1.46, -2.86, bedGroup, false, false);
   addBox(0.018, 0.13, 0.092, new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4 }), W - 0.01, 1.24, -2.86, bedGroup, false, false);
@@ -315,11 +311,11 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
 
   // ZONE 5 메인 욕실 반투명 유리 양문 (Z: -2.55 .. -0.90, 폭 1.65m, 높이 2.28m — v5: 열면 ZONE 5로 직접 입장!)
   const BATH_H = 2.28;
-  addBox(0.16, H - BATH_H, 1.65, wallMat, W + 0.08, BATH_H + (H - BATH_H) / 2, -1.725);
-  addBox(0.16, H, 0.68, wallMat, W + 0.08, H / 2, -0.56);
-  addBox(0.16, BATH_H, 0.055, walnutMat, W + 0.02, BATH_H / 2, -2.55);
-  addBox(0.16, BATH_H, 0.055, walnutMat, W + 0.02, BATH_H / 2, -0.90);
-  addBox(0.16, 0.055, 1.71, walnutMat, W + 0.02, BATH_H + 0.02, -1.725);
+  addBox(0.06, H - BATH_H, 1.65, wallMat, W + 0.03, BATH_H + (H - BATH_H) / 2, -1.725);
+  addBox(0.06, H, 0.68, wallMat, W + 0.03, H / 2, -0.56);
+  addBox(0.10, BATH_H, 0.055, walnutMat, W + 0.02, BATH_H / 2, -2.55);
+  addBox(0.10, BATH_H, 0.055, walnutMat, W + 0.02, BATH_H / 2, -0.90);
+  addBox(0.10, 0.055, 1.71, walnutMat, W + 0.02, BATH_H + 0.02, -1.725);
 
   // 반투명 유리 양문 (욕실 안쪽 +X로 구조물에 닿을 때까지 끝까지 개방 + 동적 통과 충돌체 연동!)
   const bathDoors = [];

@@ -281,7 +281,9 @@ export function loadTexturesAsync(renderer, onProgress) {
     ["corridorRugMap",     "corridor_rug.jpg",      1,   1,   true,  false],
     ["elevatorDoorMap",    "elevator_door.jpg",     1,   1,   true,  false],
     ["hallRugMap",         "hall_rug.jpg",          1,   1,   true,  false],
-    ["hallMarbleMap",      "hall_marble.jpg",       3.5, 3.2, true,  true]
+    ["hallMarbleMap",      "hall_marble.jpg",       3.5, 3.2, true,  true],
+    ["door3416ExtMap",     "door_3416_ext.jpg",     1,   1,   true,  false],
+    ["zebrawoodHallMap",   "zebrawood_hall.jpg",    1.5, 1.0, true,  true]
   ];
 
   const tex = {

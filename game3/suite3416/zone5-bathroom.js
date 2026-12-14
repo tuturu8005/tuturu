@@ -1,5 +1,6 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { createSmoothRoundedBox } from "./furniture-core.js";
+import { createRealMirror } from "./mirror-reflector.js";
 import { createWaterBottleGroup, createHollowTpRollGeom, createDrapedClothMesh } from "./props-lab-clutter.js";
 import { createConcaveBasin, createFrostedGlassMaterial, createMarbleCounterWithOvalHole, createMarbleDeckWithRoundedHole, createSculptedToilet } from "./zone34-foyer-guest.js";
 
@@ -54,7 +55,7 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
   const blackFrameMat = new THREE.MeshStandardMaterial({ color: 0x141518, roughness: 0.32, metalness: 0.14, envMapIntensity: 0.38 });
   const whitePorcelainMat = new THREE.MeshStandardMaterial({ color: 0xf7f8fa, roughness: 0.16, metalness: 0.05, envMapIntensity: 0.75 });
   const mirrorMat = new THREE.MeshStandardMaterial({ color: 0xbac7d4, roughness: 0.06, metalness: 0.88, envMapIntensity: 1.25 });
-  const frostedPartMat = createFrostedGlassMaterial(tex, 1.0, 0xecf1ee, 0.38);
+  const frostedPartMat = createFrostedGlassMaterial(tex, 0.89, 0xe8efec);
   const glassEdgeMat = new THREE.MeshStandardMaterial({ color: 0x7cb0ac, roughness: 0.14, metalness: 0.12 });
   const steelMat = new THREE.MeshStandardMaterial({ color: 0xd0d6dc, roughness: 0.22, metalness: 0.86, envMapIntensity: 1.05 });
   const orangeCrateMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.55 });
@@ -100,7 +101,7 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
   bathGroup.add(ceil);
 
   // 동쪽 외벽 전체 (X = 8.35, Z: -4.60 .. +3.00)
-  addBox(0.12, H, totalLen, wallTileMat, X_E + 0.06, H / 2, totalMidZ);
+  addBox(0.04, H, totalLen, wallTileMat, X_E + 0.02, H / 2, totalMidZ);
   // 북쪽 외벽 (Z = -4.60, 변기 부스 북벽)
   addBox(X_E - X_W_TOI + 0.1, H, 0.12, wallTileNarrowMat, (X_E + X_W_TOI) / 2, H / 2, Z_N - 0.06);
   // 남쪽 외벽 (Z = +3.00, 욕조 남벽)
@@ -179,7 +180,7 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
   mainMirG.position.set(8.31, 1.66, -1.84);
   bathGroup.add(mainMirG);
   addBox(0.045, 1.14, 2.08, blackFrameMat, 0, 0, 0, mainMirG, false, true);
-  const mainGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.94, 1.00), mirrorMat);
+  const mainGlass = createRealMirror(1.94, 1.00, { color: 0xe2e8ee, textureWidth: 512, textureHeight: 512, zone: "zone5", maxDist: 7.0 });
   mainGlass.rotation.y = -Math.PI / 2;
   mainGlass.position.set(-0.025, 0, 0);
   mainMirG.add(mainGlass);
@@ -194,7 +195,7 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
   subMirG.position.set(8.31, 1.64, -0.37);
   bathGroup.add(subMirG);
   addBox(0.045, 1.10, 0.72, blackFrameMat, 0, 0, 0, subMirG, false, true);
-  const subGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.96), mirrorMat);
+  const subGlass = createRealMirror(0.58, 0.96, { color: 0xe2e8ee, textureWidth: 512, textureHeight: 512, zone: "zone5", maxDist: 6.5 });
   subGlass.rotation.y = -Math.PI / 2;
   subGlass.position.set(-0.025, 0, 0);
   subMirG.add(subGlass);

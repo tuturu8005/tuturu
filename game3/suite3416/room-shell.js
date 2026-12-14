@@ -368,10 +368,10 @@ export function buildRoomShell(scene, tex, registerInteractable, colliders) {
   // =========================================================================
   // 5. 동쪽 벽 — 대리석 알코브 + 현관 복도(ZONE 3) 엿보기 (침실 DOOR 스위치 거울등 연동!)
   // =========================================================================
-  addBox(0.16, H, 0.50, wallMat, W + 0.08, H / 2, 0.25);
+  addBox(0.06, H, 0.50, wallMat, W + 0.03, H / 2, 0.25);
   const ALC_H = 2.34;
-  addBox(0.16, H - ALC_H, 2.50, wallMat, W + 0.08, ALC_H + (H - ALC_H) / 2, 1.75);
-  addBox(0.10, ALC_H, 2.56, wallMat, W + 0.68, ALC_H / 2, 1.75);
+  addBox(0.06, H - ALC_H, 2.50, wallMat, W + 0.03, ALC_H + (H - ALC_H) / 2, 1.75);
+  addBox(0.06, ALC_H, 2.56, wallMat, W + 0.65, ALC_H / 2, 1.75);
   addBox(0.68, ALC_H, 0.08, wallMat, W + 0.34, ALC_H / 2, 0.46);
   addBox(0.68, ALC_H, 0.08, wallMat, W + 0.34, ALC_H / 2, 3.04);
   addBox(0.68, 0.08, 2.56, ceilingMat, W + 0.34, ALC_H + 0.02, 1.75);
@@ -394,17 +394,17 @@ export function buildRoomShell(scene, tex, registerInteractable, colliders) {
   });
 
   addBox(0.02, 0.14, 0.72, ventMat, W - 0.008, 2.52, 1.75, shellGroup, false, false);
-  addBox(0.16, H, 1.40, wallMat, W + 0.08, H / 2, 3.70);
+  addBox(0.06, H, 1.40, wallMat, W + 0.03, H / 2, 3.70);
 
-  addBox(0.16, H - DOOR_H, 1.20, wallMat, W + 0.08, DOOR_H + (H - DOOR_H) / 2, 5.00);
+  addBox(0.06, H - DOOR_H, 1.20, wallMat, W + 0.03, DOOR_H + (H - DOOR_H) / 2, 5.00);
   addBox(0.02, 0.14, 0.88, ventMat, W - 0.008, 2.52, 5.00, shellGroup, false, false);
-  addBox(0.18, DOOR_H, 0.06, walnutMat, W + 0.04, DOOR_H / 2, 4.40);
-  addBox(0.18, DOOR_H, 0.06, walnutMat, W + 0.04, DOOR_H / 2, 5.60);
-  addBox(0.18, 0.06, 1.26, walnutMat, W + 0.04, DOOR_H + 0.02, 5.00);
+  addBox(0.12, DOOR_H, 0.06, walnutMat, W + 0.04, DOOR_H / 2, 4.40);
+  addBox(0.12, DOOR_H, 0.06, walnutMat, W + 0.04, DOOR_H / 2, 5.60);
+  addBox(0.12, 0.06, 1.26, walnutMat, W + 0.04, DOOR_H + 0.02, 5.00);
 
   // ZONE 3 현관 복도 & ZONE 4 게스트 화장실은 zone34-foyer-guest.js에서 풀 구축됨!
 
-  addBox(0.16, H, 3.00, wallMat, W + 0.08, H / 2, 7.10);
+  addBox(0.06, H, 3.00, wallMat, W + 0.03, H / 2, 7.10);
 
   // =========================================================================
   // 6. 서쪽 외벽 (통창 ①·② + 돌출 기둥·실사 액자 + 3D 주름 이중 커튼)
