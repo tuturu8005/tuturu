@@ -53,18 +53,24 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
   const duvetMat = new THREE.MeshStandardMaterial({ color: 0xf8f8f6, roughness: 0.88, metalness: 0.0, envMapIntensity: 0.20 });
   const creamFabricMat = new THREE.MeshStandardMaterial({ color: 0xdcd1bc, roughness: 0.85, metalness: 0.0, envMapIntensity: 0.22 });
   const whiteDeskMat = new THREE.MeshStandardMaterial({ color: 0xeaecef, roughness: 0.36, metalness: 0.06, envMapIntensity: 0.42 });
+  // v7: 진짜 굴절·블러 투과 반투명 욕실 양문 유리 (욕실 따뜻한 빛 & 실루엣이 뿌옇게 투과!)
   const frostedGlassMat = new THREE.MeshPhysicalMaterial({
-    color: 0xf5efe0,
-    emissive: 0xffd28a,
-    emissiveIntensity: 0.34,
-    roughness: 0.36,
-    metalness: 0.04,
-    clearcoat: 0.82,
-    clearcoatRoughness: 0.14,
+    color: 0xf6efe0,
+    emissive: 0xffcf82,
+    emissiveIntensity: 0.24,
+    roughness: 0.50,
+    roughnessMap: tex.frostedRoughnessMap || null,
+    metalness: 0.0,
+    transmission: 0.72,
+    ior: 1.50,
+    thickness: 0.04,
+    attenuationColor: new THREE.Color(0xffe7c2),
+    attenuationDistance: 0.35,
+    clearcoat: 0.70,
+    clearcoatRoughness: 0.16,
     reflectivity: 0.85,
-    envMapIntensity: 1.12,
-    transparent: true,
-    opacity: 0.88
+    envMapIntensity: 1.10,
+    transparent: false
   });
   const shadowMat = new THREE.MeshBasicMaterial({
     map: tex.contactShadowMap,
@@ -157,10 +163,10 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
 
   // 중앙 매입등 & 서쪽 천장 슬릿 에어컨
   const bedDownlightMat = new THREE.MeshStandardMaterial({ color: 0xfff4de, emissive: 0xffcf82, emissiveIntensity: 1.1 });
-  const dlRim = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.014, 18), chromeMat);
+  const dlRim = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.014, 36), chromeMat);
   dlRim.position.set(2.80, H_COFF - 0.005, cz);
   bedGroup.add(dlRim);
-  const dlBulb = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.016, 18), bedDownlightMat);
+  const dlBulb = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.016, 36), bedDownlightMat);
   dlBulb.position.set(2.80, H_COFF - 0.008, cz);
   bedGroup.add(dlBulb);
   addBox(0.06, 0.012, 0.90, ventMat, 0.48, H - 0.004, -2.35, bedGroup, false, false);
@@ -198,11 +204,11 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
   sconceG.position.set(1.86, 1.08, Z_END + 0.13);
   bedGroup.add(sconceG);
   addBox(0.06, 0.18, 0.025, chromeMat, 0, 0, 0, sconceG, false, false);
-  const sconceHead = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.08, 12), chromeMat);
+  const sconceHead = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.08, 28), chromeMat);
   sconceHead.rotation.x = Math.PI / 2;
   sconceHead.position.set(0, 0.04, 0.05);
   sconceG.add(sconceHead);
-  const sconceBulb = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 10), readingBulbMat);
+  const sconceBulb = new THREE.Mesh(new THREE.SphereGeometry(0.022, 24, 20), readingBulbMat);
   sconceBulb.position.set(0, 0.04, 0.088);
   sconceG.add(sconceBulb);
 
@@ -255,7 +261,7 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
   addBox(0.62, CLOSET_H, 0.06, darkWoodMat, W + 0.31, CLOSET_H / 2, -4.35, bedGroup, false, true);
   addBox(0.62, CLOSET_H, 0.06, darkWoodMat, W + 0.31, CLOSET_H / 2, -3.15, bedGroup, false, true);
   addBox(0.62, 0.04, 1.20, darkWoodMat, W + 0.31, 1.72, -3.75, bedGroup, false, true); // 상단 선반
-  const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.14, 10), chromeMat);
+  const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.14, 24), chromeMat);
   rail.rotation.x = Math.PI / 2;
   rail.position.set(W + 0.30, 1.56, -3.75);
   bedGroup.add(rail);
@@ -389,10 +395,10 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
   const smLampG = new THREE.Group();
   smLampG.position.set(3.10, 0.84, -4.40);
   bedGroup.add(smLampG);
-  const smShade = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.072, 0.19, 16, 1, true), bedLampMat);
+  const smShade = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.072, 0.19, 40, 1, true), bedLampMat);
   smShade.position.y = 0.16;
   smLampG.add(smShade);
-  const smStem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.036, 0.10, 12), chromeMat);
+  const smStem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.036, 0.10, 28), chromeMat);
   smStem.position.y = 0.05;
   smLampG.add(smStem);
 
@@ -432,10 +438,10 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
   const nwLampG = new THREE.Group();
   nwLampG.position.set(0.56, 0, -4.16);
   bedGroup.add(nwLampG);
-  const nwBase = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.04, 20), chromeMat);
+  const nwBase = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.04, 48), chromeMat);
   nwBase.position.y = 0.02;
   nwLampG.add(nwBase);
-  const nwPole = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.54, 12), chromeMat);
+  const nwPole = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.54, 28), chromeMat);
   nwPole.position.y = 0.79;
   nwLampG.add(nwPole);
   const glassBlockMat = new THREE.MeshStandardMaterial({ color: 0xf2f7fc, roughness: 0.10, metalness: 0.15, envMapIntensity: 1.0, transparent: true, opacity: 0.76 });
@@ -446,7 +452,7 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
     nwLampG.add(blk);
   }
   const nwLampShadeMat = new THREE.MeshStandardMaterial({ color: 0xfaf4e6, emissive: 0xffc875, emissiveIntensity: 0.95, roughness: 0.78, side: THREE.DoubleSide });
-  const nwShade = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.32, 22, 1, true), nwLampShadeMat);
+  const nwShade = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.32, 48, 1, true), nwLampShadeMat);
   nwShade.position.y = 1.54;
   nwLampG.add(nwShade);
 
@@ -469,7 +475,7 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
   const bStool = new THREE.Group();
   bStool.position.set(1.88, 0, -4.16);
   bedGroup.add(bStool);
-  const stTop = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.07, 18), darkWoodMat);
+  const stTop = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.07, 48), darkWoodMat);
   stTop.position.y = 0.43;
   stTop.castShadow = true;
   bStool.add(stTop);
@@ -508,7 +514,7 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
   addBox(0.32, 0.14, 0.24, boxPlasticMat, 0.58, 0.55, -3.48, bedClutterGroup, true, true);
   // 스툴 위 흰색 겉옷 + 바닥 흰색 호텔 슬리퍼 한 켤레
   for (let i = 0; i < 3; i++) {
-    const fold = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.18, 6, 10), duvetMat);
+    const fold = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.18, 12, 28), duvetMat);
     fold.rotation.set(0.2 * i, 0.6 * i, Math.PI / 2 - 0.15);
     fold.position.set(1.88 + (i - 1) * 0.05, 0.52 + i * 0.035, -4.12);
     fold.castShadow = true;
@@ -530,7 +536,7 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
     new THREE.Vector3(3.25, 0.005, -0.35),
     new THREE.Vector3(3.55, 0.005, -0.62)
   ]);
-  bedClutterGroup.add(new THREE.Mesh(new THREE.TubeGeometry(bedCable, 20, 0.004, 6, false), whiteDeskMat));
+  bedClutterGroup.add(new THREE.Mesh(new THREE.TubeGeometry(bedCable, 28, 0.004, 12, false), whiteDeskMat));
 
   // =========================================================================
   // 7. 침실 전용 웜화이트 조명 (1+6 터치 전화기 각 버튼과 1:1 매핑!)

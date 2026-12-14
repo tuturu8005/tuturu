@@ -157,7 +157,7 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
   coreGroup.add(benchG);
   addContactShadow(2.74, 7.78, 2.38, 0.86);
   addRounded(2.00, 0.16, 0.54, 0.048, beigeBenchMat, 0, 0.33, 0, benchG);
-  const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.092, 0.54, 22), beigeBenchMat);
+  const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.092, 0.54, 48), beigeBenchMat);
   armL.rotation.x = Math.PI / 2;
   armL.position.set(-1.02, 0.43, 0);
   armL.castShadow = true;
@@ -175,18 +175,18 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
   apG.position.set(4.16, 0, 7.98);
   coreGroup.add(apG);
   const apBody = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.17, 0.17, 0.56, 24),
+    new THREE.CylinderGeometry(0.17, 0.17, 0.56, 56),
     new THREE.MeshStandardMaterial({ color: 0xf1f3f5, roughness: 0.34 })
   );
   apBody.position.y = 0.28;
   apBody.castShadow = true;
   apBody.receiveShadow = true;
   apG.add(apBody);
-  const apTop = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.155, 0.02, 24), blackGlossMat);
+  const apTop = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.155, 0.02, 56), blackGlossMat);
   apTop.position.y = 0.565;
   apG.add(apTop);
   const apRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.082, 0.118, 24),
+    new THREE.RingGeometry(0.082, 0.118, 48),
     new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
   );
   apRing.rotation.x = -Math.PI / 2;
@@ -215,10 +215,10 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
   const lampG = new THREE.Group();
   lampG.position.set(0.26, 0, 7.36);
   coreGroup.add(lampG);
-  const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.04, 20), chromeMat);
+  const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.04, 48), chromeMat);
   lampBase.position.y = 0.02;
   lampG.add(lampBase);
-  const lampPole = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.54, 12), chromeMat);
+  const lampPole = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.54, 28), chromeMat);
   lampPole.position.y = 0.79;
   lampG.add(lampPole);
   const glassBlockMat = new THREE.MeshStandardMaterial({
@@ -242,7 +242,7 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
     roughness: 0.78,
     side: THREE.DoubleSide
   });
-  const lampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.32, 22, 1, true), lampShadeMat);
+  const lampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.32, 48, 1, true), lampShadeMat);
   lampShade.position.y = 1.54;
   lampG.add(lampShade);
 
@@ -291,18 +291,18 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
   roundG.position.set(2.66, 0, 6.56);
   coreGroup.add(roundG);
   addContactShadow(2.66, 6.56, 0.62, 0.62);
-  const rtTop = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.015, 28), glassTableMat);
+  const rtTop = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.015, 56), glassTableMat);
   rtTop.position.y = 0.51;
   roundG.add(rtTop);
-  const rtRim = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.008, 8, 28), chromeMat);
+  const rtRim = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.008, 16, 56), chromeMat);
   rtRim.rotation.x = Math.PI / 2;
   rtRim.position.y = 0.51;
   roundG.add(rtRim);
-  const rtStem = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.49, 14), chromeMat);
+  const rtStem = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.49, 32), chromeMat);
   rtStem.position.y = 0.245;
   rtStem.castShadow = true;
   roundG.add(rtStem);
-  const rtFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.19, 0.020, 22), chromeMat);
+  const rtFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.19, 0.020, 48), chromeMat);
   rtFoot.position.y = 0.010;
   roundG.add(rtFoot);
 
@@ -359,7 +359,7 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
     leg.rotation.y = a;
     offChairG.add(leg);
   }
-  const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.032, 0.37, 14), chromeMat);
+  const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.032, 0.37, 32), chromeMat);
   piston.position.y = 0.23;
   offChairG.add(piston);
   addRounded(0.48, 0.08, 0.46, 0.030, meshBlkMat, 0, 0.45, 0, offChairG);
@@ -375,14 +375,14 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
   stoolG.rotation.y = 0.4;
   coreGroup.add(stoolG);
   const whiteGlossMat = new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.22, metalness: 0.06, envMapIntensity: 0.65 });
-  const stBase = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.20, 0.055, 22), whiteGlossMat);
+  const stBase = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.20, 0.055, 48), whiteGlossMat);
   stBase.position.y = 0.028;
   stoolG.add(stBase);
-  const stStem = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.029, 0.57, 16), whiteGlossMat);
+  const stStem = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.029, 0.57, 36), whiteGlossMat);
   stStem.position.y = 0.33;
   stStem.castShadow = true;
   stoolG.add(stStem);
-  const stRing = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.011, 8, 22), chromeMat);
+  const stRing = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.011, 16, 48), chromeMat);
   stRing.rotation.x = Math.PI / 2;
   stRing.position.y = 0.24;
   stoolG.add(stRing);
@@ -390,139 +390,217 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
   const stBack = addRounded(0.37, 0.29, 0.042, 0.018, whiteGlossMat, 0, 0.77, -0.165, stoolG);
   stBack.rotation.x = -0.18;
 
-  // =========================================================================
-  // 5. 동쪽 대리석 붙박이 하부장 + 실제 개폐 내부 수납 (와인잔·스낵·금고·냉장고·서랍)
+// =========================================================================
+  // 5. v7 실측 4열 동쪽 검은 대리석 붙박이 하부장 (1열: 1:1:1:1 개별 서랍[와인·스낵·금고·하단] / 2열: 우측 경첩 바깥 개방 냉장고 + 루버 통풍구 / 3열·4열: 1:1:2 개별 서랍!)
   // =========================================================================
   const sbG = new THREE.Group();
   sbG.position.set(5.83, 0, 1.75);
   coreGroup.add(sbG);
 
+  const sbBodyMat = new THREE.MeshStandardMaterial({ color: 0x211915, roughness: 0.44, metalness: 0.05, envMapIntensity: 0.35 });
+  const sbInnerMat = new THREE.MeshStandardMaterial({ color: 0x3a2c24, roughness: 0.62, metalness: 0.02 });
+  const sbBrassMat = new THREE.MeshStandardMaterial({ color: 0xc9a96e, roughness: 0.28, metalness: 0.85, envMapIntensity: 1.0 });
+
+  // 블랙 마퀴나 대리석 상판 + 뒷면 대리석 턱(백스플래시) + 본체 외곽 박스 + 3개 내부 수직 칸막이 (정확히 4열!)
   addBox(0.60, 0.04, 2.44, blackMarbleMat, 0, 0.86, 0, sbG, true, true);
-  addBox(0.04, 0.84, 2.42, darkWoodMat, 0.27, 0.42, 0, sbG, false, true);
-  addBox(0.56, 0.05, 2.42, darkWoodMat, 0, 0.025, 0, sbG, false, true);
-  addBox(0.56, 0.84, 0.04, darkWoodMat, 0, 0.42, -1.19, sbG, false, true);
-  addBox(0.56, 0.84, 0.04, darkWoodMat, 0, 0.42, 1.19, sbG, false, true);
-  addBox(0.54, 0.82, 0.03, darkWoodMat, 0.01, 0.42, -0.36, sbG, false, true);
-  addBox(0.54, 0.82, 0.03, darkWoodMat, 0.01, 0.42, 0.52, sbG, false, true);
+  addBox(0.024, 0.08, 2.44, blackMarbleMat, 0.288, 0.92, 0, sbG, false, true);
+  addBox(0.04, 0.84, 2.42, sbBodyMat, 0.27, 0.42, 0, sbG, false, true);   // 뒷판
+  addBox(0.56, 0.045, 2.42, sbBodyMat, 0, 0.0225, 0, sbG, false, true); // 바닥판
+  addBox(0.56, 0.84, 0.036, sbBodyMat, 0, 0.42, -1.19, sbG, false, true); // 북단 측판
+  addBox(0.56, 0.84, 0.036, sbBodyMat, 0, 0.42,  1.19, sbG, false, true); // 남단 측판
+  // 4열 수직 칸막이 3개 (각 열 폭 0.58m: Col1 -1.17..-0.60, Col2 -0.58..-0.01, Col3 +0.01..+0.58, Col4 +0.60..+1.17)
+  [-0.59, 0.00, 0.59].forEach((pz) => {
+    addBox(0.54, 0.82, 0.026, sbBodyMat, 0.01, 0.42, pz, sbG, false, true);
+  });
 
-  const shelfMat = new THREE.MeshStandardMaterial({ color: 0x382a22, roughness: 0.6 });
-  addBox(0.50, 0.02, 0.78, shelfMat, 0.02, 0.62, -0.77, sbG, false, true);
-  addBox(0.50, 0.02, 0.78, shelfMat, 0.02, 0.44, -0.77, sbG, false, true);
-  addBox(0.50, 0.02, 0.78, shelfMat, 0.02, 0.16, -0.77, sbG, false, true);
+  // 공통 개별 슬라이드 서랍 빌더 (실제 3D 서랍 상자 4면 + 바닥 + 전면판 + 손잡이 — 한 칸씩 독립 개폐!)
+  const drawerStates = [];
+  function createIndividualDrawer(id, label, zCenter, widthZ, yBottom, heightY, toastOpen, populateFn = null) {
+    const dg = new THREE.Group();
+    const closedX = -0.275;
+    dg.position.set(closedX, yBottom + heightY / 2, zCenter);
+    sbG.add(dg);
 
-  const wineGlassMat = new THREE.MeshStandardMaterial({ color: 0xe6f4ff, roughness: 0.08, metalness: 0.12, envMapIntensity: 1.0, transparent: true, opacity: 0.72 });
-  for (let w = 0; w < 4; w++) {
-    const wg = new THREE.Group();
-    wg.position.set(0.02, 0.64, -1.04 + w * 0.18);
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.02, 0.08, 12), wineGlassMat);
-    cup.position.y = 0.11;
-    const stemW = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.07, 8), wineGlassMat);
-    stemW.position.y = 0.04;
-    const baseW = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.006, 12), wineGlassMat);
-    wg.add(cup, stemW, baseW);
-    sbG.add(wg);
+    // 전면판 + 금속 바 손잡이
+    const front = addBox(0.026, heightY - 0.008, widthZ - 0.008, sbBodyMat, 0, 0, 0, dg, true, true);
+    addBox(0.016, 0.014, Math.min(0.14, widthZ * 0.30), sbBrassMat, -0.020, 0, 0, dg, false, false);
+
+    // 실제 속이 빈 3D 서랍 박스 (바닥·좌우 측판·뒷판)
+    const boxD = 0.46;
+    const innerH = Math.max(0.075, heightY - 0.045);
+    const innerW = widthZ - 0.05;
+    addBox(boxD, 0.016, innerW, sbInnerMat, boxD / 2 + 0.01, -heightY / 2 + 0.02, 0, dg, false, true);
+    addBox(boxD, innerH, 0.016, sbInnerMat, boxD / 2 + 0.01, -heightY / 2 + 0.02 + innerH / 2, -innerW / 2 + 0.008, dg, false, true);
+    addBox(boxD, innerH, 0.016, sbInnerMat, boxD / 2 + 0.01, -heightY / 2 + 0.02 + innerH / 2,  innerW / 2 - 0.008, dg, false, true);
+    addBox(0.016, innerH, innerW, sbInnerMat, boxD + 0.005, -heightY / 2 + 0.02 + innerH / 2, 0, dg, false, true);
+
+    if (populateFn) populateFn(dg, -heightY / 2 + 0.032, innerW);
+
+    const st = { id, group: dg, x: closedX, targetX: closedX, isOpen: false };
+    drawerStates.push(st);
+
+    registerInteractable(front, {
+      id,
+      getPrompt: () => st.isOpen ? `${label} 닫기` : `${label} 당겨 열기`,
+      onInteract: () => {
+        st.isOpen = !st.isOpen;
+        st.targetX = st.isOpen ? closedX - 0.36 : closedX;
+        return { sfx: "slide", toast: st.isOpen ? toastOpen : `🗂️ ${label}을(를) 닫았습니다.` };
+      }
+    });
+    return { dg, st };
   }
 
-  addBox(0.14, 0.10, 0.18, new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.6 }), 0.02, 0.50, -0.95, sbG, false, false);
-  addBox(0.14, 0.09, 0.18, new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.6 }), 0.02, 0.495, -0.72, sbG, false, false);
-  addBox(0.14, 0.11, 0.16, new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.6 }), 0.02, 0.505, -0.52, sbG, false, false);
+  // 높이 4등분 기준 (유효 높이 Y: 0.045 .. 0.835 = 0.79m -> 1단 = 0.1975m)
+  const Y0 = 0.045;
+  const U = 0.1975;
 
-  const safeMat = new THREE.MeshStandardMaterial({ color: 0x262930, roughness: 0.36, metalness: 0.58 });
-  const safeBody = addBox(0.38, 0.22, 0.46, safeMat, 0.06, 0.28, -0.77, sbG, false, true);
-  addBox(0.015, 0.07, 0.11, new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x22c55e, emissiveIntensity: 0.45 }), -0.135, 0.29, -0.68, sbG, false, false);
+  // -------------------------------------------------------------------------
+  // [1열 (가장 좌측/북쪽, z = -0.885)] 1 : 1 : 1 : 1 개별 서랍 4단 (와인잔 / 스낵 / 객실 금고 / 하단 수납)
+  // -------------------------------------------------------------------------
+  const wineGlassMat = new THREE.MeshPhysicalMaterial({
+    color: 0xf0f8ff, roughness: 0.06, metalness: 0.05, clearcoat: 1.0, transparent: true, opacity: 0.65, envMapIntensity: 1.2
+  });
+  const winePts = [
+    new THREE.Vector2(0.026, 0.0), new THREE.Vector2(0.026, 0.004), new THREE.Vector2(0.004, 0.008),
+    new THREE.Vector2(0.004, 0.065), new THREE.Vector2(0.026, 0.088), new THREE.Vector2(0.032, 0.125),
+    new THREE.Vector2(0.027, 0.145)
+  ];
+  const wineGeom = new THREE.LatheGeometry(winePts, 32);
 
-  const fridgeInnerMat = new THREE.MeshStandardMaterial({ color: 0xe2ecf5, emissive: 0xbae6fd, emissiveIntensity: 0.25, roughness: 0.28 });
-  addBox(0.46, 0.70, 0.78, fridgeInnerMat, 0.02, 0.42, 0.08, sbG, false, false);
-  for (let b = 0; b < 4; b++) {
+  // 1열-1단 (맨 위): 와인잔 랙 서랍
+  createIndividualDrawer(
+    "sb_c1_wine", "1열 상단 서랍 (와인잔 랙)", -0.885, 0.56, Y0 + 3 * U, U,
+    "🍷 1열 상단 개방: 크리스탈 와인잔 4개가 정렬된 와인잔 랙 서랍입니다.",
+    (dg, floorY) => {
+      for (let w = 0; w < 4; w++) {
+        const g = new THREE.Mesh(wineGeom, wineGlassMat);
+        g.position.set(0.14 + (w % 2) * 0.16, floorY, -0.11 + Math.floor(w / 2) * 0.22);
+        dg.add(g);
+      }
+    }
+  );
+
+  // 1열-2단 (위에서 두 번째): 스낵 칸 서랍
+  createIndividualDrawer(
+    "sb_c1_snack", "1열 2단 서랍 (미니바 스낵)", -0.885, 0.56, Y0 + 2 * U, U,
+    "🍫 1열 2단 개방: 호텔 미니바 스낵·티백·캡슐이 들어있는 서랍입니다.",
+    (dg, floorY) => {
+      addBox(0.14, 0.075, 0.14, new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.55 }), 0.16, floorY + 0.038, -0.14, dg, false, false);
+      addBox(0.14, 0.070, 0.14, new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.55 }), 0.18, floorY + 0.035,  0.02, dg, false, false);
+      addBox(0.14, 0.080, 0.13, new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.55 }), 0.16, floorY + 0.040,  0.17, dg, false, false);
+    }
+  );
+
+  // 1열-3단 (맨 아래에서 두 번째): ★디지털 객실 금고 서랍★
+  const safeMat = new THREE.MeshStandardMaterial({ color: 0x242830, roughness: 0.34, metalness: 0.62 });
+  createIndividualDrawer(
+    "sb_c1_safe", "1열 3단 서랍 (객실 디지털 금고)", -0.885, 0.56, Y0 + 1 * U, U,
+    "🔐 1열 3단 개방: 매립형 디지털 객실 금고 발견! (금고 본체를 눌러 조사 가능)",
+    (dg, floorY) => {
+      const safeBody = addBox(0.34, 0.135, 0.42, safeMat, 0.22, floorY + 0.068, 0, dg, false, true);
+      addBox(0.08, 0.012, 0.13, new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x22c55e, emissiveIntensity: 0.6 }), 0.12, floorY + 0.138, 0.06, dg, false, false);
+      registerInteractable(safeBody, {
+        id: "hotel_safe",
+        getPrompt: () => "객실 디지털 금고 조사 [LOCKED]",
+        onInteract: () => ({
+          sfx: "beep",
+          toast: "🔐 객실 금고 [LOCKED]: 4자리 비밀번호 입력 대기 (본편 방탈출 핵심 단서 슬롯)"
+        })
+      });
+    }
+  );
+
+  // 1열-4단 (맨 아래): 하단 수납 서랍
+  createIndividualDrawer(
+    "sb_c1_bottom", "1열 하단 서랍", -0.885, 0.56, Y0, U,
+    "🗂️ 1열 하단 서랍을 열었습니다. (여분 단서 스폰 슬롯)"
+  );
+
+  // -------------------------------------------------------------------------
+  // [2열 (좌에서 두 번째, z = -0.295)] 빌트인 미니 냉장고 — ★경첩 오른쪽(남쪽) · 바깥(-X) 개방 + 상/하 루버 통풍구!★
+  // -------------------------------------------------------------------------
+  const fridgeInnerMat = new THREE.MeshStandardMaterial({ color: 0xe6eff8, emissive: 0xbae6fd, emissiveIntensity: 0.28, roughness: 0.26 });
+  addBox(0.46, 0.72, 0.54, fridgeInnerMat, 0.02, 0.44, -0.295, sbG, false, false);
+  // 냉장고 내부 선반 + 매끈한 LatheGeometry 음료 병 3개
+  addBox(0.42, 0.014, 0.50, glassTableMat, 0.02, 0.46, -0.295, sbG, false, false);
+  const fBotPts = [
+    new THREE.Vector2(0.001, 0), new THREE.Vector2(0.028, 0), new THREE.Vector2(0.029, 0.11),
+    new THREE.Vector2(0.016, 0.15), new THREE.Vector2(0.013, 0.185), new THREE.Vector2(0.001, 0.185)
+  ];
+  const fBotGeom = new THREE.LatheGeometry(fBotPts, 32);
+  for (let b = 0; b < 3; b++) {
     const bot = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.032, 0.032, 0.18, 10),
-      new THREE.MeshStandardMaterial({ color: b % 2 === 0 ? 0x38bdf8 : 0x22c55e, roughness: 0.25 })
+      fBotGeom,
+      new THREE.MeshStandardMaterial({ color: b === 1 ? 0x22c55e : 0x38bdf8, roughness: 0.18, metalness: 0.05 })
     );
-    bot.position.set(-0.04, 0.20, -0.18 + b * 0.16);
+    bot.position.set(-0.04, 0.12, -0.44 + b * 0.145);
     sbG.add(bot);
   }
 
+  // ★ 냉장고 문: 경첩 오른쪽(남쪽 z = -0.015), 문짝은 왼쪽(-Z)으로 0.56m 뻗음 -> +Y 회전(+1.52 rad) 시 방 바깥(-X)으로 완벽 개방! ★
   const cabinetDoors = [];
-  function addCabinetDoor(id, label, hingeZ, doorW, openSign, descOpen) {
-    const pivot = new THREE.Group();
-    pivot.position.set(-0.275, 0.42, hingeZ);
-    sbG.add(pivot);
+  const fridgePivot = new THREE.Group();
+  fridgePivot.position.set(-0.275, Y0 + 2 * U, -0.015);
+  sbG.add(fridgePivot);
+  const fDoorW = 0.56;
+  const fridgeDoorMesh = new THREE.Mesh(new THREE.BoxGeometry(0.028, 4 * U - 0.008, fDoorW), sbBodyMat);
+  fridgeDoorMesh.position.z = -fDoorW / 2;
+  fridgeDoorMesh.castShadow = true;
+  fridgeDoorMesh.receiveShadow = true;
+  fridgePivot.add(fridgeDoorMesh);
+  // 실사 사진(1000014518) 상/하 가로 통풍구 루버 슬롯 디테일!
+  const louverMat = new THREE.MeshStandardMaterial({ color: 0x0d0a09, roughness: 0.85 });
+  [0.32, 0.28, -0.28, -0.32].forEach((ly) => {
+    addBox(0.032, 0.016, fDoorW - 0.10, louverMat, -0.002, ly, -fDoorW / 2, fridgePivot, false, false);
+  });
+  // 좌측(북쪽) 손잡이
+  addBox(0.018, 0.12, 0.016, sbBrassMat, -0.022, 0.06, -(fDoorW - 0.05), fridgePivot, false, false);
 
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.78, doorW), darkWoodMat);
-    mesh.position.z = (openSign > 0 ? 1 : -1) * (doorW / 2);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    pivot.add(mesh);
+  const fridgeState = { id: "sb_fridge_door", pivot: fridgePivot, openAngle: 0, targetAngle: 0, maxAngle: +1.52 };
+  cabinetDoors.push(fridgeState);
+  registerInteractable(fridgeDoorMesh, {
+    id: "sb_fridge_door",
+    getPrompt: () => fridgeState.targetAngle !== 0 ? "2열 빌트인 미니 냉장고 닫기" : "2열 빌트인 미니 냉장고 열기 (우측 경첩·바깥 개방)",
+    onInteract: () => {
+      fridgeState.targetAngle = fridgeState.targetAngle === 0 ? fridgeState.maxAngle : 0;
+      return {
+        sfx: "click",
+        toast: fridgeState.targetAngle !== 0
+          ? "🧊 2열 미니 냉장고 개방: 시원한 냉기와 함께 내부 음료가 보입니다."
+          : "🧊 미니 냉장고 문을 닫았습니다."
+      };
+    }
+  });
 
-    const knob = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.12, 0.016), chromeMat);
-    knob.position.set(-0.02, 0.10, (openSign > 0 ? 1 : -1) * (doorW - 0.07));
-    pivot.add(knob);
-
-    const st = { id, pivot, openAngle: 0, targetAngle: 0, maxAngle: openSign * 1.48 };
-    cabinetDoors.push(st);
-
-    registerInteractable(mesh, {
-      id,
-      getPrompt: () => st.targetAngle !== 0 ? `${label} 닫기` : `${label} 열기`,
-      onInteract: () => {
-        st.targetAngle = st.targetAngle === 0 ? st.maxAngle : 0;
-        return { sfx: "click", toast: st.targetAngle !== 0 ? descOpen : `🗄️ ${label}을(를) 닫았습니다.` };
-      }
-    });
-  }
-
-  addCabinetDoor(
-    "sb_left_door",
-    "하부장 좌측 문 (와인·스낵·금고)",
-    -1.17,
-    0.79,
-    +1,
-    "🔐 하부장 좌측 개방: 상단 와인잔 랙 · 중간 스낵 · 하단 디지털 객실 금고 확인!"
-  );
-  addCabinetDoor(
-    "sb_fridge_door",
-    "하부장 중앙 큰 문 (미니 냉장고)",
-    0.50,
-    0.84,
-    -1,
-    "🧊 하부장 중앙 개방: 빌트인 미니 냉장고가 시원하게 돌아가고 있습니다."
-  );
-
-  const drawerGroup = new THREE.Group();
-  drawerGroup.position.set(-0.275, 0, 0.85);
-  sbG.add(drawerGroup);
-  let drawerOpen = false;
-  const drawerState = { group: drawerGroup, x: -0.275, targetX: -0.275 };
-  for (let d = 0; d < 3; d++) {
-    const df = addBox(0.028, 0.23, 0.62, darkWoodMat, 0, 0.16 + d * 0.26, 0, drawerGroup);
-    addBox(0.02, 0.018, 0.14, chromeMat, -0.02, 0.18 + d * 0.26, 0, drawerGroup, false, false);
-    registerInteractable(df, {
-      id: `sb_drawer_${d}`,
-      getPrompt: () => drawerOpen ? "하부장 우측 서랍장 닫기" : "하부장 우측 서랍장 열기",
-      onInteract: () => {
-        drawerOpen = !drawerOpen;
-        drawerState.targetX = drawerOpen ? -0.54 : -0.275;
-        return {
-          sfx: "slide",
-          toast: drawerOpen ? "🗂️ 하부장 우측 서랍장 개방 (추후 단서 스폰 슬롯)" : "🗂️ 서랍장을 닫았습니다."
-        };
-      }
-    });
-  }
-
-  registerInteractable(safeBody, {
-    id: "hotel_safe",
-    getPrompt: () => "객실 디지털 금고 조사",
-    onInteract: () => ({
-      sfx: "beep",
-      toast: "🔐 객실 금고 [LOCKED]: 4자리 비밀번호 입력 대기 (본편 방탈출 핵심 단서 슬롯)"
-    })
+  // -------------------------------------------------------------------------
+  // [3열 (z = +0.295) & 4열 (가장 우측/남쪽, z = +0.885)] 각각 위부터 1 : 1 : 2 비율 개별 서랍 3단!
+  // -------------------------------------------------------------------------
+  [
+    { col: 3, zc: +0.295 },
+    { col: 4, zc: +0.885 }
+  ].forEach(({ col, zc }) => {
+    // 상단 (1/4)
+    createIndividualDrawer(
+      `sb_c${col}_top`, `${col}열 상단 서랍 (1칸)`, zc, 0.56, Y0 + 3 * U, U,
+      `🗂️ ${col}열 상단 서랍 개방 (단서 스폰 슬롯)`
+    );
+    // 중단 (1/4)
+    createIndividualDrawer(
+      `sb_c${col}_mid`, `${col}열 중단 서랍 (1칸)`, zc, 0.56, Y0 + 2 * U, U,
+      `🗂️ ${col}열 중단 서랍 개방 (단서 스폰 슬롯)`
+    );
+    // 하단 대형 (2/4 — 높이 2배!)
+    createIndividualDrawer(
+      `sb_c${col}_deep`, `${col}열 하단 대형 서랍 (2칸)`, zc, 0.56, Y0, 2 * U,
+      `🗂️ ${col}열 하단 대형 서랍 개방 (대형 수납 단서 슬롯)`
+    );
   });
 
   return {
     coreGroup,
     lampShadeMat,
     cabinetDoors,
-    drawerState
+    drawerStates
   };
 }

@@ -57,7 +57,7 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
   addBox(0.64, 0.032, 0.68, carbonBlkMat, 0, 0.055, 0, rby1); // 하부 범퍼 스커트
   // 4개 구동 휠 & 캐스터
   [[-0.25, 0.22], [0.25, 0.22], [-0.24, -0.24], [0.24, -0.24]].forEach(([wx, wz]) => {
-    const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.036, 16), rubberWheelMat);
+    const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.036, 36), rubberWheelMat);
     wh.rotation.z = Math.PI / 2;
     wh.position.set(wx, 0.052, wz);
     rby1.add(wh);
@@ -78,7 +78,7 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
   rby1.add(estopBox);
   addBox(0.125, 0.08, 0.105, darkMetalMat, 0, 0, 0, estopBox);
   addBox(0.058, 0.012, 0.058, yellowWarnMat, -0.02, 0.045, 0, estopBox, false, false);
-  const estopBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.018, 0.024, 14), redSafetyMat);
+  const estopBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.018, 0.024, 32), redSafetyMat);
   estopBtn.position.set(-0.02, 0.062, 0);
   estopBox.add(estopBtn);
 
@@ -87,7 +87,7 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
 
   // 2) ★ 비스듬히 기울어진 다관절 척추 컬럼 + 대형 실버 원통 하모닉 액추에이터 허리 관절 (사진 1000014526!) ★
   // 베이스 마운트 원통 요크
-  const hipBase = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.13, 0.09, 22), darkMetalMat);
+  const hipBase = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.13, 0.09, 48), darkMetalMat);
   hipBase.position.set(0, 0.26, -0.06);
   rby1.add(hipBase);
 
@@ -102,13 +102,13 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
   addBox(0.032, 0.36, 0.17, pearlWhiteMat, 0.095, 0.18, 0, spineLowerG);
 
   // 대형 은색 원통 허리 액추에이터 드럼 + 블랙 볼트 플랜지 링
-  const waistDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.092, 0.27, 24), brushedAluMat);
+  const waistDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.092, 0.27, 48), brushedAluMat);
   waistDrum.rotation.z = Math.PI / 2;
   waistDrum.position.set(0, 0.38, 0);
   waistDrum.castShadow = true;
   spineLowerG.add(waistDrum);
   [-0.138, 0.138].forEach((ox) => {
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.074, 0.016, 20), carbonBlkMat);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.074, 0.016, 40), carbonBlkMat);
     cap.rotation.z = Math.PI / 2;
     cap.position.set(ox, 0.38, 0);
     spineLowerG.add(cap);
@@ -153,10 +153,10 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
   const headG = new THREE.Group();
   headG.position.set(0, 0.175, 0.09);
   chestG.add(headG);
-  const neckPan = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.044, 0.065, 16), brushedAluMat);
+  const neckPan = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.044, 0.065, 36), brushedAluMat);
   neckPan.position.y = 0.032;
   headG.add(neckPan);
-  const neckTilt = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 0.08, 16), carbonBlkMat);
+  const neckTilt = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 0.08, 36), carbonBlkMat);
   neckTilt.rotation.z = Math.PI / 2;
   neckTilt.position.set(0, 0.082, 0.01);
   headG.add(neckTilt);
@@ -170,11 +170,11 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
   const lensMat = new THREE.MeshStandardMaterial({ color: 0x060a10, roughness: 0.06, metalness: 0.92, envMapIntensity: 1.4 });
   const rbyStatusLedMat = new THREE.MeshStandardMaterial({ color: 0x2dd4bf, emissive: 0x2dd4bf, emissiveIntensity: 1.6 });
   [-0.042, 0.042].forEach((lx) => {
-    const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.014, 14), brushedAluMat);
+    const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.014, 32), brushedAluMat);
     bezel.rotation.x = Math.PI / 2;
     bezel.position.set(lx, 0.132, 0.078);
     headG.add(bezel);
-    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.016, 14), lensMat);
+    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.016, 32), lensMat);
     lens.rotation.x = Math.PI / 2;
     lens.position.set(lx, 0.132, 0.080);
     headG.add(lens);
@@ -185,8 +185,8 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
   function addJointDrum(parent, radius, length, axis = "x", pos = [0, 0, 0]) {
     const jg = new THREE.Group();
     jg.position.set(...pos);
-    const drum = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, 20), brushedAluMat);
-    const ring1 = new THREE.Mesh(new THREE.CylinderGeometry(radius + 0.004, radius + 0.004, 0.012, 20), carbonBlkMat);
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, 44), brushedAluMat);
+    const ring1 = new THREE.Mesh(new THREE.CylinderGeometry(radius + 0.004, radius + 0.004, 0.012, 44), carbonBlkMat);
     const ring2 = ring1.clone();
     ring1.position.y = length * 0.44;
     ring2.position.y = -length * 0.44;
@@ -212,7 +212,7 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
     addJointDrum(shPitchG, 0.052, 0.088, "z", [0, 0, 0]);
 
     // 상완 링크 (블랙 카본 프레임 + 흰색 사이드 커버 + J3 롤 링)
-    const upLink = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 0.26, 16), carbonBlkMat);
+    const upLink = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 0.26, 36), carbonBlkMat);
     upLink.position.set(0, -0.145, 0);
     upLink.castShadow = true;
     shPitchG.add(upLink);
@@ -228,7 +228,7 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
     addBox(0.024, 0.024, 0.008, yellowWarnMat, side * 0.050, 0.008, 0.032, elbowG, false, false);
 
     // 전완 링크 (은색 테이퍼 튜브 + 흰색 상단 커버 + J5 전완 롤 마디)
-    const foreTube = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.040, 0.24, 16), brushedAluMat);
+    const foreTube = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.040, 0.24, 36), brushedAluMat);
     foreTube.position.set(0, -0.14, 0);
     foreTube.castShadow = true;
     elbowG.add(foreTube);
@@ -281,8 +281,8 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
       new THREE.Vector3(side * 0.052, -0.345, 0.14),
       new THREE.Vector3(side * 0.038, -0.365, 0.25)
     ]);
-    shPitchG.add(new THREE.Mesh(new THREE.TubeGeometry(blkLoop, 18, 0.007, 6, false), carbonBlkMat));
-    shPitchG.add(new THREE.Mesh(new THREE.TubeGeometry(redLoop, 18, 0.0042, 6, false), redSafetyMat));
+    shPitchG.add(new THREE.Mesh(new THREE.TubeGeometry(blkLoop, 24, 0.007, 12, false), carbonBlkMat));
+    shPitchG.add(new THREE.Mesh(new THREE.TubeGeometry(redLoop, 24, 0.0042, 12, false), redSafetyMat));
   }
   buildArticulatedArm(-1);
   buildArticulatedArm(+1);
@@ -309,7 +309,7 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
     new THREE.Vector3(2.84, 0.014, 4.38),
     new THREE.Vector3(3.10, 0.30, 4.54)
   ]);
-  labGroup.add(new THREE.Mesh(new THREE.TubeGeometry(cableCurve, 28, 0.013, 8, false), matteBlackMat));
+  labGroup.add(new THREE.Mesh(new THREE.TubeGeometry(cableCurve, 36, 0.013, 14, false), matteBlackMat));
 
   // =========================================================================
   // [LAB 1.5] 7.5cm × 7.5cm AprilTag 2×3 A4 실측 시트 (0.210m × 0.297m)
@@ -395,7 +395,7 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
   labGroup.add(vrG);
   addBox(0.165, 0.09, 0.095, whitePlasticMat, 0, 0, 0, vrG);
   addBox(0.145, 0.072, 0.028, matteBlackMat, 0, 0, -0.052, vrG);
-  const strap = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.013, 8, 16, Math.PI), whitePlasticMat);
+  const strap = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.013, 14, 36, Math.PI), whitePlasticMat);
   strap.rotation.x = Math.PI / 2;
   strap.position.set(0, 0, -0.068);
   vrG.add(strap);
@@ -447,18 +447,18 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
       const foot = new THREE.Vector3(Math.sin(a) * spread, 0, Math.cos(a) * spread);
       const vec = new THREE.Vector3().subVectors(apex, foot);
       const len = vec.length();
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.009, len, 8), matteBlackMat);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.009, len, 20), matteBlackMat);
       leg.position.copy(foot).addScaledVector(vec, 0.5);
       leg.quaternion.setFromUnitVectors(UP_VEC, vec.clone().normalize());
       leg.castShadow = true;
       tg.add(leg);
     }
     // 중앙 넥 칼라 & 수직 기둥 & 스테레오 카메라 바
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.045, 12), darkMetalMat);
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.045, 28), darkMetalMat);
     collar.position.y = apexY;
     tg.add(collar);
     const colH = h - apexY;
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, colH, 10), matteBlackMat);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, colH, 24), matteBlackMat);
     col.position.y = apexY + colH / 2;
     tg.add(col);
     addBox(0.14, 0.032, 0.036, matteBlackMat, 0, h, 0, tg);
@@ -472,17 +472,17 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
   camG.position.set(0.30, 1.94, 7.34);
   camG.rotation.y = Math.PI * 0.25;
   labGroup.add(camG);
-  const camPole = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.42, 8), chromeMat);
+  const camPole = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.42, 20), chromeMat);
   camPole.position.set(-0.04, -0.18, 0.04);
   camG.add(camPole);
-  const camSphere = new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 16), whitePlasticMat);
+  const camSphere = new THREE.Mesh(new THREE.SphereGeometry(0.045, 32, 24), whitePlasticMat);
   camG.add(camSphere);
-  const camLens = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.02, 12), matteBlackMat);
+  const camLens = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.02, 28), matteBlackMat);
   camLens.rotation.x = Math.PI / 2;
   camLens.position.z = 0.038;
   camG.add(camLens);
   const camRecLed = new THREE.Mesh(
-    new THREE.SphereGeometry(0.007, 8, 8),
+    new THREE.SphereGeometry(0.007, 16, 14),
     new THREE.MeshBasicMaterial({ color: 0xef4444 })
   );
   camRecLed.position.set(0.020, 0.020, 0.042);
@@ -504,11 +504,11 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
     labGroup.add(fg);
     addBox(0.18, 0.04, 0.18, whitePlasticMat, 0, 0.02, 0, fg);
     addBox(0.02, 0.06, 0.12, redSafetyMat, -0.092, 0.04, 0, fg, false, false);
-    const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.064, 0.36, 18), chromeMat);
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.064, 0.36, 44), chromeMat);
     tank.position.y = 0.22;
     tank.castShadow = true;
     fg.add(tank);
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.08, 10), matteBlackMat);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.08, 28), matteBlackMat);
     neck.position.y = 0.43;
     fg.add(neck);
   });
@@ -575,7 +575,7 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
     clutterGroup.add(g);
     // 4개의 가로 퀼팅 배플 튜브가 나란히 겹친 패딩 실루엣
     for (let i = 0; i < 4; i++) {
-      const baffle = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.26, 6, 12), mat);
+      const baffle = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.26, 12, 28), mat);
       baffle.rotation.z = Math.PI / 2;
       baffle.scale.set(0.85, 1.0, 1.15);
       baffle.position.set(0, 0.042 + (i % 2) * 0.008, -0.14 + i * 0.095);
@@ -584,7 +584,7 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
       g.add(baffle);
     }
     // 접힌 팔 소매가 대각선으로 걸쳐진 디테일
-    const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.24, 6, 10), mat);
+    const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.24, 12, 28), mat);
     sleeve.rotation.set(0.15, 0.45, Math.PI / 2 - 0.12);
     sleeve.position.set(0.05, 0.095, 0.04);
     sleeve.castShadow = true;
@@ -599,11 +599,11 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
     clutterGroup.add(g);
     addBox(0.24, 0.34, 0.16, jacketBlackMat, 0, 0.17, 0, g);
     addBox(0.20, 0.18, 0.06, matteBlackMat, 0, 0.11, 0.10, g);
-    const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.24, 14), jacketBlackMat);
+    const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.24, 36), jacketBlackMat);
     topCap.rotation.z = Math.PI / 2;
     topCap.position.set(0, 0.34, 0);
     g.add(topCap);
-    const loop = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.007, 6, 12, Math.PI), matteBlackMat);
+    const loop = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.007, 12, 28, Math.PI), matteBlackMat);
     loop.position.set(0, 0.42, 0);
     g.add(loop);
   }
@@ -616,7 +616,7 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
   addFoldedPuffer(1.52, 0.46, 6.46, 0.42, clothBeigeMat, 0.78);    // 검정 사각탁자 위 접힌 베이지 외투
 
   const bin = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.135, 0.12, 0.29, 20),
+    new THREE.CylinderGeometry(0.135, 0.12, 0.29, 48),
     new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.64 })
   );
   bin.position.set(4.95, 0.145, 3.22);
@@ -626,10 +626,10 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
   const waterMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, transparent: true, opacity: 0.65, roughness: 0.14, envMapIntensity: 0.9 });
   const capBlueMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.35 });
   const addBottle = (x, y, z) => {
-    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.19, 12), waterMat);
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.19, 32), waterMat);
     b.position.set(x, y + 0.095, z);
     clutterGroup.add(b);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.022, 8), capBlueMat);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.022, 24), capBlueMat);
     cap.position.set(x, y + 0.20, z);
     clutterGroup.add(cap);
   };
@@ -638,11 +638,11 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
   addBottle(0.98, 0.765, 3.88); // 블랙 데스크 위
   addBottle(3.68, 0.77, 2.20);  // 긴 작업 테이블 위
 
-  const tp = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.054, 0.105, 16), whitePlasticMat);
+  const tp = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.054, 0.105, 36), whitePlasticMat);
   tp.position.set(2.67, 0.572, 6.55);
   clutterGroup.add(tp);
 
-  const kettle = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.078, 0.19, 14), matteBlackMat);
+  const kettle = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.078, 0.19, 40), matteBlackMat);
   kettle.position.set(1.36, 0.555, 6.80);
   kettle.castShadow = true;
   clutterGroup.add(kettle);
@@ -660,7 +660,7 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
   floorCables.forEach((pts, idx) => {
     const curve = new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
     const mesh = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, 22, 0.0042, 6, false),
+      new THREE.TubeGeometry(curve, 28, 0.0042, 12, false),
       idx === 2 ? whitePlasticMat : matteBlackMat
     );
     clutterGroup.add(mesh);

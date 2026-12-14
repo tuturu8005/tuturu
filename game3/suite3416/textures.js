@@ -36,23 +36,39 @@ function buildWallTexture() {
 }
 
 function buildWalnutTexture() {
+  // v7: 실사 사진(1000014535·4525) 기준 밝고 따뜻한 허니 체스넛 호텔 무늬목 톤으로 상향!
   const { c, ctx } = makeCanvas(512, 512);
   const g = ctx.createLinearGradient(0, 0, 512, 0);
-  g.addColorStop(0, "#75411f");
-  g.addColorStop(0.5, "#8f542a");
-  g.addColorStop(1, "#643416");
+  g.addColorStop(0, "#a86936");
+  g.addColorStop(0.5, "#c6854d");
+  g.addColorStop(1, "#995c2d");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 200; i++) {
+  for (let i = 0; i < 220; i++) {
     const x = (i * 29) % 512;
-    ctx.strokeStyle = i % 2 === 0 ? "rgba(38,16,6,0.24)" : "rgba(188,124,68,0.16)";
-    ctx.lineWidth = 1.4 + (i % 4);
+    ctx.strokeStyle = i % 2 === 0 ? "rgba(74,38,14,0.18)" : "rgba(232,174,116,0.18)";
+    ctx.lineWidth = 1.2 + (i % 3);
     ctx.beginPath();
     ctx.moveTo(x, 0);
     ctx.bezierCurveTo(x + Math.sin(i) * 18, 170, x - Math.cos(i) * 16, 340, x + Math.sin(i * 2) * 10, 512);
     ctx.stroke();
   }
   return finalizeCanvasTex(c, 1, 1, true);
+}
+
+function buildFrostedRoughnessTexture() {
+  // 미세 샌드블라스트 에칭 유리 러프니스 맵 (MeshPhysicalMaterial transmission 블러 리얼리티!)
+  const { c, ctx } = makeCanvas(256, 256);
+  const img = ctx.createImageData(256, 256);
+  let seed = 34169;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = Math.floor(125 + (rand() - 0.5) * 44);
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+    img.data[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  return finalizeCanvasTex(c, 4, 4, false);
 }
 
 function buildSheerCurtainTexture() {
@@ -247,6 +263,7 @@ export function loadTexturesAsync(renderer, onProgress) {
   const tex = {
     wallMap: buildWallTexture(),
     walnutMap: buildWalnutTexture(),
+    frostedRoughnessMap: buildFrostedRoughnessTexture(),
     curtainSheerMap: buildSheerCurtainTexture(),
     ...buildScreenTextures(),
     ...buildMiscTextures()

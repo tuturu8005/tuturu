@@ -250,7 +250,7 @@ async function boot() {
       interactMgr.sfx.play("click");
       loadingOverlay.classList.add("fade-out");
       setTimeout(() => loadingOverlay.classList.add("hidden"), 460);
-      showToast("✨ SUITE 3416 v6 입장! 스위트 내부 전 구역(ZONE 1~5) 개방 · RB-Y1 & 욕조/유리 고퀄 리마스터!", 4000);
+      showToast("✨ SUITE 3416 v7.1 (1차 리마스터): 4열 대리석 수납장 · 현관장/배선함 · 진짜 굴절 유리 · 1피스 욕조/변기 · 원기둥 고폴리곤!", 4200);
     };
   }
 

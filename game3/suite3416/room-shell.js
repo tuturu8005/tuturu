@@ -175,10 +175,10 @@ export function buildRoomShell(scene, tex, registerInteractable, colliders) {
     emissiveIntensity: 1.15
   });
   [[2.80, 6.12], [2.80, 4.08]].forEach(([dx, dz]) => {
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.015, 18), chromeMat);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.015, 36), chromeMat);
     rim.position.set(dx, dz === 4.08 ? H - 0.005 : H_COFF - 0.005, dz);
     shellGroup.add(rim);
-    const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.018, 18), downlightBulbMat);
+    const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.018, 36), downlightBulbMat);
     bulb.position.set(dx, dz === 4.08 ? H - 0.008 : H_COFF - 0.008, dz);
     shellGroup.add(bulb);
   });
@@ -211,13 +211,13 @@ export function buildRoomShell(scene, tex, registerInteractable, colliders) {
     opacity: 0.88
   });
 
-  const canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.062, 0.055, 18), chromeMat);
+  const canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.062, 0.055, 36), chromeMat);
   canopy.position.y = -0.025;
   chandelier.add(canopy);
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.018, 0.58, 14), chromeMat);
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.018, 0.58, 28), chromeMat);
   stem.position.y = -0.32;
   chandelier.add(stem);
-  const hubCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.036, 0.075, 16), chromeMat);
+  const hubCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.036, 0.075, 32), chromeMat);
   hubCollar.position.y = -0.56;
   chandelier.add(hubCollar);
   const centerOrb = new THREE.Mesh(new THREE.OctahedronGeometry(0.052, 2), crystalMat);
@@ -230,7 +230,7 @@ export function buildRoomShell(scene, tex, registerInteractable, colliders) {
     new THREE.Vector3(0.28, -0.54, 0),
     new THREE.Vector3(0.32, -0.42, 0)
   ]);
-  const armGeom = new THREE.TubeGeometry(armCurve, 16, 0.0075, 8, false);
+  const armGeom = new THREE.TubeGeometry(armCurve, 24, 0.0075, 16, false);
 
   for (let i = 0; i < 6; i++) {
     const ang = (i / 6) * Math.PI * 2 + 0.25;
@@ -239,15 +239,15 @@ export function buildRoomShell(scene, tex, registerInteractable, colliders) {
     chandelier.add(armG);
 
     armG.add(new THREE.Mesh(armGeom, chromeMat));
-    const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.018, 0.014, 14), crystalMat);
+    const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.018, 0.014, 32), crystalMat);
     saucer.position.set(0.32, -0.43, 0);
     armG.add(saucer);
 
-    const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.086, 0.15, 18, 1, true), plumShadeMat);
+    const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.086, 0.15, 36, 1, true), plumShadeMat);
     shade.position.set(0.32, -0.35, 0);
     armG.add(shade);
 
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.026, 12, 12), chandBulbMat);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.026, 24, 20), chandBulbMat);
     bulb.position.set(0.32, -0.37, 0);
     armG.add(bulb);
 
@@ -385,10 +385,10 @@ export function buildRoomShell(scene, tex, registerInteractable, colliders) {
     emissiveIntensity: 1.8
   });
   [1.18, 2.32].forEach((sz) => {
-    const spRim = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.014, 14), chromeMat);
+    const spRim = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.014, 32), chromeMat);
     spRim.position.set(W + 0.30, ALC_H - 0.02, sz);
     shellGroup.add(spRim);
-    const spBulb = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.016, 14), alcoveSpotMat);
+    const spBulb = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.016, 32), alcoveSpotMat);
     spBulb.position.set(W + 0.30, ALC_H - 0.024, sz);
     shellGroup.add(spBulb);
   });
@@ -431,22 +431,24 @@ export function buildRoomShell(scene, tex, registerInteractable, colliders) {
     addBox(0.014, 0.085, 0.065, new THREE.MeshStandardMaterial({ color: 0xe6dfd4, roughness: 0.4 }), 0.465, 0.24, 3.82 + i * 0.13, shellGroup, false, false);
   }
 
+  // v7: 각도에 따라 실내 천장 빛이 매끈하게 반사되는 호텔 로이(Low-E) 복층 통창 유리!
   const glassMat = new THREE.MeshPhysicalMaterial({
-    color: 0xd0e4f2,
-    roughness: 0.04,
-    metalness: 0.08,
+    color: 0xcbe2f0,
+    roughness: 0.025,
+    metalness: 0.14,
+    ior: 1.52,
+    reflectivity: 1.0,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.04,
-    reflectivity: 0.96,
-    envMapIntensity: 1.38,
+    clearcoatRoughness: 0.03,
+    envMapIntensity: 2.15,
     transparent: true,
-    opacity: 0.22
+    opacity: 0.20
   });
 
   const reflectOverlayMat = new THREE.MeshBasicMaterial({
     map: tex.windowReflectMap,
     transparent: true,
-    opacity: 0.58,
+    opacity: 0.72,
     depthWrite: false,
     blending: THREE.AdditiveBlending
   });

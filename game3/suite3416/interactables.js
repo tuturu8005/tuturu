@@ -498,13 +498,14 @@ export function createInteractionManager({ camera, shell, core, zone2, zone34, z
         cd.pivot.rotation.y = cd.openAngle;
       }
     });
-    if (core.drawerState) {
-      const ds = core.drawerState;
-      const dx = ds.targetX - ds.x;
-      if (Math.abs(dx) > 0.002) {
-        ds.x += dx * Math.min(1, dt * 7.5);
-        ds.group.position.x = ds.x;
-      }
+    if (core.drawerStates) {
+      core.drawerStates.forEach((ds) => {
+        const dx = ds.targetX - ds.x;
+        if (Math.abs(dx) > 0.002) {
+          ds.x += dx * Math.min(1, dt * 8.0);
+          ds.group.position.x = ds.x;
+        }
+      });
     }
 
     // ZONE 2 욕실 반투명 유리 양문 (하나라도 45° 이상 열리면 통과 가능!)
