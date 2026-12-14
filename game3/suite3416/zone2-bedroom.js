@@ -539,22 +539,23 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
   // =========================================================================
   // 7. 침실 전용 웜화이트 조명 (1+6 터치 전화기 각 버튼과 1:1 매핑!)
   // =========================================================================
-  const bedRoomLight = createVirtualPointLight(0xffcf88, 1.45, 8.8, 1.35); // ROOM (우물천장 ③)
+  // v15: 침실 4개 영구 고정 슬롯 (헤드보드 3종 스위치 합산 연동 -> 방 이동 중 팝핑 0%!)
+  const bedRoomLight = createVirtualPointLight(0xffcf88, 1.48, 9.0, 1.35);
   bedRoomLight.position.set(2.80, 2.52, -2.35);
 
-  const bedSideLight = createVirtualPointLight(0xffc670, 0.85, 5.2, 1.45); // BEDSIDE (헤드보드 & 침대 스탠드)
-  bedSideLight.position.set(3.10, 1.25, -4.10);
+  const _bedHeadCombined = createVirtualPointLight(0xffc874, 1.25, 5.8, 1.40);
+  _bedHeadCombined.position.set(2.90, 1.12, -4.10);
+  let _bsI = 0.85, _brI = 0.55, _bnI = 0.28;
+  const syncBedHead = () => { _bedHeadCombined.intensity = _bsI * 0.82 + _brI * 0.65 + _bnI * 0.85; };
+  syncBedHead();
+  const bedSideLight = { get intensity() { return _bsI; }, set intensity(v) { _bsI = v; syncBedHead(); } };
+  const bedReadingLight = { get intensity() { return _brI; }, set intensity(v) { _brI = v; syncBedHead(); } };
+  const bedNightLight = { get intensity() { return _bnI; }, set intensity(v) { _bnI = v; syncBedHead(); } };
 
-  const bedNwLampLight = createVirtualPointLight(0xffc777, 0.85, 4.8, 1.45); // LAMP (북서 크리스탈 램프)
+  const bedNwLampLight = createVirtualPointLight(0xffc777, 0.88, 5.0, 1.45);
   bedNwLampLight.position.set(0.66, 1.56, -4.06);
 
-  const bedReadingLight = createVirtualPointLight(0xffd288, 0.55, 3.2, 1.5); // READING (벽부 독서등)
-  bedReadingLight.position.set(1.86, 1.15, -4.25);
-
-  const bedNightLight = createVirtualPointLight(0xffb85c, 0.28, 5.0, 1.5); // NIGHT (침대 하단 무드등)
-  bedNightLight.position.set(2.80, 0.35, -3.50);
-
-  const windowBlue3 = createVirtualPointLight(0x88b0d4, 1.15, 7.6, 1.4); // 통창 ③ 블루아워 창빛 (CH 3·4 연동!)
+  const windowBlue3 = createVirtualPointLight(0x88b0d4, 1.15, 7.8, 1.4);
   windowBlue3.position.set(0.45, 1.65, -2.40);
 
   // 침실 외벽 충돌체 (북벽 · 서벽 · 동벽)

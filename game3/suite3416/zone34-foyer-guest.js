@@ -495,8 +495,7 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
     color: 0xffeec4, emissive: 0xffc668, emissiveIntensity: 0.0
   });
   addBox(0.96, 0.036, 0.032, foyerDoorLightMat, 0, 0.72, -0.024, fMirG, false, false);
-  const foyerMirrorLight = createVirtualPointLight(0xffcb78, 0.0, 4.4);
-  foyerMirrorLight.position.set(7.44, 2.18, Z_DIV - 0.24);
+  let _foyerMirI = 0.0, _foyerHallBase = 1.30;
 
   const vertBanMat = new THREE.MeshStandardMaterial({
     map: tex.foyerBannerVertMap, roughness: 0.78, metalness: 0.0, transparent: true, opacity: 0.94, side: THREE.DoubleSide
@@ -750,13 +749,17 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
   registerInteractable(gEmer, gEmerMeta);
   registerInteractable(gEmerRed, gEmerMeta);
 
-  // 조명
-  const foyerHallLight = createVirtualPointLight(0xffcf84, 1.30, 5.2, 1.4);
-  foyerHallLight.position.set(6.95, 2.42, 5.00);
-  const guestVanityLight = createVirtualPointLight(0xffcf84, 1.35, 4.8, 1.4);
-  guestVanityLight.position.set(6.22, 2.42, 6.45);
-  const guestToiletLight = createVirtualPointLight(0xffcf84, 1.15, 4.2, 1.4);
-  guestToiletLight.position.set(7.62, 2.42, 6.55);
+  // v15: 현관 & 게스트 화장실 2개 영구 고정 슬롯 (이동 중 팝핑 0%!)
+  const _foyerRealLight = createVirtualPointLight(0xffcf84, 1.30, 5.8, 1.35);
+  _foyerRealLight.position.set(7.05, 2.40, 5.05);
+  const foyerHallLight = { get intensity() { return _foyerHallBase; }, set intensity(v) { _foyerHallBase = v; _foyerRealLight.intensity = _foyerHallBase + _foyerMirI * 0.45; } };
+  const foyerMirrorLight = { get intensity() { return _foyerMirI; }, set intensity(v) { _foyerMirI = v; _foyerRealLight.intensity = _foyerHallBase + _foyerMirI * 0.45; } };
+
+  const _guestRealLight = createVirtualPointLight(0xffcf84, 1.48, 5.8, 1.35);
+  _guestRealLight.position.set(6.90, 2.42, 6.50);
+  let _gvI = 1.35, _gtI = 1.15;
+  const guestVanityLight = { get intensity() { return _gvI; }, set intensity(v) { _gvI = v; _guestRealLight.intensity = (_gvI + _gtI) * 0.60; } };
+  const guestToiletLight = { get intensity() { return _gtI; }, set intensity(v) { _gtI = v; _guestRealLight.intensity = (_gvI + _gtI) * 0.60; } };
 
   colliders.push(
     { minX: X_E - 0.10, maxX: X_E + 0.16, minZ: Z_N - 0.3, maxZ: 4.49 },

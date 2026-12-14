@@ -54,11 +54,10 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
   const H_HALL_COFF = 3.12;
   const DOOR_H = 2.28;
 
-  // ★ v14 좌표:
-  //   - 일반 복도 폭 = 1.70m (X = 8.64 .. 10.34) 양방향 동일 유지 (왼쪽 절대 안 넓어짐!)
-  //   - 왼쪽(북쪽) 복도: Z = -29.0까지 대칭 확장 (3414/13 · 3412/11 · 3410/09 · 3408/07 4쌍 룸 + 러그 + 비상구!)
-  //   - 오른쪽(남쪽) 복도: Z = +46.0까지 유지 (3418/17 ~ 3424/23 4쌍 + 넓은 전환구간 + 그랜드 엘베홀 8.0×7.2m!)
-  //   - 모든 서벽 X >= 8.40 엄수 (ZONE 3·4·5 동벽 침범 0%)
+  // ★ v15 좌표:
+  //   - 왼쪽(북쪽) 복도에서 1칸 당김: Z_CORR_N = -22.00 (3쌍: 3414/13 · 3412/11 · 3410/09)
+  //   - 당긴 1칸을 3416호 나와서 바로 오른쪽(남쪽) 서벽에 배치: 3418호 알코브 (Z = 7.40 .. 10.00, X = 8.40)!
+  //   - 그랜드 엘리베이터 홀: 깊이 8.00m × 폭 7.20m × 3.12m 우물천장 (벽 잠식 0% · ▲/▼ 양방향 버튼!)
   const X_W_ALC  = 8.40;
   const X_W_COR  = 8.64;
   const X_E_COR  = 10.34;
@@ -66,10 +65,12 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
   const X_E_WIDE = 11.05;
   const X_HALL_E = 18.34;
 
-  const Z_CORR_N    = -29.00; // ★ 왼쪽(북쪽) 복도 4쌍 룸 대칭 확장! ★
+  const Z_CORR_N    = -22.00; // ★ 왼쪽(북쪽) 1칸 당김! (-29.0 -> -22.0) ★
   const Z_ALC_N     =   3.10;
   const Z_ALC_S     =   5.66;
   const Z_ALC3415_S =   6.26;
+  const Z_R3418_N   =   7.40; // ★ 3416 나와서 오른쪽 신규 방(3418호) 알코브 북단! (게스트 화장실 Z=7.35와 비충돌!) ★
+  const Z_R3418_S   =  10.00; // ★ 3418호 알코브 남단! ★
   const Z_HALL_N    =  10.40;
   const Z_HALL_S    =  17.60;
   const Z_WIDE_S    =  20.60;
@@ -77,8 +78,7 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
 
   const { darkTrimMat, chromeMat } = shell.sharedMats;
 
-  // ★ v14 복도·엘베홀 항시 점등(Always-On) 2800K emissiveMap 셰이딩 ★
-  //   움직일 때마다 PointLight가 켜졌다 꺼졌다 하는 현상 100% 제거 — 전 구간 75m가 처음부터 끝까지 균일하게 켜져 있음!
+  // 2800K 항시 점등(Always-On) emissiveMap 셰이딩 (이동 중 불 켜짐/꺼짐 팝핑 0%!)
   const WARM_LIT = 0xffe4be;
   const makeAlwaysOnUnitMat = (srcTex, emissiveInt, props) => {
     const t = srcTex.clone();
@@ -101,7 +101,7 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
 
   const corrCarpTexN = tex.corridorCarpetMap.clone();
   corrCarpTexN.wrapS = corrCarpTexN.wrapT = THREE.RepeatWrapping;
-  corrCarpTexN.repeat.set(1.8, 28.0);
+  corrCarpTexN.repeat.set(1.8, 24.0);
   corrCarpTexN.needsUpdate = true;
   const corrCarpetMatN = new THREE.MeshStandardMaterial({
     map: corrCarpTexN, emissive: WARM_LIT, emissiveMap: corrCarpTexN, emissiveIntensity: 0.64,
@@ -137,8 +137,8 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
   });
 
   const elevDoorMat = new THREE.MeshStandardMaterial({
-    map: tex.elevatorDoorMap, emissive: 0xffe8c8, emissiveMap: tex.elevatorDoorMap, emissiveIntensity: 0.42,
-    roughness: 0.24, metalness: 0.82, envMapIntensity: 1.25
+    map: tex.elevatorDoorMap, emissive: 0xffe8c8, emissiveMap: tex.elevatorDoorMap, emissiveIntensity: 0.48,
+    roughness: 0.24, metalness: 0.80, envMapIntensity: 1.25
   });
   const doorExtMat = new THREE.MeshStandardMaterial({
     map: tex.door3416ExtMap, emissive: 0xffe0b8, emissiveMap: tex.door3416ExtMap, emissiveIntensity: 0.58,
@@ -184,6 +184,19 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
   const sharedPlaqueFace = new THREE.PlaneGeometry(0.20, 0.16);
   const sharedBellPlate = new THREE.BoxGeometry(0.020, 0.11, 0.11);
 
+  // 삼각형 ▲ / ▼ 엘리베이터 호출 버튼 지오메트리
+  const makeTriGeom = (up = true) => {
+    const s = new THREE.Shape();
+    if (up) {
+      s.moveTo(0, 0.019); s.lineTo(-0.017, -0.013); s.lineTo(0.017, -0.013); s.closePath();
+    } else {
+      s.moveTo(0, -0.019); s.lineTo(0.017, 0.013); s.lineTo(-0.017, 0.013); s.closePath();
+    }
+    return new THREE.ShapeGeometry(s);
+  };
+  const upTriGeom = makeTriGeom(true);
+  const downTriGeom = makeTriGeom(false);
+
   function addBox(w, h, d, mat, x, y, z, parent = z6Group, cast = false, recv = true) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
     m.position.set(x, y, z);
@@ -211,9 +224,8 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
   }
 
   // =========================================================================
-  // 1. 75m 34층 호텔 복도 바닥 · 러너 러그 13장 · 우물천장 & 항시 점등 간접등
+  // 1. 34층 호텔 복도 바닥 · 러너 러그 · 우물천장 & 항시 점등 간접등
   // =========================================================================
-  // 북측 + 중앙 복도 바닥/천장 (Z = -29.00 .. +17.60, 정확히 폭 2.24m, 중앙 X=9.49!)
   const northLen = Z_HALL_S - Z_CORR_N;
   const northMidZ = (Z_HALL_S + Z_CORR_N) / 2;
   const cFloorN = new THREE.Mesh(new THREE.PlaneGeometry(2.24, northLen), corrCarpetMatN);
@@ -227,7 +239,6 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
   cCeilN.position.set(9.49, H_COFF, northMidZ);
   z6Group.add(cCeilN);
 
-  // 남측 전환구간 + 남쪽 대장정 복도 바닥/천장 (Z = +17.60 .. +46.00)
   const southLen = Z_CORR_S - Z_HALL_S;
   const southMidZ = (Z_CORR_S + Z_HALL_S) / 2;
   const cFloorS = new THREE.Mesh(new THREE.PlaneGeometry(2.74, southLen), corrCarpetMatS);
@@ -241,15 +252,14 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
   cCeilS.position.set(9.74, H_COFF, southMidZ);
   z6Group.add(cCeilS);
 
-  // 전 복도 75m 구간 동양 물결·꽃 패턴 러너 러그 13장 (왼쪽 5장 + 3416 앞 + 홀 앞 + 오른쪽 6장!)
-  [-26.5, -19.8, -12.8, -5.8, -0.6, 4.90, 8.40, 14.00, 19.00, 23.6, 29.8, 36.0, 42.2].forEach((rz) => {
+  // 전 복도 동양 물결·꽃 패턴 러너 러그 12장
+  [-19.2, -12.6, -5.8, -0.6, 4.90, 8.65, 14.00, 19.00, 23.6, 29.8, 36.0, 42.2].forEach((rz) => {
     const rug = new THREE.Mesh(sharedRugPlane, corrRugMat);
     rug.rotation.x = -Math.PI / 2;
     rug.position.set(rz >= 17.6 && rz <= 20.4 ? 9.68 : 9.49, 0.006, rz);
     z6Group.add(rug);
   });
 
-  // 복도 양측 하강 몰딩 & 밝은 선형 간접등 슬롯 (서측 소핏 X=8.36..8.72로 3416 문 상단 단차 완전 밀폐!)
   const addCorridorCoveSegment = (z1, z2, eastOpen = false) => {
     const len = z2 - z1, zc = (z1 + z2) / 2;
     addBox(0.38, H_COFF - H_SOFFIT, len, ceilMat, 8.54, H_SOFFIT + 0.11, zc, z6Group, false, false);
@@ -263,8 +273,7 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
   addCorridorCoveSegment(Z_HALL_N, Z_WIDE_S, true);
   addCorridorCoveSegment(Z_WIDE_S, Z_CORR_S, false);
 
-  // 구역별 가로 천장 보 (좌·우 대칭 우물천장 베이 리듬!)
-  [-25.4, -18.4, -11.4, -4.4, -0.8, 3.10, 6.26, Z_HALL_N, Z_HALL_S, Z_WIDE_S, 25.4, 31.8, 38.2, 43.8].forEach((bz) => {
+  [-18.4, -11.4, -4.4, -0.8, 3.10, 6.26, Z_R3418_S, Z_HALL_S, Z_WIDE_S, 25.4, 31.8, 38.2, 43.8].forEach((bz) => {
     addBox(1.86, H_COFF - H_SOFFIT, 0.24, ceilMat, 9.49, H_SOFFIT + 0.11, bz, z6Group, false, false);
   });
 
@@ -280,7 +289,7 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
   addBox(0.06, 0.03, Z_HALL_S - Z_HALL_N - 0.2, coveGlowMat, X_E_COR + 0.08, H_SOFFIT + 0.02, (Z_HALL_N + Z_HALL_S) / 2, z6Group, false, false);
 
   // =========================================================================
-  // 2. 양측 75m 복도 벽면 — 왼쪽(북쪽) 4쌍 룸(3414/13~3408/07) + 3416/3415 + 오른쪽(남쪽) 4쌍 룸(3418/17~3424/23)!
+  // 2. 양측 복도 벽면 — ★ 왼쪽(북쪽) 1칸 당김(3쌍: 3414/13~3410/09) + 3416호 바로 오른쪽에 3418호 알코브 배치! ★
   // =========================================================================
   function buildRoomPlaqueSet(roomNum, wallX, zPos, faceDirX, interactive = false) {
     const g = new THREE.Group();
@@ -369,27 +378,28 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
     });
   }
 
-  // [서벽: 왼쪽(북쪽) 4쌍(3414~3408) + 3416 + 오른쪽(남쪽) 4쌍(3418~3424) 대칭 구성!]
+  // [서벽: 왼쪽(북쪽) 1칸 당김(3414, 3412, 3410 3칸) + 3416 + ★3416 바로 오른쪽 3418호(Z=7.40..10.00)!★ + 남쪽 4칸(3420~3426)!]
   buildCorridorWallRun("west", [
-    { type: "flat",   z1: Z_CORR_N, z2: -24.4 },
-    { type: "alcove", z1: -24.4,    z2: -21.8, room: 3408 },
-    { type: "flat",   z1: -21.8,    z2: -17.4 },
-    { type: "alcove", z1: -17.4,    z2: -14.8, room: 3410 },
-    { type: "flat",   z1: -14.8,    z2: -10.4 },
-    { type: "alcove", z1: -10.4,    z2: -7.8,  room: 3412 },
-    { type: "flat",   z1: -7.8,     z2: -3.4 },
-    { type: "alcove", z1: -3.4,     z2: -1.0,  room: 3414, interactive: true },
-    { type: "flat",   z1: -1.0,     z2: Z_ALC_N },
+    { type: "flat",   z1: Z_CORR_N,  z2: -17.4 },
+    { type: "alcove", z1: -17.4,     z2: -14.8, room: 3410 },
+    { type: "flat",   z1: -14.8,     z2: -10.4 },
+    { type: "alcove", z1: -10.4,     z2: -7.8,  room: 3412 },
+    { type: "flat",   z1: -7.8,      z2: -3.4 },
+    { type: "alcove", z1: -3.4,      z2: -1.0,  room: 3414, interactive: true },
+    { type: "flat",   z1: -1.0,      z2: Z_ALC_N },
     // (3416 알코브 Z_ALC_N=3.10 .. Z_ALC_S=5.66 별도 정밀 배치)
-    { type: "flat",   z1: Z_ALC_S,  z2: 22.4 },
-    { type: "alcove", z1: 22.4,     z2: 25.0,  room: 3418, interactive: true },
-    { type: "flat",   z1: 25.0,     z2: 29.2 },
-    { type: "alcove", z1: 29.2,     z2: 31.8,  room: 3420 },
-    { type: "flat",   z1: 31.8,     z2: 36.0 },
-    { type: "alcove", z1: 36.0,     z2: 38.6,  room: 3422 },
-    { type: "flat",   z1: 38.6,     z2: 42.2 },
-    { type: "alcove", z1: 42.2,     z2: 44.8,  room: 3424 },
-    { type: "flat",   z1: 44.8,     z2: Z_CORR_S }
+    { type: "flat",   z1: Z_ALC_S,   z2: Z_R3418_N },
+    // ★ 3416호 나와서 바로 오른쪽(남쪽) 신규 방 3418호 알코브! (Z = 7.40 .. 10.00) ★
+    { type: "alcove", z1: Z_R3418_N, z2: Z_R3418_S, room: 3418, interactive: true },
+    { type: "flat",   z1: Z_R3418_S, z2: 22.4 },
+    { type: "alcove", z1: 22.4,      z2: 25.0,  room: 3420, interactive: true },
+    { type: "flat",   z1: 25.0,      z2: 29.2 },
+    { type: "alcove", z1: 29.2,      z2: 31.8,  room: 3422 },
+    { type: "flat",   z1: 31.8,      z2: 36.0 },
+    { type: "alcove", z1: 36.0,      z2: 38.6,  room: 3424 },
+    { type: "flat",   z1: 38.6,      z2: 42.2 },
+    { type: "alcove", z1: 42.2,      z2: 44.8,  room: 3426 },
+    { type: "flat",   z1: 44.8,      z2: Z_CORR_S }
   ]);
 
   // 3416호 알코브 (Z = 3.10..5.66, X >= 8.40 엄수!)
@@ -405,11 +415,9 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
   addBox(0.05, 0.06, 1.10, darkTrimMat, X_W_ALC + 0.02, DOOR_H + 0.02, 5.00);
   buildRoomPlaqueSet(3416, X_W_ALC + 0.03, 4.20, +1, true);
 
-  // [동벽: 왼쪽(북쪽) 4쌍(3413~3407) + 3415 + 그랜드 엘베홀 + 넓은 전환구간 + 오른쪽(남쪽) 4쌍(3417~3423)!]
+  // [동벽: 왼쪽(북쪽) 1칸 당김(3413, 3411, 3409 3칸) + 3415 + 그랜드 엘베홀 + 넓은 전환구간 + 남쪽 4칸(3417~3423)!]
   buildCorridorWallRun("east", [
-    { type: "flat",   z1: Z_CORR_N,    z2: -24.4 },
-    { type: "alcove", z1: -24.4,       z2: -21.8, room: 3407 },
-    { type: "flat",   z1: -21.8,       z2: -17.4 },
+    { type: "flat",   z1: Z_CORR_N,    z2: -17.4 },
     { type: "alcove", z1: -17.4,       z2: -14.8, room: 3409 },
     { type: "flat",   z1: -14.8,       z2: -10.4 },
     { type: "alcove", z1: -10.4,       z2: -7.8,  room: 3411 },
@@ -441,11 +449,10 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
   addBox(0.96, 2.18, 0.05, darkWoodMat, 9.49, 1.09, Z_CORR_N + 0.03);
   addBox(0.96, 2.18, 0.05, darkWoodMat, 9.49, 1.09, Z_CORR_S - 0.03);
 
-  // 전 복도 좌·우 대칭 청록 비상유도등 (바닥 & 천장)
-  [-20.5, -6.5, 1.40, 27.0, 40.0].forEach((ez) => {
+  [-13.0, -6.0, 1.40, 27.0, 40.0].forEach((ez) => {
     addBox(0.022, 0.22, 0.14, cyanExitMat, X_E_COR - 0.012, 0.36, ez, z6Group, false, false);
   });
-  [-19.5, -6.0, 10.15, 26.2, 39.6].forEach((cz) => {
+  [-12.5, -5.5, 10.15, 26.2, 39.6].forEach((cz) => {
     addBox(0.04, 0.16, 0.28, cyanExitMat, X_E_COR - 0.02, 2.36, cz, z6Group, false, false);
   });
   // 남측 동벽 (Z = 8.65) 빨간 발신기 & 매립 소화전 함
@@ -460,7 +467,7 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
   });
 
   // =========================================================================
-  // 3. 그랜드 대리석 엘리베이터 홀 (깊이 8.00m × 폭 7.20m × 3.12m 우물천장 — 항시 점등!)
+  // 3. 그랜드 대리석 엘리베이터 홀 (깊이 8.00m × 폭 7.20m × 3.12m 우물천장)
   // =========================================================================
   const hallW = X_HALL_E - X_E_COR;
   const hallD = Z_HALL_S - Z_HALL_N;
@@ -511,6 +518,7 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
     addRounded(0.18, tall, 0.18, 0.012, amberLampMat, 0, 0.12 + tall / 2, 0, lg, false, false);
   }
 
+  // 입구 북/남 크림 스톤 2×3 기둥 (X = 10.34 .. 11.82)
   addTiledWall(1.30, H, 0.18, creamStoneMat, 11.08, H / 2, Z_HALL_N + 0.09, 0.78, 0.72);
   addTiledWall(0.14, H, 0.24, zebrawoodMat, 10.41, H / 2, Z_HALL_N + 0.10, 0.9, 0.5);
   addTiledWall(0.14, H, 0.24, zebrawoodMat, 11.75, H / 2, Z_HALL_N + 0.10, 0.9, 0.5);
@@ -519,6 +527,7 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
   addTiledWall(0.14, H, 0.24, zebrawoodMat, 10.41, H / 2, Z_HALL_S - 0.10, 0.9, 0.5);
   addTiledWall(0.14, H, 0.24, zebrawoodMat, 11.75, H / 2, Z_HALL_S - 0.10, 0.9, 0.5);
 
+  // 남측 홀 입구 제브라우 콘솔 + 앰버 램프 + 하우스 전화기
   addTiledWall(0.72, H, 0.14, zebrawoodMat, 10.70, H / 2, Z_HALL_S + 0.07, 0.85, 0.5);
   addTiledWall(0.08, H, 1.35, zebrawoodMat, X_E_WIDE + 0.02, H / 2, 18.28, 0.85, 0.5);
   addBox(0.025, 0.44, 0.46, steelMat, X_E_WIDE - 0.03, 1.48, 18.55, z6Group, false, false);
@@ -533,34 +542,41 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
   });
   colliders.push({ minX: X_E_WIDE - 0.52, maxX: X_E_WIDE + 0.05, minZ: Z_HALL_S, maxZ: 18.88 });
 
-  // 4기 엘리베이터
+  // =========================================================================
+  // 4. ★ 4기 엘리베이터 — 벽 잠식 100% 제거(샤프트 완전 개방 + 전 기체 캐빈!) + ▲(위로) & ▼(아래로) 양방향 호출 버튼! ★
+  // =========================================================================
   const elevatorDoors = [];
-  let elevCalled = false;
+  let elevDownOpen = false;
+  let elevUpOpen = false;
+  const upLedMats = [];
+  const downLedMats = [];
 
   function buildElevatorBank(wallZ, faceDirZ, bankId) {
-    addTiledWall(hallW, H, 0.14, zebrawoodMat, hallMidX, H / 2, wallZ - faceDirZ * 0.09, 0.85, 0.5);
+    // ★ v15 핵심: 엘리베이터 샤프트를 가로막던 통짜 뒷벽 삭제! 동측 코너 패널만 정확히 분리 배치! ★
     addTiledWall(1.08, H, 0.18, creamStoneMat, 17.80, H / 2, wallZ, 0.80, 0.72);
     addTiledWall(0.68, H, 0.22, zebrawoodMat, 16.92, H / 2, wallZ, 0.85, 0.5);
 
     [12.64, 15.74].forEach((ex, idx) => {
       const ew = 1.16, eh = 2.26;
-      addBox(0.26, eh + 0.22, 0.28, blackMarbleMat, ex - ew / 2 - 0.13, (eh + 0.22) / 2, wallZ + faceDirZ * 0.04);
-      addBox(0.26, eh + 0.22, 0.28, blackMarbleMat, ex + ew / 2 + 0.13, (eh + 0.22) / 2, wallZ + faceDirZ * 0.04);
-      addBox(ew + 0.52, 0.22, 0.28, blackMarbleMat, ex, eh + 0.11, wallZ + faceDirZ * 0.04);
+      // 블랙 마퀴나 대리석 포탈 (깊이 0.26m, Z = wallZ-0.09..wallZ+0.17) + 상단 제브라우 마감(y=2.48..H)!
+      addBox(0.26, eh + 0.22, 0.26, blackMarbleMat, ex - ew / 2 - 0.13, (eh + 0.22) / 2, wallZ + faceDirZ * 0.04);
+      addBox(0.26, eh + 0.22, 0.26, blackMarbleMat, ex + ew / 2 + 0.13, (eh + 0.22) / 2, wallZ + faceDirZ * 0.04);
+      addBox(ew + 0.52, 0.22, 0.26, blackMarbleMat, ex, eh + 0.11, wallZ + faceDirZ * 0.04);
+      addTiledWall(ew + 0.52, H - (eh + 0.22), 0.22, zebrawoodMat, ex, eh + 0.22 + (H - (eh + 0.22)) / 2, wallZ + faceDirZ * 0.03, 0.85, 0.5);
 
-      if (bankId === "north" && idx === 0) {
-        const cabDepth = 1.30;
-        const cabZ = wallZ - faceDirZ * (cabDepth / 2 + 0.08);
-        const cabWallMat = new THREE.MeshStandardMaterial({ color: 0x4b3626, roughness: 0.42, metalness: 0.15, emissive: 0x3b2818, emissiveIntensity: 0.55 });
-        addBox(ew, 0.04, cabDepth, hallMarbleMat, ex, 0.02, cabZ, z6Group, false, true);
-        addBox(ew, 0.04, cabDepth, ceilMat, ex, eh - 0.02, cabZ, z6Group, false, false);
-        addBox(ew, eh, 0.05, cabWallMat, ex, eh / 2, wallZ - faceDirZ * (cabDepth + 0.07), z6Group, false, true);
-        addBox(0.05, eh, cabDepth, cabWallMat, ex - ew / 2 + 0.02, eh / 2, cabZ, z6Group, false, true);
-        addBox(0.05, eh, cabDepth, cabWallMat, ex + ew / 2 - 0.02, eh / 2, cabZ, z6Group, false, true);
-        addBox(0.70, 0.02, 0.65, coveGlowMat, ex, eh - 0.05, cabZ, z6Group, false, false);
-        addBox(0.03, 0.38, 0.14, brassMat, ex + ew / 2 - 0.05, 1.15, wallZ - faceDirZ * 0.38, z6Group, false, false);
-      }
+      // ★ 모든 4기 엘리베이터 내부 캐빈 완성 (문이 열리면 100% 실제 내부가 보임 — 가로막는 벽 0%!) ★
+      const cabDepth = 1.32;
+      const cabZ = wallZ - faceDirZ * (cabDepth / 2 + 0.08);
+      const cabWallMat = new THREE.MeshStandardMaterial({ color: 0x4b3626, roughness: 0.42, metalness: 0.15, emissive: 0x3b2818, emissiveIntensity: 0.55 });
+      addBox(ew, 0.04, cabDepth, hallMarbleMat, ex, 0.02, cabZ, z6Group, false, true);
+      addBox(ew, 0.04, cabDepth, ceilMat, ex, eh - 0.02, cabZ, z6Group, false, false);
+      addBox(ew, eh, 0.05, cabWallMat, ex, eh / 2, wallZ - faceDirZ * (cabDepth + 0.07), z6Group, false, true);
+      addBox(0.05, eh, cabDepth, cabWallMat, ex - ew / 2 + 0.02, eh / 2, cabZ, z6Group, false, true);
+      addBox(0.05, eh, cabDepth, cabWallMat, ex + ew / 2 - 0.02, eh / 2, cabZ, z6Group, false, true);
+      addBox(0.70, 0.02, 0.65, coveGlowMat, ex, eh - 0.05, cabZ, z6Group, false, false);
+      addBox(0.03, 0.38, 0.14, brassMat, ex + ew / 2 - 0.05, 1.15, wallZ - faceDirZ * 0.38, z6Group, false, false);
 
+      // 에칭 스테인리스 슬라이딩 도어 (블랙 대리석 포탈 안쪽 Z = wallZ - faceDirZ * 0.02 -> 앞뒤 완전히 깨끗!)
       const leafW = ew / 2;
       const lGeom = new THREE.PlaneGeometry(leafW, eh);
       const rGeom = new THREE.PlaneGeometry(leafW, eh);
@@ -570,13 +586,14 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
       const rMesh = new THREE.Mesh(rGeom, elevDoorMat);
       const rotY = faceDirZ > 0 ? 0 : Math.PI;
       lMesh.rotation.y = rotY; rMesh.rotation.y = rotY;
-      lMesh.position.set(ex - leafW / 2, eh / 2, wallZ - faceDirZ * 0.04);
-      rMesh.position.set(ex + leafW / 2, eh / 2, wallZ - faceDirZ * 0.04);
+      lMesh.position.set(ex - leafW / 2, eh / 2, wallZ - faceDirZ * 0.02);
+      rMesh.position.set(ex + leafW / 2, eh / 2, wallZ - faceDirZ * 0.02);
       z6Group.add(lMesh, rMesh);
 
       elevatorDoors.push({ id: `${bankId}_${idx}`, lMesh, rMesh, ex, leafW, open: 0, target: 0 });
     });
 
+    // 중앙 1.42m 제브라우 피어 (벽부등 · 크레스트 · 방향등 4개 · ★▲ 위로 & ▼ 아래로 호출 패널!★)
     const midPierX = 14.19;
     addTiledWall(1.42, H, 0.22, zebrawoodMat, midPierX, H / 2, wallZ + faceDirZ * 0.03, 0.85, 0.5);
     addBox(0.42, 0.32, 0.12, new THREE.MeshBasicMaterial({ color: 0xffe8b4 }), midPierX, 1.98, wallZ + faceDirZ * 0.16, z6Group, false, false);
@@ -594,34 +611,69 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
     });
     addBox(0.64, 0.008, 0.34, beigeBenchMat, midPierX, 0.005, wallZ + faceDirZ * 0.50, z6Group, false, true);
 
-    const callBtn = addBox(0.13, 0.30, 0.030, brassMat, midPierX, 1.22, wallZ + faceDirZ * 0.15);
-    const callLed = new THREE.Mesh(new THREE.CircleGeometry(0.018, 20), new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
-    callLed.rotation.y = faceDirZ > 0 ? 0 : Math.PI;
-    callLed.position.set(midPierX, 1.18, wallZ + faceDirZ * 0.168);
-    z6Group.add(callLed);
+    // ★ v15 양방향 황동 호출 패널: 상단 ▲(위로 / 35F~) + 하단 ▼(아래로 / 1F 로비) 독립 버튼! ★
+    const panelZ = wallZ + faceDirZ * 0.15;
+    addBox(0.14, 0.36, 0.026, brassMat, midPierX, 1.22, panelZ);
 
-    const elevMeta = {
-      id: `elev_call_${bankId}`,
-      getPrompt: () => elevCalled ? "34층 엘리베이터 문 닫기" : "34층 엘리베이터 호출 버튼 누르기 (▼ 1F 로비)",
+    const upLedMat = new THREE.MeshBasicMaterial({ color: 0xfde68a });
+    const downLedMat = new THREE.MeshBasicMaterial({ color: 0xfde68a });
+    upLedMats.push(upLedMat);
+    downLedMats.push(downLedMat);
+
+    // 상단 ▲ (위로 가는 버튼)
+    const upBtnBox = addBox(0.075, 0.095, 0.014, darkWoodMat, midPierX, 1.295, panelZ + faceDirZ * 0.015);
+    const upTri = new THREE.Mesh(upTriGeom, upLedMat);
+    upTri.rotation.y = faceDirZ > 0 ? 0 : Math.PI;
+    upTri.position.set(midPierX, 1.295, panelZ + faceDirZ * 0.024);
+    z6Group.add(upTri);
+
+    // 하단 ▼ (아래로 가는 버튼)
+    const downBtnBox = addBox(0.075, 0.095, 0.014, darkWoodMat, midPierX, 1.145, panelZ + faceDirZ * 0.015);
+    const downTri = new THREE.Mesh(downTriGeom, downLedMat);
+    downTri.rotation.y = faceDirZ > 0 ? 0 : Math.PI;
+    downTri.position.set(midPierX, 1.145, panelZ + faceDirZ * 0.024);
+    z6Group.add(downTri);
+
+    const upMeta = {
+      id: `elev_call_up_${bankId}`,
+      getPrompt: () => elevUpOpen ? "▲ 상행 엘리베이터 문 닫기" : "▲ 위로 가는 엘리베이터 호출 (35F~ 상층)",
       onInteract: () => {
-        elevCalled = !elevCalled;
-        if (elevatorDoors[0]) elevatorDoors[0].target = elevCalled ? 0.88 : 0.0;
+        elevUpOpen = !elevUpOpen;
+        if (elevatorDoors[1]) elevatorDoors[1].target = elevUpOpen ? 0.88 : 0.0;
+        upLedMats.forEach((m) => m.color.setHex(elevUpOpen ? 0x38bdf8 : 0xfde68a));
         return {
           sfx: "chime",
-          toast: elevCalled
-            ? "🛗 [34층 엘리베이터 도착] 띵— ♪ 북측 1번 엘리베이터 문이 열리며 내부가 보입니다!"
-            : "🛗 1번 엘리베이터 문이 닫힙니다."
+          toast: elevUpOpen
+            ? "🛗 [▲ 상행 호출] 띵— ♪ 북측 2번 엘리베이터(35F~ 상층행) 문이 열립니다!"
+            : "🛗 2번 엘리베이터(상행) 문이 닫힙니다."
         };
       }
     };
-    registerInteractable(callBtn, elevMeta);
-    registerInteractable(callLed, elevMeta);
+    const downMeta = {
+      id: `elev_call_down_${bankId}`,
+      getPrompt: () => elevDownOpen ? "▼ 하행 엘리베이터 문 닫기" : "▼ 아래로 가는 엘리베이터 호출 (1F 로비)",
+      onInteract: () => {
+        elevDownOpen = !elevDownOpen;
+        if (elevatorDoors[0]) elevatorDoors[0].target = elevDownOpen ? 0.88 : 0.0;
+        downLedMats.forEach((m) => m.color.setHex(elevDownOpen ? 0xf97316 : 0xfde68a));
+        return {
+          sfx: "chime",
+          toast: elevDownOpen
+            ? "🛗 [▼ 하행 호출] 띵— ♪ 북측 1번 엘리베이터(1F 로비행) 문이 열립니다!"
+            : "🛗 1번 엘리베이터(하행) 문이 닫힙니다."
+        };
+      }
+    };
+    registerInteractable(upBtnBox, upMeta);
+    registerInteractable(upTri, upMeta);
+    registerInteractable(downBtnBox, downMeta);
+    registerInteractable(downTri, downMeta);
   }
 
   buildElevatorBank(Z_HALL_N, +1, "north");
   buildElevatorBank(Z_HALL_S, -1, "south");
 
-  // 동쪽 끝벽 (X = 18.34): 4.80m 대형 실시간 거울(maxDist 24m -> 복도에서도 안 멈춤!) + 3.20m 벤치 + 앰버 램프 2개!
+  // 동쪽 끝벽 (X = 18.34): 4.80m 대형 실시간 거울 + 3.20m 벤치 + 앰버 램프 2개
   addTiledWall(0.14, H, hallD + 0.2, corrWallMat, X_HALL_E + 0.07, H / 2, hallMidZ);
   addBox(0.02, 0.10, hallD, darkTrimMat, X_HALL_E - 0.01, 0.05, hallMidZ);
   addBox(0.048, 1.24, 5.02, darkTrimMat, X_HALL_E - 0.02, 1.90, hallMidZ);
@@ -641,11 +693,13 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
   colliders.push({ minX: 17.52, maxX: X_HALL_E + 0.2, minZ: Z_HALL_N, maxZ: Z_HALL_S });
 
   // =========================================================================
-  // 4. 외벽 충돌체 (모든 서벽 X >= 8.40 엄수 · 복도 PointLight 0개로 이동 중 깜빡임/점등 팝핑 완전 제거!)
+  // 5. 외벽 충돌체 (3418호 알코브 Z=7.40..10.00 오목하게 개방 + 모든 서벽 X >= 8.40 엄수!)
   // =========================================================================
   colliders.push(
     { minX: 8.40, maxX: X_W_COR + 0.04, minZ: Z_CORR_N - 0.3, maxZ: Z_ALC_N + 0.04 },
-    { minX: 8.40, maxX: X_W_COR + 0.04, minZ: Z_ALC_S - 0.04, maxZ: Z_CORR_S + 0.3 },
+    { minX: 8.40, maxX: X_W_COR + 0.04, minZ: Z_ALC_S - 0.04, maxZ: Z_R3418_N + 0.04 },
+    { minX: 8.40, maxX: X_W_ALC + 0.04, minZ: Z_R3418_N,      maxZ: Z_R3418_S }, // 3418호 알코브 안쪽까지 접근 가능!
+    { minX: 8.40, maxX: X_W_COR + 0.04, minZ: Z_R3418_S - 0.04, maxZ: Z_CORR_S + 0.3 },
     { minX: X_E_COR - 0.04, maxX: X_E_ALC + 0.4, minZ: Z_CORR_N - 0.3, maxZ: Z_ALC_N + 0.04 },
     { minX: X_E_ALC - 0.04, maxX: X_E_ALC + 0.4, minZ: Z_ALC_N, maxZ: Z_ALC3415_S },
     { minX: X_E_COR - 0.04, maxX: X_E_ALC + 0.4, minZ: Z_ALC3415_S - 0.04, maxZ: Z_HALL_N + 0.22 },

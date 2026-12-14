@@ -311,25 +311,26 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
   roundG.add(rtFoot);
 
   // =========================================================================
-  // 4. 북쪽 작업존 — v10 실측 높이 0.93m 흰 큰 작업 테이블(0.88m 대리석 장보다 높게!) · 의자 3개 · 블랙 데스크(하단 깔끔 개방) · 바스툴
+  // 4. 북쪽 작업존 — v15 통로 완전 개방! (큰박스 옆 1.02m 통로 & 흰 큰 책상↔뒤 의자 3개 사이 0.86m 통로 확보!)
   // =========================================================================
-  addContactShadow(2.90, 1.88, 2.55, 1.18);
-  addBox(2.38, 0.048, 0.96, darkWoodMat, 2.90, 0.892, 1.88);
-  addRounded(2.40, 0.024, 0.98, 0.008, clothIvoryMat, 2.90, 0.918, 1.88); // 상판 최상면 = 0.930m!
-  addBox(0.02, 0.24, 0.98, clothIvoryMat, 1.70, 0.80, 1.88);
-  addBox(0.02, 0.24, 0.98, clothIvoryMat, 4.10, 0.80, 1.88);
-  addBox(2.40, 0.14, 0.02, clothIvoryMat, 2.90, 0.85, 1.39);
-  addBox(2.40, 0.14, 0.02, clothIvoryMat, 2.90, 0.85, 2.37);
-  [[1.80, 1.46], [1.80, 2.30], [4.00, 1.46], [4.00, 2.30]].forEach(([lx, lz]) => {
+  addContactShadow(3.04, 2.08, 2.50, 1.14);
+  addBox(2.34, 0.048, 0.94, darkWoodMat, 3.04, 0.892, 2.08);
+  addRounded(2.36, 0.024, 0.96, 0.008, clothIvoryMat, 3.04, 0.918, 2.08); // 상판 최상면 = 0.930m!
+  addBox(0.02, 0.24, 0.96, clothIvoryMat, 1.86, 0.80, 2.08);
+  addBox(0.02, 0.24, 0.96, clothIvoryMat, 4.22, 0.80, 2.08);
+  addBox(2.36, 0.14, 0.02, clothIvoryMat, 3.04, 0.85, 1.60);
+  addBox(2.36, 0.14, 0.02, clothIvoryMat, 3.04, 0.85, 2.56);
+  [[1.96, 1.68], [1.96, 2.48], [4.12, 1.68], [4.12, 2.48]].forEach(([lx, lz]) => {
     addBox(0.052, 0.87, 0.052, chromeMat, lx, 0.435, lz);
   });
-  colliders.push({ minX: 1.66, maxX: 4.14, minZ: 1.36, maxZ: 2.40 });
+  colliders.push({ minX: 1.84, maxX: 4.24, minZ: 1.58, maxZ: 2.58 });
 
-  [1.96, 2.76, 3.56].forEach((cx) => {
+  // 북벽 밀착 벨벳 의자 3개 (Z = 0.44 -> 앞 흰 큰 책상(Z=1.58)과 사이 0.86m 넓은 보행 통로!)
+  [2.06, 2.86, 3.66].forEach((cx) => {
     const cg = new THREE.Group();
-    cg.position.set(cx, 0, 0.66);
+    cg.position.set(cx, 0, 0.44);
     coreGroup.add(cg);
-    addContactShadow(cx, 0.66, 0.62, 0.60);
+    addContactShadow(cx, 0.44, 0.60, 0.56);
     addRounded(0.48, 0.085, 0.46, 0.030, velvetChairMat, 0, 0.44, 0, cg);
     addRounded(0.48, 0.42, 0.075, 0.030, velvetChairMat, 0, 0.70, -0.21, cg);
     addBox(0.038, 0.21, 0.42, darkWoodMat, -0.23, 0.55, 0, cg);
@@ -338,7 +339,7 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
       addBox(0.036, 0.43, 0.036, darkWoodMat, lx, 0.215, lz, cg);
     });
   });
-  colliders.push({ minX: 1.64, maxX: 3.88, minZ: 0.34, maxZ: 0.98 });
+  colliders.push({ minX: 1.74, maxX: 3.98, minZ: 0.16, maxZ: 0.72 });
 
   // v4 실측 원복 블랙 데스크: 돌출 기둥(x=0..0.46)에 나란히 남북 방향 밀착 (w=0.74 × d=1.42)!
   // 위치: x=0.88 (0.51..1.25), z=3.70 (2.99..4.41) — 남단 서랍장 · 북단 우분투 모니터 · 동쪽 사무용 의자!
@@ -354,7 +355,7 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
 
   // 블랙 메쉬 사무용 의자 (데스크 동쪽 앞, x=1.68, z=3.54 — 서쪽 데스크/모니터 바라봄)
   const offChairG = new THREE.Group();
-  offChairG.position.set(1.68, 0, 3.54);
+  offChairG.position.set(1.68, 0, 3.68);
   offChairG.rotation.y = -Math.PI * 0.55;
   coreGroup.add(offChairG);
   const meshBlkMat = new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.74, metalness: 0.05, envMapIntensity: 0.25 });
@@ -373,7 +374,7 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
   addRounded(0.26, 0.13, 0.05, 0.022, meshBlkMat, 0, 1.09, -0.21, offChairG);
   addRounded(0.055, 0.038, 0.26, 0.015, meshBlkMat, -0.27, 0.65, 0, offChairG);
   addRounded(0.055, 0.038, 0.26, 0.015, meshBlkMat, 0.27, 0.65, 0, offChairG);
-  colliders.push({ minX: 1.40, maxX: 1.96, minZ: 3.26, maxZ: 3.82 });
+  colliders.push({ minX: 1.42, maxX: 1.94, minZ: 3.42, maxZ: 3.94 });
 
   // 흰색 튤립 회전 바스툴
   const stoolG = new THREE.Group();

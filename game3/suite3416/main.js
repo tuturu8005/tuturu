@@ -91,7 +91,7 @@ function updateCameraProjection() {
 // 2. 고정 6슬롯 GPU 조명 풀 초기화 + 메인룸 가상 조명 8개 (실제 PointLight는 씬 전체 단 6개 고정!)
 initLightPool(scene);
 
-const hemi = new THREE.HemisphereLight(0xffe9c7, 0x3a2e25, 0.82);
+const hemi = new THREE.HemisphereLight(0xffe9c7, 0x3f3329, 0.90);
 scene.add(hemi);
 
 const keyShadow = new THREE.DirectionalLight(0xffdba8, 0.92);
@@ -110,18 +110,23 @@ keyShadow.shadow.normalBias = 0.035;
 keyShadow.shadow.radius = 2.2;
 scene.add(keyShadow, keyShadow.target);
 
-const coffer1 = createVirtualPointLight(0xffcf88, 1.55, 9.0, 1.35); coffer1.position.set(2.82, 2.52, 2.25);
-const coffer2 = createVirtualPointLight(0xffce84, 1.65, 9.5, 1.35); coffer2.position.set(2.82, 2.52, 6.15);
-const chandelierLight = createVirtualPointLight(0xffc36b, 1.20, 6.2, 1.45); chandelierLight.position.set(2.86, 2.26, 2.22);
-const alcoveSpot = createVirtualPointLight(0xffc873, 0.85, 4.2, 1.5); alcoveSpot.position.set(5.40, 2.10, 1.75);
-const slitGlow = createVirtualPointLight(0xffcb78, 0.55, 3.6, 1.5); slitGlow.position.set(5.15, 2.58, 1.75);
-const swLamp = createVirtualPointLight(0xffc777, 0.85, 4.5, 1.5); swLamp.position.set(0.42, 1.56, 7.36);
-const windowBlue1 = createVirtualPointLight(0x88b0d4, 1.05, 7.2, 1.4); windowBlue1.position.set(0.45, 1.65, 1.65);
-const windowBlue2 = createVirtualPointLight(0x88b0d4, 1.25, 8.2, 1.4); windowBlue2.position.set(0.45, 1.65, 5.85);
+// v15: 메인룸 6개 영구 고정 슬롯 (동일 위치 중복 조명 통합 -> 총 15슬롯 내 100% 상시 점등, 이동 중 팝핑 0%!)
+const coffer1 = createVirtualPointLight(0xffcf88, 1.55, 9.5, 1.35); coffer1.position.set(2.82, 2.52, 2.25);
+const coffer2 = createVirtualPointLight(0xffce84, 1.65, 9.8, 1.35); coffer2.position.set(2.82, 2.52, 6.15);
+const chandelierLight = createVirtualPointLight(0xffc36b, 1.20, 6.4, 1.45); chandelierLight.position.set(2.86, 2.26, 2.22);
+const alcoveSpot = createVirtualPointLight(0xffc873, 1.15, 4.8, 1.45); alcoveSpot.position.set(5.32, 2.24, 1.75);
+const swLamp = createVirtualPointLight(0xffc777, 0.90, 4.8, 1.45); swLamp.position.set(0.42, 1.56, 7.36);
+const windowBlueMain = createVirtualPointLight(0x88b0d4, 1.25, 10.5, 1.35); windowBlueMain.position.set(0.50, 1.65, 3.85);
+// 하위호환 가상 합산 래퍼 (slitGlow -> alcoveSpot 합산, windowBlue1+2 -> windowBlueMain 합산)
+let _alcBase = 0.85, _slitBase = 0.45, _wb1 = 1.05, _wb2 = 1.25;
+const alcoveProxy = { get intensity() { return _alcBase; }, set intensity(v) { _alcBase = v; alcoveSpot.intensity = _alcBase + _slitBase; } };
+const slitGlow = { get intensity() { return _slitBase; }, set intensity(v) { _slitBase = v; alcoveSpot.intensity = _alcBase + _slitBase; } };
+const windowBlue1 = { get intensity() { return _wb1; }, set intensity(v) { _wb1 = v; windowBlueMain.intensity = (_wb1 + _wb2) * 0.56; } };
+const windowBlue2 = { get intensity() { return _wb2; }, set intensity(v) { _wb2 = v; windowBlueMain.intensity = (_wb1 + _wb2) * 0.56; } };
 
 const lights = {
   hemi, keyShadow, coffer1, coffer2, chandelier: chandelierLight,
-  alcoveSpot, slitGlow, swLamp, windowBlue1, windowBlue2
+  alcoveSpot: alcoveProxy, slitGlow, swLamp, windowBlue1, windowBlue2
 };
 
 const _mPos = new THREE.Vector3();
@@ -323,7 +328,7 @@ async function boot() {
       interactMgr.sfx.play("click");
       loadingOverlay.classList.add("fade-out");
       setTimeout(() => loadingOverlay.classList.add("hidden"), 460);
-      showToast("✨ SUITE 3416 v14 입장! 좌측 복도 4쌍 룸 확장 · 거울 경계 끊김 0% · 벽 가림 상호작용 차단 · 복도 항시 점등 완료!", 4600);
+      showToast("✨ SUITE 3416 v15 입장! 3416 우측 방 추가 · 엘베 벽 잠식 수정 & ▲/▼ 버튼 · 전 구역 조명 팝핑 0% · 메인룸 통로 전면 개방!", 4600);
     };
   }
 

@@ -2,9 +2,9 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 
 const VIRTUAL_LIGHTS = [];
 const REAL_POOL = [];
-const POOL_SIZE = 6;
+const POOL_SIZE = 16;
 
-// Three.js PointLight와 100% 호환되는 경량 가상 조명 프록시 (scene에 추가되지 않아 셰이더 부하 0!)
+// Three.js PointLight 호환 경량 프록시 — 15개 이하 스위트 조명 전원이 자기 영구 슬롯에 고정 배정됨!
 export function createVirtualPointLight(colorHex, intensity = 1.0, distance = 8.0, decay = 1.35) {
   const vl = {
     isVirtualLight: true,
@@ -19,7 +19,7 @@ export function createVirtualPointLight(colorHex, intensity = 1.0, distance = 8.
   return vl;
 }
 
-// 부팅 시 딱 6개의 고정 PointLight만 scene에 영구 등록 (visible 절대 변경 금지 -> 셰이더 재컴파일 0회!)
+// 부팅 시 16개 고정 PointLight 영구 등록 (visible 절대 변경 금지 -> 셰이더 재컴파일 0회!)
 export function initLightPool(scene) {
   REAL_POOL.length = 0;
   for (let i = 0; i < POOL_SIZE; i++) {
@@ -32,33 +32,17 @@ export function initLightPool(scene) {
   return REAL_POOL;
 }
 
-const _scored = [];
-
-// 매 프레임/2프레임마다 플레이어 주변 가장 가깝고 영향력 큰 상위 6개 가상 조명만 6개 슬롯에 매핑!
-export function updateLightPool(px, pz) {
-  _scored.length = 0;
-  for (let i = 0; i < VIRTUAL_LIGHTS.length; i++) {
-    const vl = VIRTUAL_LIGHTS[i];
-    if (!vl.visible || vl.intensity <= 0.01) continue;
-    const dx = vl.position.x - px;
-    const dz = vl.position.z - pz;
-    const d2 = dx * dx + dz * dz;
-    const maxR = (vl.distance || 8.0) + 6.5;
-    if (d2 > maxR * maxR) continue;
-    // 가까울수록 + 밝을수록 높은 우선순위
-    const score = (vl.intensity * 18.0) / (1.0 + d2 * 0.14);
-    _scored.push({ vl, score });
-  }
-
-  _scored.sort((a, b) => b.score - a.score);
-
+// ★ v15 거리 기반 스와핑 완전 폐지: 모든 스위트 조명을 자기 고정 슬롯에 1:1 상시 동기화! ★
+// -> 방을 돌아다닐 때 가까이 가면 불이 갑자기 켜지거나 꺼지는 현상 100% 박멸!
+export function updateLightPool() {
+  const count = Math.min(VIRTUAL_LIGHTS.length, POOL_SIZE);
   for (let i = 0; i < POOL_SIZE; i++) {
     const pl = REAL_POOL[i];
-    if (i < _scored.length) {
-      const vl = _scored[i].vl;
+    if (i < count) {
+      const vl = VIRTUAL_LIGHTS[i];
       pl.position.copy(vl.position);
       pl.color.copy(vl.color);
-      pl.intensity = vl.intensity;
+      pl.intensity = vl.visible ? vl.intensity : 0.0;
       pl.distance = vl.distance;
       pl.decay = vl.decay;
     } else {
