@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       batch_size:
-        description: '1회 생성 문제 수 (기본 30, 최대 40)'
+        description: '1회 생성 문제 수 (주관식·OX 각 30개 기본, 최대 40)'
         required: false
         default: '30'
 
@@ -26,22 +26,23 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Generate and fact-check quiz questions
+      - name: Generate and fact-check short & OX quiz questions
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           BATCH_SIZE: ${{ github.event.inputs.batch_size || '30' }}
         run: node scripts/generate_quiz.mjs
 
-      - name: Commit and push updated questions.json
+      - name: Commit and push updated questions
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add game2/questions.json
+          git add game2/questions.json game2/ox_questions.json
           if git diff --cached --quiet; then
             echo "No new questions to commit."
           else
-            TOTAL=$(node -e "const fs=require('fs'); console.log(JSON.parse(fs.readFileSync('game2/questions.json','utf8')).length)")
-            git commit -m "bot: add quiz questions (total ${TOTAL})"
+            SHORT_CNT=$(node -e "const fs=require('fs'); console.log(fs.existsSync('game2/questions.json') ? JSON.parse(fs.readFileSync('game2/questions.json','utf8')).length : 0)")
+            OX_CNT=$(node -e "const fs=require('fs'); console.log(fs.existsSync('game2/ox_questions.json') ? JSON.parse(fs.readFileSync('game2/ox_questions.json','utf8')).length : 0)")
+            git commit -m "bot: add quiz questions (short ${SHORT_CNT}, ox ${OX_CNT})"
             git pull --rebase origin "${GITHUB_REF_NAME}" || true
             git push
           fi
