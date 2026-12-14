@@ -68,7 +68,7 @@ renderer.shadowMap.autoUpdate = false; // ★ 정지 화면 그림자 패스 0�
 renderer.shadowMap.needsUpdate = true;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x637b92);
+scene.background = new THREE.Color(0x1f1914); // v13: 존 간 하늘색 빈틈 원천 차단 (창밖 하늘은 3D skyCyl 렌더)
 scene.environment = buildIndoorEnvMap(renderer);
 
 // ★ 76m 복도 원경이 끊기지 않도록 far = 92m 확장! ★
@@ -150,25 +150,16 @@ function updateMirrorCulling(px, pz) {
   if (bestMirror) bestMirror.userData.mirrorActive = true;
 }
 
-// ★ v11 구역 그룹 단위 가시성 컬링 (안 보이는 먼 구역 메쉬 통째 숨김 -> 드로우콜 65% 절감!) ★
-function updateZoneGroupVisibility(px, pz, groups, zone34) {
-  const inZ6 = px > 8.20;
-  const inZ5 = px > 5.35 && px <= 8.40 && pz < 3.40;
-  const inZ34 = px > 5.05 && px <= 8.45 && pz >= 3.40;
-  const inZ2 = px <= 5.65 && pz < 0.80;
-  const inZ1 = px <= 6.10 && pz >= -1.20;
-  const entryOpen = zone34 && zone34.mainEntryDoor && Math.abs(zone34.mainEntryDoor.angle) > 0.04;
-
-  const showZ1 = inZ1 || inZ2 || inZ34;
-  groups.shell.visible = showZ1;
-  groups.core.visible = showZ1;
-  groups.lab.visible = showZ1;
-  groups.clutter.visible = showZ1 && groups.isPhotoReal();
-
-  groups.zone2.visible = inZ2 || inZ1 || inZ5;
-  groups.zone34.visible = inZ34 || inZ1 || (inZ6 && entryOpen && pz > 0.5 && pz < 9.5);
-  groups.zone5.visible = inZ5 || inZ2;
-  groups.zone6.visible = inZ6 || (inZ34 && entryOpen);
+// ★ v13 전 구역 상시 가시 유지 (어느 존에서 다른 존을 바라봐도 절대 하늘색으로 뚫리지 않음!) ★
+function updateZoneGroupVisibility(px, pz, groups) {
+  groups.shell.visible = true;
+  groups.core.visible = true;
+  groups.lab.visible = true;
+  groups.clutter.visible = groups.isPhotoReal();
+  groups.zone2.visible = true;
+  groups.zone34.visible = true;
+  groups.zone5.visible = true;
+  groups.zone6.visible = true;
 }
 
 // 3. 4단계 여유 로딩 + GPU 텍스처 업로드 + 셰이더 1회 프리컴파일 + 워밍업
@@ -249,7 +240,7 @@ async function boot() {
     [6.22, 1.56,  6.25, 6.2, 1.5, 7.31],
     [6.50, 1.56, -1.72, 8.3, 1.6, -1.80],
     [9.49, 1.56,  5.00, 9.49, 1.5, 25.0],
-    [13.4, 1.56, 13.65, 16.3, 1.8, 13.65]
+    [14.3, 1.56, 14.00, 18.3, 1.8, 14.00]
   ];
   for (let w = 0; w < warmupShots.length; w++) {
     const [cx, cy, cz, tx, ty, tz] = warmupShots[w];
@@ -313,7 +304,7 @@ async function boot() {
 
   controls.resetToEntrance();
   updateLightPool(camera.position.x, camera.position.z);
-  updateZoneGroupVisibility(camera.position.x, camera.position.z, zoneGroups, zone34);
+  updateZoneGroupVisibility(camera.position.x, camera.position.z, zoneGroups);
   updateMirrorCulling(camera.position.x, camera.position.z);
   renderer.shadowMap.needsUpdate = true;
   renderer.render(scene, camera);
@@ -349,7 +340,7 @@ async function boot() {
       interactMgr.sfx.play("click");
       loadingOverlay.classList.add("fade-out");
       setTimeout(() => loadingOverlay.classList.add("hidden"), 460);
-      showToast("✨ SUITE 3416 v11 입장! 60fps 초경량 최적화 · 76m 34층 복도 끝까지 개방 완료!", 4600);
+      showToast("✨ SUITE 3416 v13 입장! 존 간 하늘색 0% · 블랙/실버 정밀 RB-Y1 · 복도 좌측 원복 & 우측 유지 · 그랜드 엘베홀(8.0×7.2m) 완비!", 4600);
     };
   }
 
@@ -366,7 +357,7 @@ async function boot() {
     if (moved && tick % 4 === 0) renderer.shadowMap.needsUpdate = true;
     if (tick % 3 === 0) {
       updateLightPool(camera.position.x, camera.position.z);
-      updateZoneGroupVisibility(camera.position.x, camera.position.z, zoneGroups, zone34);
+      updateZoneGroupVisibility(camera.position.x, camera.position.z, zoneGroups);
       updateMirrorCulling(camera.position.x, camera.position.z);
       if (!isAnyModalOpen()) interactMgr.updateRaycast();
     }
