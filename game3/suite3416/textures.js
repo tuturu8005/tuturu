@@ -57,18 +57,19 @@ function buildWalnutTexture() {
 }
 
 function buildFrostedRoughnessTexture() {
-  // 미세 샌드블라스트 에칭 유리 러프니스 맵 (MeshPhysicalMaterial transmission 블러 리얼리티!)
+  // v8: roughness(1.0) × map(0.90~1.00) = Three.js 최대치 밀키 에칭 블러 (안쪽 실루엣만 뿌옇게!)
   const { c, ctx } = makeCanvas(256, 256);
   const img = ctx.createImageData(256, 256);
   let seed = 34169;
   const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   for (let i = 0; i < img.data.length; i += 4) {
-    const v = Math.floor(125 + (rand() - 0.5) * 44);
-    img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+    const v = Math.floor(234 + (rand() - 0.5) * 32); // 218..250 -> 0.85..0.98
+    const clamped = Math.max(218, Math.min(254, v));
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = clamped;
     img.data[i + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
-  return finalizeCanvasTex(c, 4, 4, false);
+  return finalizeCanvasTex(c, 5, 5, false);
 }
 
 function buildSheerCurtainTexture() {
@@ -161,21 +162,38 @@ function buildMiscTextures() {
   shctx.fillRect(0, 0, 256, 256);
   const contactShadowMap = new THREE.CanvasTexture(sh);
 
+  // v8: 실사 호텔 복층 통창 유리 반사 오버레이 (상단 우물천장 따뜻한 반사 + 대각선 유리 광택 밴드 + 유리 테두리 반사!)
   const { c: gr, ctx: gctx } = makeCanvas(512, 512);
   gctx.clearRect(0, 0, 512, 512);
-  const glow = gctx.createLinearGradient(0, 0, 0, 190);
-  glow.addColorStop(0, "rgba(255,232,190,0.18)");
-  glow.addColorStop(0.45, "rgba(255,220,165,0.08)");
+  // 1) 상단 실내 우물천장 따뜻한 빛 반사 그라데이션
+  const glow = gctx.createLinearGradient(0, 0, 0, 260);
+  glow.addColorStop(0, "rgba(255,235,198,0.34)");
+  glow.addColorStop(0.42, "rgba(255,224,175,0.16)");
   glow.addColorStop(1, "rgba(255,220,165,0)");
   gctx.fillStyle = glow;
-  gctx.fillRect(0, 0, 512, 190);
-  gctx.strokeStyle = "rgba(255,244,218,0.24)";
-  gctx.lineWidth = 12;
+  gctx.fillRect(0, 0, 512, 260);
+  // 2) 우물천장 사각 라인 반사 (실제 16:56 창문 사진 상단 그대로!)
+  gctx.strokeStyle = "rgba(255,246,222,0.42)";
+  gctx.lineWidth = 15;
   gctx.beginPath();
-  gctx.moveTo(95, 18); gctx.lineTo(417, 18);
-  gctx.lineTo(368, 90); gctx.lineTo(144, 90);
+  gctx.moveTo(82, 22); gctx.lineTo(430, 22);
+  gctx.lineTo(378, 108); gctx.lineTo(134, 108);
   gctx.closePath();
   gctx.stroke();
+  // 3) 유리 표면 특유의 은은한 대각선 스페큘러 광택 시트 (두 줄)
+  const diag = gctx.createLinearGradient(0, 0, 512, 512);
+  diag.addColorStop(0.00, "rgba(225,242,255,0.04)");
+  diag.addColorStop(0.24, "rgba(235,246,255,0.20)");
+  diag.addColorStop(0.32, "rgba(235,246,255,0.03)");
+  diag.addColorStop(0.62, "rgba(255,242,218,0.13)");
+  diag.addColorStop(0.70, "rgba(255,242,218,0.02)");
+  diag.addColorStop(1.00, "rgba(210,232,248,0.08)");
+  gctx.fillStyle = diag;
+  gctx.fillRect(0, 0, 512, 512);
+  // 4) 가장자리 유리 절단/복층 간봉 엣지 광택
+  gctx.strokeStyle = "rgba(220,238,250,0.28)";
+  gctx.lineWidth = 6;
+  gctx.strokeRect(4, 4, 504, 504);
   const windowReflectMap = new THREE.CanvasTexture(gr);
   windowReflectMap.colorSpace = THREE.SRGBColorSpace;
 
@@ -197,11 +215,11 @@ function buildMiscTextures() {
 export function buildIndoorEnvMap(renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x28231e);
+  envScene.background = new THREE.Color(0x473e35);
 
   const warmPanel = new THREE.Mesh(
     new THREE.PlaneGeometry(8, 10),
-    new THREE.MeshBasicMaterial({ color: 0xffe4be, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: 0xfff2dc, side: THREE.DoubleSide })
   );
   warmPanel.rotation.x = Math.PI / 2;
   warmPanel.position.set(0, 3.2, 0);
@@ -217,7 +235,7 @@ export function buildIndoorEnvMap(renderer) {
 
   const beigeWall = new THREE.Mesh(
     new THREE.PlaneGeometry(10, 4),
-    new THREE.MeshBasicMaterial({ color: 0x7a6a58, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: 0xa6947e, side: THREE.DoubleSide })
   );
   beigeWall.rotation.y = -Math.PI / 2;
   beigeWall.position.set(4.0, 0.8, 0);
@@ -257,7 +275,13 @@ export function loadTexturesAsync(renderer, onProgress) {
     ["bathWallMarbleMap",  "bath_wall_marble.jpg",  2.4, 1.4, true,  true],
     ["bathFloorMarbleMap", "bath_floor_marble.jpg", 2.2, 3.2, true,  true],
     ["entryDoorMap",       "entry_door_real.jpg",   1,   1,   true,  false],
-    ["foyerBannerVertMap", "foyer_banner_vert.jpg", 1,   1,   true,  false]
+    ["foyerBannerVertMap", "foyer_banner_vert.jpg", 1,   1,   true,  false],
+    ["corridorWallMap",    "corridor_wall.jpg",     2.0, 1.0, true,  true],
+    ["corridorCarpetMap",  "corridor_carpet.jpg",   1.8, 8.0, true,  true],
+    ["corridorRugMap",     "corridor_rug.jpg",      1,   1,   true,  false],
+    ["elevatorDoorMap",    "elevator_door.jpg",     1,   1,   true,  false],
+    ["hallRugMap",         "hall_rug.jpg",          1,   1,   true,  false],
+    ["hallMarbleMap",      "hall_marble.jpg",       3.5, 3.2, true,  true]
   ];
 
   const tex = {

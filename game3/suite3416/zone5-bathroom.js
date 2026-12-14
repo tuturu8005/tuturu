@@ -54,7 +54,7 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
   const blackFrameMat = new THREE.MeshStandardMaterial({ color: 0x141518, roughness: 0.32, metalness: 0.14, envMapIntensity: 0.38 });
   const whitePorcelainMat = new THREE.MeshStandardMaterial({ color: 0xf7f8fa, roughness: 0.16, metalness: 0.05, envMapIntensity: 0.75 });
   const mirrorMat = new THREE.MeshStandardMaterial({ color: 0xbac7d4, roughness: 0.06, metalness: 0.88, envMapIntensity: 1.25 });
-  const frostedPartMat = createFrostedGlassMaterial(tex, 0.46, 0xe8efee, 0.78);
+  const frostedPartMat = createFrostedGlassMaterial(tex, 1.0, 0xecf1ee, 0.38);
   const glassEdgeMat = new THREE.MeshStandardMaterial({ color: 0x7cb0ac, roughness: 0.14, metalness: 0.12 });
   const steelMat = new THREE.MeshStandardMaterial({ color: 0xd0d6dc, roughness: 0.22, metalness: 0.86, envMapIntensity: 1.05 });
   const orangeCrateMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.55 });

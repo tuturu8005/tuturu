@@ -6,6 +6,7 @@ import { buildPropsLayers } from "./props-lab-clutter.js";
 import { buildZone2Bedroom } from "./zone2-bedroom.js";
 import { buildZone34FoyerGuest } from "./zone34-foyer-guest.js";
 import { buildZone5Bathroom } from "./zone5-bathroom.js";
+import { buildZone6Corridor } from "./zone6-corridor.js";
 import { createInteractionManager } from "./interactables.js";
 import { createPlayerControls, computeResponsiveFov } from "./player-controls.js";
 
@@ -169,8 +170,9 @@ async function boot() {
     toggleGuestLight: () => interactMgr.toggleGuestLight()
   });
   const zone5 = buildZone5Bathroom(scene, tex, shell, registerInteractable, colliders);
+  const zone6 = buildZone6Corridor(scene, tex, shell, registerInteractable, colliders);
 
-  interactMgr = createInteractionManager({ camera, shell, core, zone2, zone34, zone5, lights, showToast });
+  interactMgr = createInteractionManager({ camera, shell, core, zone2, zone34, zone5, zone6, lights, showToast });
   pendingInteractables.forEach(([obj, meta]) => interactMgr.register(obj, meta));
   interactMgr.bindUI(props);
 
@@ -250,7 +252,7 @@ async function boot() {
       interactMgr.sfx.play("click");
       loadingOverlay.classList.add("fade-out");
       setTimeout(() => loadingOverlay.classList.add("hidden"), 460);
-      showToast("✨ SUITE 3416 v7 최종 리마스터 입장! RB-Y1 곡면 리모델링 · 주름 천/소품 재제작 · 4열 수납장 · 굴절 유리 · 1피스 욕조/변기 완료!", 4400);
+      showToast("✨ SUITE 3416 v8 COMPLETE 입장! ZONE 1~6 전체(34층 복도 & 4기 엘리베이터 홀) 개방 · 뽀얀 에칭 유리 & 고반사 통창 완료!", 4600);
     };
   }
 

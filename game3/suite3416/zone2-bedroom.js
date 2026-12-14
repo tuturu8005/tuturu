@@ -54,23 +54,23 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
   const duvetMat = new THREE.MeshStandardMaterial({ color: 0xf8f8f6, roughness: 0.88, metalness: 0.0, envMapIntensity: 0.20 });
   const creamFabricMat = new THREE.MeshStandardMaterial({ color: 0xdcd1bc, roughness: 0.85, metalness: 0.0, envMapIntensity: 0.22 });
   const whiteDeskMat = new THREE.MeshStandardMaterial({ color: 0xeaecef, roughness: 0.36, metalness: 0.06, envMapIntensity: 0.42 });
-  // v7: 진짜 굴절·블러 투과 반투명 욕실 양문 유리 (욕실 따뜻한 빛 & 실루엣이 뿌옇게 투과!)
+  // v8: 진짜 뽀얗게 흐린 밀키 에칭 욕실 양문 유리 (roughness=1.0 × map 0.92 + transmission 0.34 -> 안쪽은 안 보이고 따뜻한 빛만 뽀얗게 투과!)
   const frostedGlassMat = new THREE.MeshPhysicalMaterial({
-    color: 0xf6efe0,
-    emissive: 0xffcf82,
-    emissiveIntensity: 0.24,
-    roughness: 0.50,
+    color: 0xf4eee0,
+    emissive: 0xffd188,
+    emissiveIntensity: 0.26,
+    roughness: 1.0,
     roughnessMap: tex.frostedRoughnessMap || null,
     metalness: 0.0,
-    transmission: 0.72,
-    ior: 1.50,
-    thickness: 0.04,
-    attenuationColor: new THREE.Color(0xffe7c2),
-    attenuationDistance: 0.35,
-    clearcoat: 0.70,
-    clearcoatRoughness: 0.16,
-    reflectivity: 0.85,
-    envMapIntensity: 1.10,
+    transmission: 0.34,
+    ior: 1.52,
+    thickness: 0.055,
+    attenuationColor: new THREE.Color(0xf7ead2),
+    attenuationDistance: 0.14,
+    clearcoat: 0.82,
+    clearcoatRoughness: 0.12,
+    reflectivity: 0.90,
+    envMapIntensity: 1.25,
     transparent: false
   });
   const shadowMat = new THREE.MeshBasicMaterial({

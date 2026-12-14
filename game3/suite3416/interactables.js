@@ -40,6 +40,13 @@ function createSfx() {
           g.gain.setValueAtTime(0.045, t);
           g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
           o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.26);
+        } else if (type === "chime") {
+          o.type = "sine";
+          o.frequency.setValueAtTime(784, t);
+          o.frequency.setValueAtTime(659, t + 0.16);
+          g.gain.setValueAtTime(0.11, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+          o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.58);
         }
       } catch (_) {}
     }
@@ -56,7 +63,7 @@ const CURTAIN_CHANNELS = [
   { code: "1234", dots: [1, 2, 3, 4], desc: "CH 1+2+3+4 · 3416호 전체 커튼 동시 제어" }
 ];
 
-export function createInteractionManager({ camera, shell, core, zone2, zone34, zone5, lights, showToast }) {
+export function createInteractionManager({ camera, shell, core, zone2, zone34, zone5, zone6, lights, showToast }) {
   const sfx = createSfx();
   const raycaster = new THREE.Raycaster();
   const centerNDC = new THREE.Vector2(0, 0);
@@ -94,7 +101,7 @@ export function createInteractionManager({ camera, shell, core, zone2, zone34, z
     shell.coveEmissiveMat.emissiveIntensity = mainOn ? 1.55 : 0.0;
     shell.cofferUpperMat.emissiveIntensity = mainOn ? 0.24 : 0.0;
     shell.downlightBulbMat.emissiveIntensity = mainOn ? 1.15 : 0.0;
-    if (shell.reflectOverlayMat) shell.reflectOverlayMat.opacity = mainOn ? 0.58 : 0.08;
+    if (shell.reflectOverlayMat) shell.reflectOverlayMat.opacity = mainOn ? 0.85 : 0.18;
     lights.coffer1.intensity = mainOn ? 1.55 : 0.0;
     lights.coffer2.intensity = mainOn ? 1.65 : 0.0;
     if (lights.keyShadow) {
@@ -569,6 +576,27 @@ export function createInteractionManager({ camera, shell, core, zone2, zone34, z
         }
         if (gd.colBox) gd.colBox.disabled = Math.abs(gd.angle) > 0.72;
       }
+      if (zone34.mainEntryDoor) {
+        const ed = zone34.mainEntryDoor;
+        const diff = ed.target - ed.angle;
+        if (Math.abs(diff) > 0.005) {
+          ed.angle += diff * Math.min(1, dt * 6.0);
+          ed.pivot.rotation.y = ed.angle;
+        }
+        if (ed.colBox) ed.colBox.disabled = Math.abs(ed.angle) > 0.78;
+      }
+    }
+
+    // ZONE 6 엘리베이터 문 슬라이딩 애니메이션
+    if (zone6 && zone6.elevatorDoors) {
+      zone6.elevatorDoors.forEach((ed) => {
+        const diff = ed.target - ed.open;
+        if (Math.abs(diff) > 0.002) {
+          ed.open += diff * Math.min(1, dt * 3.8);
+          ed.lMesh.position.x = ed.baseLx - ed.open;
+          ed.rMesh.position.x = ed.baseRx + ed.open;
+        }
+      });
     }
 
     if (props && props.camRecLed) props.camRecLed.visible = Math.sin(elapsed * 3.8) > -0.2;

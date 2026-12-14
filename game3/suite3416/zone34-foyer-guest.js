@@ -91,22 +91,22 @@ export function createMarbleDeckWithRoundedHole(wX, dZ, thickness, holeOffsetX, 
   return mesh;
 }
 
-// ★ v7 공통 진짜 굴절·블러 반투명 에칭 강화유리 (Three.js r160 transmission + roughnessMap!) ★
-export function createFrostedGlassMaterial(tex, roughness = 0.46, tint = 0xeaf1ef, transmission = 0.80) {
+// ★ v8 공통 뽀얗게 흐린 밀키 에칭 강화유리 (roughness=1.0 × map 0.92 + transmission 0.38 -> 빛과 흐릿한 실루엣만 투과!) ★
+export function createFrostedGlassMaterial(tex, roughness = 1.0, tint = 0xecf1ee, transmission = 0.38) {
   return new THREE.MeshPhysicalMaterial({
     color: tint,
     roughness,
     roughnessMap: tex.frostedRoughnessMap || null,
     metalness: 0.0,
     transmission,
-    ior: 1.50,
-    thickness: 0.045,
-    attenuationColor: new THREE.Color(0xdbe8e4),
-    attenuationDistance: 0.35,
-    clearcoat: 0.72,
-    clearcoatRoughness: 0.16,
-    reflectivity: 0.85,
-    envMapIntensity: 1.15,
+    ior: 1.52,
+    thickness: 0.055,
+    attenuationColor: new THREE.Color(0xe5edea),
+    attenuationDistance: 0.15,
+    clearcoat: 0.85,
+    clearcoatRoughness: 0.11,
+    reflectivity: 0.90,
+    envMapIntensity: 1.25,
     transparent: false,
     side: THREE.DoubleSide
   });
@@ -251,8 +251,8 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
   const whitePorcelainMat = new THREE.MeshStandardMaterial({ color: 0xf7f8fa, roughness: 0.14, metalness: 0.04, envMapIntensity: 0.82 });
   const whiteTowelMat = new THREE.MeshStandardMaterial({ color: 0xf4f2ee, roughness: 0.92 });
   const glassEdgeMat = new THREE.MeshStandardMaterial({ color: 0x7cb0ac, roughness: 0.14, metalness: 0.12 });
-  const frostedMat = createFrostedGlassMaterial(tex, 0.48, 0xe8efee, 0.78);
-  const latticeGlassMat = createFrostedGlassMaterial(tex, 0.52, 0xf2f4f0, 0.74);
+  const frostedMat = createFrostedGlassMaterial(tex, 1.0, 0xecf1ee, 0.38);
+  const latticeGlassMat = createFrostedGlassMaterial(tex, 1.0, 0xf2f4f0, 0.34);
   const redAlertMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x991b1b, emissiveIntensity: 0.4 });
 
   function addBox(w, h, d, mat, x, y, z, parent = z34Group, cast = false, recv = true) {
@@ -319,27 +319,55 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
   addBox(0.08, DOOR_H, 0.05, darkTrimMat, X_E - 0.02, DOOR_H / 2, 5.51);
   addBox(0.08, 0.05, 1.08, darkTrimMat, X_E - 0.02, DOOR_H + 0.02, 5.00);
 
-  // 어두운 우드 문짝 코어 + 실내 방향(-X) 순수 실사 현관문 평면 (손잡이/안전걸쇠 오른쪽 정확 정렬!)
-  const entryDoorBody = addBox(0.045, DOOR_H - 0.02, 0.98, darkWoodMat, X_E + 0.005, DOOR_H / 2, 5.00);
-  const entryFace = new THREE.Mesh(
+  // ★ v8 개폐·통과 가능한 3416호 현관문 (북쪽 Z=4.51 경첩 -> 실내 -X 방향 안쪽으로 활짝 열려 ZONE 6 복도 직결!) ★
+  const entryDoorCol = { minX: X_E - 0.10, maxX: X_E + 0.12, minZ: 4.50, maxZ: 5.50, disabled: false };
+  colliders.push(entryDoorCol);
+
+  const entryDoorPivot = new THREE.Group();
+  entryDoorPivot.position.set(X_E - 0.01, DOOR_H / 2, 4.51); // 북쪽 경첩, 남쪽(+Z)으로 0.98m 뻗음
+  z34Group.add(entryDoorPivot);
+
+  const entryMatExt = new THREE.MeshStandardMaterial({ color: 0x1b120e, roughness: 0.36, metalness: 0.10, envMapIntensity: 0.45 });
+  const entryDoorLeaf = addBox(0.052, DOOR_H - 0.02, 0.98, entryMatExt, 0, 0, 0.49, entryDoorPivot, true, true);
+  // 실내 방향(-X) 실사 현관문 평면 (대피도·외시경·안전걸쇠·DND 걸이)
+  const entryFaceIn = new THREE.Mesh(
     new THREE.PlaneGeometry(0.98, DOOR_H - 0.02),
     new THREE.MeshStandardMaterial({ map: tex.entryDoorMap, roughness: 0.42, metalness: 0.08, envMapIntensity: 0.42 })
   );
-  entryFace.rotation.y = -Math.PI / 2;
-  entryFace.position.set(X_E - 0.020, DOOR_H / 2, 5.00);
-  z34Group.add(entryFace);
-  // 입체 크롬 레버 핸들 + 안전걸쇠 + 우측 카드키 홀더
-  addBox(0.05, 0.018, 0.13, chromeMat, X_E - 0.048, 1.02, 5.38, z34Group, false, false);
-  addBox(0.036, 0.026, 0.085, chromeMat, X_E - 0.040, 1.24, 5.44, z34Group, false, false);
+  entryFaceIn.rotation.y = -Math.PI / 2;
+  entryFaceIn.position.set(-0.028, 0, 0.49);
+  entryDoorPivot.add(entryFaceIn);
+  // 복도 방향(+X) 어두운 가로 줄무늬 우드 현관문 & 외시경 & 카드리더 도어락 (사진 1000014556!)
+  const stripeMat = new THREE.MeshStandardMaterial({ color: 0x5c2f16, roughness: 0.38 });
+  [0.84, 0.36, -0.18, -0.68].forEach((sy) => {
+    addBox(0.008, 0.036, 0.96, stripeMat, 0.028, sy, 0.49, entryDoorPivot, false, false);
+  });
+  const peepOut = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.012, 24), chromeMat);
+  peepOut.rotation.z = Math.PI / 2;
+  peepOut.position.set(0.029, 0.32, 0.49);
+  entryDoorPivot.add(peepOut);
+  addBox(0.038, 0.26, 0.072, steelMat, 0.040, -0.06, 0.87, entryDoorPivot, false, false); // 외부 카드키 도어락
+  addBox(0.048, 0.018, 0.13, chromeMat, 0.055, -0.12, 0.82, entryDoorPivot, false, false); // 외부 레버
+  // 실내 레버 + 안전걸쇠
+  addBox(0.048, 0.018, 0.13, chromeMat, -0.048, -0.12, 0.84, entryDoorPivot, false, false);
+  addBox(0.034, 0.024, 0.082, chromeMat, -0.040, 0.10, 0.90, entryDoorPivot, false, false);
+  // 우측 벽 카드키 홀더
   addBox(0.022, 0.14, 0.085, whitePorcelainMat, 8.20, 1.28, 5.73, z34Group, false, false);
 
-  registerInteractable(entryFace, {
+  // -Y 회전(-1.46 rad) 시 +Z 문짝이 -X(현관 실내 북벽 방향)으로 자연스럽게 활짝 열림!
+  const mainEntryDoor = { pivot: entryDoorPivot, angle: 0, target: 0, maxAngle: -1.46, colBox: entryDoorCol };
+  registerInteractable(entryDoorPivot, {
     id: "main_entry_door",
-    getPrompt: () => "3416호 현관문 & 외시경 확인 (ZONE 6 복도)",
-    onInteract: () => ({
-      sfx: "click",
-      toast: "🚪 [3416호 현관문] 이중 안전걸쇠가 걸려 있습니다. 외시경 너머로 34층 호텔 복도(ZONE 6 · 다음 단계)가 보입니다."
-    })
+    getPrompt: () => Math.abs(mainEntryDoor.target) > 0.2 ? "3416호 현관문 닫기" : "3416호 현관문 열기 (ZONE 6 34층 복도 & 엘리베이터 홀)",
+    onInteract: () => {
+      mainEntryDoor.target = Math.abs(mainEntryDoor.target) > 0.2 ? 0 : mainEntryDoor.maxAngle;
+      return {
+        sfx: "click",
+        toast: Math.abs(mainEntryDoor.target) > 0.2
+          ? "🚪 3416호 현관문 개방! 34층 호텔 복도와 엘리베이터 홀(ZONE 6)로 나갈 수 있습니다."
+          : "🚪 3416호 현관문을 닫았습니다."
+      };
+    }
   });
 
   // =========================================================================
@@ -720,7 +748,8 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
   z34Group.add(guestToiletLight);
 
   colliders.push(
-    { minX: X_E - 0.10, maxX: X_E + 0.5, minZ: Z_N - 0.3, maxZ: Z_S + 0.3 },
+    { minX: X_E - 0.10, maxX: X_E + 0.16, minZ: Z_N - 0.3, maxZ: 4.49 },
+    { minX: X_E - 0.10, maxX: X_E + 0.16, minZ: 5.51, maxZ: Z_S + 0.3 },
     { minX: X_W - 0.1,  maxX: X_E + 0.3, minZ: Z_N - 0.3, maxZ: Z_N + 0.08 },
     { minX: X_W - 0.1,  maxX: X_E + 0.3, minZ: Z_S - 0.08, maxZ: Z_S + 0.3 },
     { minX: X_W - 0.12, maxX: X_W + 0.08, minZ: Z_DIV, maxZ: Z_S + 0.1 },
@@ -738,6 +767,7 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
     foyerClosetDoors,
     telecomDoor,
     guestToiletDoor,
+    mainEntryDoor,
     lights: { foyerHallLight, guestVanityLight, guestToiletLight }
   };
 }
