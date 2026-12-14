@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>SUITE 3416 — ZONE 1 메인룸 + ZONE 2 침실 3D v4</title>
+  <title>SUITE 3416 — ZONE 1 메인룸 + ZONE 2 침실 + ZONE 5 메인 욕실 v5</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
@@ -13,9 +13,9 @@
     <!-- 로딩 화면 -->
     <div id="loading-overlay">
       <div class="loading-card">
-        <div class="loading-kicker">LOTTE HOTEL · 34F · ZONE 1 + 2 · v4</div>
+        <div class="loading-kicker">LOTTE HOTEL · 34F · ZONE 1 + 2 + 5 · v5</div>
         <h1>SUITE 3416</h1>
-        <p class="loading-sub">메인룸(ZONE 1) + 침실(ZONE 2) 순환 루프 & 1+6 터치 패널 구축 중...</p>
+        <p class="loading-sub">메인룸 · 침실 · 메인 욕실(ZONE 5) 브라운 대리석 & 기믹 구축 중...</p>
         <div class="loading-meta">2026.12.10 (목) 16:56 · 블루아워 · DOUZONE 실사 뷰</div>
         <div class="loading-bar-wrap"><div id="loading-bar"></div></div>
         <button id="btn-enter-room" class="enter-btn hidden">3416호 입장하기 ▶</button>
@@ -27,7 +27,7 @@
       <div class="hud-left">
         <a href="../index.html" class="hud-pill back-pill" title="게임3 메인으로">←</a>
         <div class="zone-badge">
-          <strong>3416 v4</strong>
+          <strong>3416 v5</strong>
           <span id="zone-sub-label">ZONE 1 · 메인룸</span>
         </div>
       </div>
@@ -147,6 +147,22 @@
               <small>브라운 3인용 소파 옆 스탠드 (상단 홈캠 장착)</small>
             </div>
             <button id="sw-lamp" class="toggle-pill on">ON</button>
+          </div>
+
+          <div class="switch-row">
+            <div class="sw-info">
+              <strong>침실 동벽 위 버튼 — ZONE 5 세면대·거울·변기</strong>
+              <small>메인 욕실 중앙 대리석 세면대 · 거울 LED 바 · 북쪽 변기 부스</small>
+            </div>
+            <button id="sw-bath-vanity" class="toggle-pill on">ON</button>
+          </div>
+
+          <div class="switch-row">
+            <div class="sw-info">
+              <strong>침실 동벽 아래 버튼 — ZONE 5 샤워·욕조 부스</strong>
+              <small>남쪽 습식 샤워기 · 대형 욕조 · 검은 모니터 부스 조명</small>
+            </div>
+            <button id="sw-bath-shower" class="toggle-pill on">ON</button>
           </div>
         </div>
 
@@ -283,8 +299,8 @@
       <div class="panel-card">
         <div class="panel-head">
           <div>
-            <div class="panel-kicker">SUITE 3416 · ZONE 1 + 2 · v4 GUIDE</div>
-            <h3>조작 및 v4 (ZONE 1 + ZONE 2) 안내</h3>
+            <div class="panel-kicker">SUITE 3416 · ZONE 1 + 2 + 5 · v5 GUIDE</div>
+            <h3>조작 및 v5 (ZONE 1 + 2 + 5) 안내</h3>
           </div>
           <button class="modal-x" data-close="modal-help">✕</button>
         </div>
@@ -292,6 +308,7 @@
           <li><strong>📱 스마트폰:</strong> 좌측 조이스틱 이동 · 화면 드래그 360° 시점 · 조준점이 빛나면 <b>✋ 상호작용</b>(또는 터치) · 상단 <b>👁️표준 / 0.6x</b>로 광각 시야 전환</li>
           <li><strong>🖼️ 실사 텍스처 전수 교정:</strong> 커튼·카펫·은빛 아트월·블랙 대리석·우분투 화면·서울 뷰(곡면 원통 파노라마 · DOUZONE 정면)의 모든 이음새·오염 제거</li>
           <li><strong>🛏️ ZONE 2 침실 개방:</strong> 북쪽 포켓 슬라이딩 문 ①·②로 침실에 직접 진입해 아일랜드 가벽 순환 루프를 걸어볼 수 있습니다. 협탁 <b>1+6 터치 전화기</b>(MASTER 반전 LED · DOOR 현관등 · ROOM 5cm 틈빛 연동)와 커튼 리모컨 <b>CH 3·4</b>, 옷장·욕실 유리 양문까지 모두 작동합니다.</li>
+          <li><strong>🛁 ZONE 5 메인 욕실 개방:</strong> 침실 동쪽 반투명 유리 양문을 통해 중앙 블랙 대리석 세면대(거울 세로 LED·스텐 3단 카트·주황/노란 박스), 남쪽 습식 샤워·욕조 부스(샤워기 아래 검은 모니터), 북쪽 변기 부스(비상벨·천장 점검구)까지 모두 걸어 들어가 조사할 수 있습니다.</li>
           <li><strong>💻 PC 단축키:</strong> <b>WASD</b> 이동 · <b>더블클릭</b> 시점잠금 · <b>E</b> 상호작용 · <b>C</b> 커튼 · <b>L</b> 조명 · <b>M</b> 실사/깔끔 · <b>V</b> 표준/0.6x</li>
         </ul>
       </div>

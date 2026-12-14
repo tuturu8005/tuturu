@@ -237,7 +237,9 @@ export function loadTexturesAsync(renderer, onProgress) {
     ["curtainBeigeMap", "curtain_real.jpg",      1.5, 1,   true,  true],
     ["rby1PanelMap",    "rby1_panel_real.jpg",   1,   1,   true,  false],
     ["monitorUbuntuMap","ubuntu_real.jpg",       1,   1,   true,  false],
-    ["aprilTagSheetMap","apriltag_a4.jpg",       1,   1,   true,  false]
+    ["aprilTagSheetMap","apriltag_a4.jpg",       1,   1,   true,  false],
+    ["bathWallMarbleMap",  "bath_wall_marble.jpg",  2.4, 1.4, true,  true],
+    ["bathFloorMarbleMap", "bath_floor_marble.jpg", 2.2, 3.2, true,  true]
   ];
 
   const tex = {

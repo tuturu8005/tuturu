@@ -633,7 +633,7 @@ export function buildRoomShell(scene, tex, registerInteractable, colliders) {
   colliders.push(
     { minX: -0.5, maxX: 0.16, minZ: -0.2, maxZ: L + 0.5 },      // 서벽 (메인룸)
     { minX: 0.0,  maxX: 0.50, minZ: 2.96, maxZ: 4.24 },         // 서쪽 돌출 기둥
-    { minX: W - 0.12, maxX: W + 1.0, minZ: -0.2, maxZ: L + 0.5 }, // 동벽 (메인룸)
+    { minX: W - 0.12, maxX: W + 0.64, minZ: -0.2, maxZ: L + 0.5 }, // 동벽 (메인룸 · ZONE 5 샤워부스 서벽 뒤 마감)
     { minX: -0.5, maxX: W + 0.5, minZ: L - 0.18, maxZ: L + 0.5 }, // 남벽
     // 분할된 북쪽 아일랜드 가벽 (문 ① x=0.38..1.32, 문 ② x=4.08..5.02 개방!)
     { minX: -0.5, maxX: 0.36, minZ: -0.22, maxZ: 0.06 },

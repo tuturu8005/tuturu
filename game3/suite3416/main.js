@@ -4,6 +4,7 @@ import { buildRoomShell } from "./room-shell.js";
 import { buildCoreFurniture } from "./furniture-core.js";
 import { buildPropsLayers } from "./props-lab-clutter.js";
 import { buildZone2Bedroom } from "./zone2-bedroom.js";
+import { buildZone5Bathroom } from "./zone5-bathroom.js";
 import { createInteractionManager } from "./interactables.js";
 import { createPlayerControls, computeResponsiveFov } from "./player-controls.js";
 
@@ -158,10 +159,14 @@ async function boot() {
   });
 
   const zone2 = buildZone2Bedroom(scene, tex, shell, registerInteractable, colliders, {
-    openPhoneModal: () => openModal("modal-phone")
+    openPhoneModal: () => openModal("modal-phone"),
+    toggleBathVanity: () => interactMgr.toggleBathVanity(),
+    toggleBathShower: () => interactMgr.toggleBathShower()
   });
 
-  interactMgr = createInteractionManager({ camera, shell, core, zone2, lights, showToast });
+  const zone5 = buildZone5Bathroom(scene, tex, shell, registerInteractable, colliders);
+
+  interactMgr = createInteractionManager({ camera, shell, core, zone2, zone5, lights, showToast });
   pendingInteractables.forEach(([obj, meta]) => interactMgr.register(obj, meta));
   interactMgr.bindUI(props);
 
@@ -171,6 +176,7 @@ async function boot() {
     isPhotoReal = !isPhotoReal;
     props.clutterGroup.visible = isPhotoReal;
     zone2.bedClutterGroup.visible = isPhotoReal;
+    zone5.bathClutterGroup.visible = isPhotoReal;
     if (btnPreset) {
       btnPreset.textContent = isPhotoReal ? "📸실사" : "🧪깔끔";
       btnPreset.classList.toggle("active-pill", isPhotoReal);
@@ -239,7 +245,7 @@ async function boot() {
       interactMgr.sfx.play("click");
       loadingOverlay.classList.add("fade-out");
       setTimeout(() => loadingOverlay.classList.add("hidden"), 460);
-      showToast("✨ SUITE 3416 v4 입장! 북쪽 포켓 문 ①·②로 침실(ZONE 2)에 들어가 보세요.", 3600);
+      showToast("✨ SUITE 3416 v5 입장! 침실(ZONE 2)을 지나 반투명 유리 양문 너머 메인 욕실(ZONE 5)까지 탐험해 보세요.", 3800);
     };
   }
 

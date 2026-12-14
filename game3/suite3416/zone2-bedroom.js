@@ -256,11 +256,11 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
   rail.position.set(W + 0.30, 1.56, -3.75);
   bedGroup.add(rail);
 
-  // 옷장 양문 (실제 개폐 가능!)
+  // 옷장 양문 (v5 물리 수정: 북동 킹 침대에 가로막혀 열리지 않음 — 침대 관통 버그 제거!)
   const closetDoors = [];
   [
-    { id: "closet_l", hingeZ: -4.32, sign: +1, label: "침실 옷장 좌측 문" },
-    { id: "closet_r", hingeZ: -3.18, sign: -1, label: "침실 옷장 우측 문" }
+    { id: "closet_l", hingeZ: -4.32, sign: +1, label: "침실 붙박이 옷장 (좌)" },
+    { id: "closet_r", hingeZ: -3.18, sign: -1, label: "침실 붙박이 옷장 (우)" }
   ].forEach(({ id, hingeZ, sign, label }) => {
     const pv = new THREE.Group();
     pv.position.set(W - 0.01, CLOSET_H / 2, hingeZ);
@@ -273,80 +273,56 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
     hnd.position.set(-0.024, -0.05, sign * 0.50);
     pv.add(hnd);
 
-    const st = { pivot: pv, angle: 0, target: 0, maxAngle: -sign * 1.45 };
-    closetDoors.push(st);
     registerInteractable(leaf, {
       id,
-      getPrompt: () => st.target !== 0 ? `${label} 닫기` : `${label} 열기`,
-      onInteract: () => {
-        st.target = st.target === 0 ? st.maxAngle : 0;
-        return { sfx: "click", toast: st.target !== 0 ? "👔 침실 붙박이 옷장 개방 (상단 선반 & 행거 봉 확인)" : "👔 옷장 문을 닫았습니다." };
-      }
+      getPrompt: () => `${label} 확인 (킹 침대에 가로막힘)`,
+      onInteract: () => ({
+        sfx: "click",
+        toast: "🛏️ 킹 침대가 옷장 바로 앞을 막고 있어 문이 열리지 않습니다."
+      })
     });
   });
 
-  // 옷장과 욕실 양문 사이 벽면 (Z: -3.15 .. -2.55) + 온도조절기 + 욕실 2구 스위치 (사진 536!)
+  // 옷장과 욕실 양문 사이 벽면 (Z: -3.15 .. -2.55) + 온도조절기 + ZONE 5 욕실 상/하 2구 스위치!
   addBox(0.16, H, 0.60, wallMat, W + 0.08, H / 2, -2.85);
   addBox(0.022, 0.125, 0.082, whiteDeskMat, W - 0.01, 1.44, -2.86, bedGroup, false, false);
   addBox(0.026, 0.042, 0.052, new THREE.MeshStandardMaterial({ color: 0x1e3a5f, emissive: 0x38bdf8, emissiveIntensity: 0.4 }), W - 0.012, 1.46, -2.86, bedGroup, false, false);
-  addBox(0.018, 0.11, 0.085, new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.4 }), W - 0.01, 1.24, -2.86, bedGroup, false, false);
-  const bathSwBtn = addBox(0.024, 0.08, 0.062, new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35 }), W - 0.014, 1.24, -2.86, bedGroup, false, false);
+  addBox(0.018, 0.13, 0.092, new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4 }), W - 0.01, 1.24, -2.86, bedGroup, false, false);
+  const bathSwTop = addBox(0.024, 0.048, 0.062, new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35 }), W - 0.014, 1.268, -2.86, bedGroup, false, false);
+  const bathSwBot = addBox(0.024, 0.048, 0.062, new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35 }), W - 0.014, 1.212, -2.86, bedGroup, false, false);
 
-  // ZONE 5 메인 욕실 반투명 유리 양문 (Z: -2.55 .. -0.90, 폭 1.65m, 높이 2.28m — 사진 536·538!)
+  registerInteractable(bathSwTop, {
+    id: "bath_sw_vanity",
+    getPrompt: () => "욕실 위 버튼 — 중앙 세면대·거울·변기 부스 조명 토글",
+    onInteract: () => (callbacks && callbacks.toggleBathVanity ? callbacks.toggleBathVanity() : { sfx: "click" })
+  });
+  registerInteractable(bathSwBot, {
+    id: "bath_sw_shower",
+    getPrompt: () => "욕실 아래 버튼 — 남쪽 습식 샤워·욕조 부스 조명 토글",
+    onInteract: () => (callbacks && callbacks.toggleBathShower ? callbacks.toggleBathShower() : { sfx: "click" })
+  });
+
+  // ZONE 5 메인 욕실 반투명 유리 양문 (Z: -2.55 .. -0.90, 폭 1.65m, 높이 2.28m — v5: 열면 ZONE 5로 직접 입장!)
   const BATH_H = 2.28;
   addBox(0.16, H - BATH_H, 1.65, wallMat, W + 0.08, BATH_H + (H - BATH_H) / 2, -1.725);
   addBox(0.16, H, 0.68, wallMat, W + 0.08, H / 2, -0.56);
-  // 월넛 양문 문틀
   addBox(0.16, BATH_H, 0.055, walnutMat, W + 0.02, BATH_H / 2, -2.55);
   addBox(0.16, BATH_H, 0.055, walnutMat, W + 0.02, BATH_H / 2, -0.90);
   addBox(0.16, 0.055, 1.71, walnutMat, W + 0.02, BATH_H + 0.02, -1.725);
 
-  // 욕실 양문 너머 따뜻한 ZONE 5 대리석 욕실 미리보기 (반투명 유리 뒤로 노란 호텔 빛 은은하게 투과!)
-  const bathPreview = new THREE.Group();
-  bedGroup.add(bathPreview);
-  const bathFloor = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.4, 2.8),
-    new THREE.MeshStandardMaterial({ map: tex.foyerMarbleMap, roughness: 0.24, metalness: 0.1 })
-  );
-  bathFloor.rotation.x = -Math.PI / 2;
-  bathFloor.position.set(W + 1.2, 0.002, -1.72);
-  bathPreview.add(bathFloor);
-  addBox(0.10, H, 2.8, new THREE.MeshStandardMaterial({ map: tex.foyerMarbleMap, roughness: 0.32 }), W + 2.35, H / 2, -1.72, bathPreview, false, false);
-  addBox(2.4, H, 0.10, wallMat, W + 1.2, H / 2, -3.10, bathPreview, false, false);
-  addBox(2.4, H, 0.10, wallMat, W + 1.2, H / 2, -0.35, bathPreview, false, false);
-  addBox(2.4, 0.08, 2.8, ceilingMat, W + 1.2, H, -1.72, bathPreview, false, false);
-  // 미리보기 대리석 세면대 실루엣
-  addBox(0.55, 0.84, 1.75, new THREE.MeshStandardMaterial({ map: tex.blackMarbleMap, roughness: 0.2 }), W + 2.02, 0.42, -1.72, bathPreview, false, false);
-  const bathPreviewLight = new THREE.PointLight(0xffcb78, 1.15, 4.8);
-  bathPreviewLight.position.set(W + 1.15, 2.35, -1.72);
-  bathPreview.add(bathPreviewLight);
-
-  let bathLightOn = true;
-  registerInteractable(bathSwBtn, {
-    id: "bath_wall_switch",
-    getPrompt: () => bathLightOn ? "ZONE 5 메인 욕실 조명 끄기" : "ZONE 5 메인 욕실 조명 켜기",
-    onInteract: () => {
-      bathLightOn = !bathLightOn;
-      bathPreviewLight.intensity = bathLightOn ? 1.15 : 0.05;
-      frostedGlassMat.emissiveIntensity = bathLightOn ? 0.38 : 0.03;
-      return {
-        sfx: "click",
-        toast: bathLightOn ? "💡 메인 욕실(ZONE 5) 조명 ON: 반투명 유리 너머로 따뜻한 빛이 비칩니다." : "🌑 메인 욕실(ZONE 5) 조명 OFF"
-      };
-    }
-  });
-
-  // 반투명 유리 양문 (안쪽으로 끝까지 열림 — 마스터 설계도 규칙 준수!)
+  // 반투명 유리 양문 (욕실 안쪽 +X로 구조물에 닿을 때까지 끝까지 개방 + 동적 통과 충돌체 연동!)
   const bathDoors = [];
+  const bathEntryCol = { minX: W - 0.06, maxX: W + 0.16, minZ: -2.50, maxZ: -0.95, disabled: true };
+  colliders.push(bathEntryCol);
+
   [
-    { id: "bath_door_l", hingeZ: -2.51, sign: +1, label: "메인 욕실 반투명 유리문 (좌)" },
-    { id: "bath_door_r", hingeZ: -0.94, sign: -1, label: "메인 욕실 반투명 유리문 (우)" }
-  ].forEach(({ id, hingeZ, sign, label }) => {
+    { id: "bath_door_l", hingeZ: -2.51, sign: +1, maxDeg: 82, initDeg: 68, label: "메인 욕실 반투명 유리문 (좌·북쪽)" },
+    { id: "bath_door_r", hingeZ: -0.94, sign: -1, maxDeg: 78, initDeg: 64, label: "메인 욕실 반투명 유리문 (우·남쪽)" }
+  ].forEach(({ id, hingeZ, sign, maxDeg, initDeg, label }) => {
     const pv = new THREE.Group();
     pv.position.set(W + 0.02, BATH_H / 2, hingeZ);
     bedGroup.add(pv);
     const dw = 0.77;
-    // 월넛 테두리 프레임 + 중앙 반투명 유리판
     addBox(0.042, BATH_H - 0.04, 0.075, walnutMat, 0, 0, sign * 0.038, pv, false, true);
     addBox(0.042, BATH_H - 0.04, 0.075, walnutMat, 0, 0, sign * (dw - 0.038), pv, false, true);
     addBox(0.042, 0.09, dw, walnutMat, 0, BATH_H / 2 - 0.06, sign * (dw / 2), pv, false, true);
@@ -354,22 +330,27 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
     const glassLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.016, BATH_H - 0.24, dw - 0.14), frostedGlassMat);
     glassLeaf.position.set(0, 0, sign * (dw / 2));
     pv.add(glassLeaf);
-    // 크롬 레버 핸들
     const lev = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.018, 0.11), chromeMat);
     lev.position.set(-0.04, -0.14, sign * (dw - 0.09));
     pv.add(lev);
+    const levIn = lev.clone();
+    levIn.position.x = 0.04;
+    pv.add(levIn);
 
-    const st = { pivot: pv, angle: 0, target: 0, maxAngle: sign * 1.48 }; // 욕실 안쪽(+X)으로 끝까지 개방!
+    const maxRad = sign * THREE.MathUtils.degToRad(maxDeg);
+    const initRad = sign * THREE.MathUtils.degToRad(initDeg);
+    pv.rotation.y = initRad;
+    const st = { pivot: pv, angle: initRad, target: initRad, maxAngle: maxRad };
     bathDoors.push(st);
     registerInteractable(glassLeaf, {
       id,
-      getPrompt: () => st.target !== 0 ? `${label} 닫기` : `${label} 안쪽으로 열기 (ZONE 5 엿보기)`,
+      getPrompt: () => Math.abs(st.target) > 0.2 ? `${label} 닫기` : `${label} 안쪽으로 끝까지 열기`,
       onInteract: () => {
-        st.target = st.target === 0 ? st.maxAngle : 0;
+        st.target = Math.abs(st.target) > 0.2 ? 0 : st.maxAngle;
         return {
           sfx: "click",
-          toast: st.target !== 0
-            ? "🚿 ZONE 5 메인 욕실 유리문 개방 (욕실 내부 풀 탐색은 다음 단계 확장 예정)"
+          toast: Math.abs(st.target) > 0.2
+            ? "🚿 ZONE 5 메인 욕실 유리문 개방! 욕실 안으로 걸어 들어갈 수 있습니다."
             : "🚪 메인 욕실 유리문을 닫았습니다."
         };
       }
@@ -580,7 +561,8 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
     { minX: -0.5, maxX: 0.16, minZ: Z_END - 0.5, maxZ: 0.0 },             // 서쪽 통창 ③ 외벽
     { minX: 0.0,  maxX: 0.48, minZ: -0.96, maxZ: -0.20 },                 // 남서 기둥
     { minX: 0.0,  maxX: 0.48, minZ: -4.60, maxZ: -3.84 },                 // 북서 기둥
-    { minX: W - 0.12, maxX: W + 1.0, minZ: Z_END - 0.5, maxZ: 0.0 }       // 동벽 (옷장·욕실 양문)
+    { minX: W - 0.12, maxX: W + 0.20, minZ: Z_END - 0.5, maxZ: -2.54 },    // 동벽 북쪽 (옷장·스위치)
+    { minX: W - 0.12, maxX: W + 0.20, minZ: -0.91, maxZ: 0.05 }            // 동벽 남쪽 (욕실문 남단)
   );
 
   return {
@@ -595,6 +577,8 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
     readingBulbMat,
     closetDoors,
     bathDoors,
+    bathEntryCol,
+    frostedGlassMat,
     lights: {
       bedRoomLight,
       bedSideLight,
