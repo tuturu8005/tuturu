@@ -56,7 +56,7 @@ const CURTAIN_CHANNELS = [
   { code: "1234", dots: [1, 2, 3, 4], desc: "CH 1+2+3+4 · 3416호 전체 커튼 동시 제어" }
 ];
 
-export function createInteractionManager({ camera, shell, core, zone2, zone5, lights, showToast }) {
+export function createInteractionManager({ camera, shell, core, zone2, zone34, zone5, lights, showToast }) {
   const sfx = createSfx();
   const raycaster = new THREE.Raycaster();
   const centerNDC = new THREE.Vector2(0, 0);
@@ -64,7 +64,7 @@ export function createInteractionManager({ camera, shell, core, zone2, zone5, li
   let hovered = null;
 
   // 메인룸 스위치 상태
-  const lightState = { topBtn: true, bottomBtn: true, swLamp: true, bathVanity: true, bathShower: true };
+  const lightState = { topBtn: true, bottomBtn: true, swLamp: true, bathVanity: true, bathShower: true, guestBath: true };
 
   // 침실 1+6 터치 전화기 6개 서브 버튼 상태 (DOOR는 평소 소등! ROOM은 침실 우물천장 ③ + 메인룸 5cm 천장 틈빛 동시 연동!)
   const phoneState = {
@@ -113,10 +113,16 @@ export function createInteractionManager({ camera, shell, core, zone2, zone5, li
     shell.slitEmissiveMat.emissiveIntensity = roomOn ? 1.7 : 0.0;
     lights.slitGlow.intensity = roomOn ? 0.55 : 0.0;
 
-    // 3. ★ 침실 DOOR 버튼 연동: ZONE 3 현관 복도 벽거울 최상단 노란 라이트!
+    // 3. ★ 침실 DOOR 버튼 연동: ZONE 3 현관 복도 벽거울 최상단 노란 라이트(세로 배너 뒤 투과!) ★
     const doorOn = phoneState.door;
-    if (shell.foyerDoorLightMat) shell.foyerDoorLightMat.emissiveIntensity = doorOn ? 1.8 : 0.0;
-    if (shell.foyerMirrorLight) shell.foyerMirrorLight.intensity = doorOn ? 1.15 : 0.0;
+    if (zone34) {
+      if (zone34.foyerDoorLightMat) zone34.foyerDoorLightMat.emissiveIntensity = doorOn ? 2.1 : 0.0;
+      if (zone34.foyerMirrorLight) zone34.foyerMirrorLight.intensity = doorOn ? 1.45 : 0.0;
+      const gOn = lightState.guestBath;
+      if (zone34.guestBulbMat) zone34.guestBulbMat.emissiveIntensity = gOn ? 1.7 : 0.0;
+      zone34.lights.guestVanityLight.intensity = gOn ? 1.35 : 0.0;
+      zone34.lights.guestToiletLight.intensity = gOn ? 1.15 : 0.0;
+    }
 
     // 4. 남서 플로어 램프
     const lampOn = lightState.swLamp;
@@ -182,7 +188,8 @@ export function createInteractionManager({ camera, shell, core, zone2, zone5, li
       ["sw-slit", phoneState.room],
       ["sw-lamp", lightState.swLamp],
       ["sw-bath-vanity", lightState.bathVanity],
-      ["sw-bath-shower", lightState.bathShower]
+      ["sw-bath-shower", lightState.bathShower],
+      ["sw-guest-bath", lightState.guestBath]
     ].forEach(([id, isOn]) => {
       const el = document.getElementById(id);
       if (!el) return;
@@ -247,6 +254,15 @@ export function createInteractionManager({ camera, shell, core, zone2, zone5, li
     return {
       sfx: "click",
       toast: lightState.bathShower ? "💡 욕실 아래 버튼 ON: 남쪽 습식 샤워 · 욕조 부스 점등" : "🌑 욕실 아래 버튼 OFF: 샤워 · 욕조 부스 소등"
+    };
+  }
+
+  function toggleGuestLight() {
+    lightState.guestBath = !lightState.guestBath;
+    applyLighting();
+    return {
+      sfx: "click",
+      toast: lightState.guestBath ? "💡 게스트 화장실(ZONE 4) 조명 ON" : "🌑 게스트 화장실(ZONE 4) 조명 OFF"
     };
   }
 
@@ -317,10 +333,12 @@ export function createInteractionManager({ camera, shell, core, zone2, zone5, li
     if (swBV) swBV.onclick = () => { const r = toggleBathVanity(); sfx.play(r.sfx); showToast(r.toast); };
     const swBS = document.getElementById("sw-bath-shower");
     if (swBS) swBS.onclick = () => { const r = toggleBathShower(); sfx.play(r.sfx); showToast(r.toast); };
+    const swGB = document.getElementById("sw-guest-bath");
+    if (swGB) swGB.onclick = () => { const r = toggleGuestLight(); sfx.play(r.sfx); showToast(r.toast); };
 
     const btnAllOn = document.getElementById("btn-lights-all-on");
     if (btnAllOn) btnAllOn.onclick = () => {
-      lightState.topBtn = lightState.bottomBtn = lightState.swLamp = lightState.bathVanity = lightState.bathShower = true;
+      lightState.topBtn = lightState.bottomBtn = lightState.swLamp = lightState.bathVanity = lightState.bathShower = lightState.guestBath = true;
       phoneState.room = phoneState.bedside = phoneState.lamp = phoneState.reading = phoneState.night = true;
       applyLighting(); sfx.play("click"); showToast("💡 메인룸 & 침실 모든 웜화이트 조명 점등");
     };
@@ -332,7 +350,7 @@ export function createInteractionManager({ camera, shell, core, zone2, zone5, li
     };
     const btnDark = document.getElementById("btn-lights-dark");
     if (btnDark) btnDark.onclick = () => {
-      lightState.topBtn = lightState.bottomBtn = lightState.swLamp = lightState.bathVanity = lightState.bathShower = false;
+      lightState.topBtn = lightState.bottomBtn = lightState.swLamp = lightState.bathVanity = lightState.bathShower = lightState.guestBath = false;
       phoneState.door = phoneState.room = phoneState.bedside = phoneState.lamp = phoneState.reading = phoneState.night = false;
       applyLighting(); sfx.play("click"); showToast("🌑 전체 소등: 16:56 블루아워 창밖 빛만 남습니다.");
     };
@@ -516,9 +534,45 @@ export function createInteractionManager({ camera, shell, core, zone2, zone5, li
       });
     }
 
+    // ZONE 3 & ZONE 4 동적 문 애니메이션 (격자 포켓문 · 현관장 양문 · 철제 통신배선함 · 게스트 변기 유리문)
+    if (zone34) {
+      if (zone34.latticeDoor) {
+        const ld = zone34.latticeDoor;
+        const diff = ld.targetRatio - ld.openRatio;
+        if (Math.abs(diff) > 0.002) {
+          ld.openRatio += diff * Math.min(1, dt * 6.5);
+          ld.syncCollider();
+        }
+      }
+      zone34.foyerClosetDoors.forEach((d) => {
+        const diff = d.target - d.angle;
+        if (Math.abs(diff) > 0.005) {
+          d.angle += diff * Math.min(1, dt * 7.0);
+          d.pivot.rotation.y = d.angle;
+        }
+      });
+      if (zone34.telecomDoor) {
+        const td = zone34.telecomDoor;
+        const diff = td.target - td.angle;
+        if (Math.abs(diff) > 0.005) {
+          td.angle += diff * Math.min(1, dt * 7.5);
+          td.pivot.rotation.y = td.angle;
+        }
+      }
+      if (zone34.guestToiletDoor) {
+        const gd = zone34.guestToiletDoor;
+        const diff = gd.target - gd.angle;
+        if (Math.abs(diff) > 0.005) {
+          gd.angle += diff * Math.min(1, dt * 7.0);
+          gd.pivot.rotation.y = gd.angle;
+        }
+        if (gd.colBox) gd.colBox.disabled = Math.abs(gd.angle) > 0.72;
+      }
+    }
+
     if (props && props.camRecLed) props.camRecLed.visible = Math.sin(elapsed * 3.8) > -0.2;
     if (props && props.rby1Head) props.rby1Head.rotation.y = Math.sin(elapsed * 0.45) * 0.08;
   }
 
-  return { register, bindUI, toggleTopLight, toggleBottomLight, toggleBathVanity, toggleBathShower, updateRaycast, triggerHovered, updateAnimations, sfx };
+  return { register, bindUI, toggleTopLight, toggleBottomLight, toggleBathVanity, toggleBathShower, toggleGuestLight, updateRaycast, triggerHovered, updateAnimations, sfx };
 }

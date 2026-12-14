@@ -402,45 +402,7 @@ export function buildRoomShell(scene, tex, registerInteractable, colliders) {
   addBox(0.18, DOOR_H, 0.06, walnutMat, W + 0.04, DOOR_H / 2, 5.60);
   addBox(0.18, 0.06, 1.26, walnutMat, W + 0.04, DOOR_H + 0.02, 5.00);
 
-  const foyerPeek = new THREE.Group();
-  shellGroup.add(foyerPeek);
-  const fFloor = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.10, 1.45),
-    new THREE.MeshStandardMaterial({ map: tex.foyerMarbleMap, roughness: 0.28, metalness: 0.08, envMapIntensity: 0.55 })
-  );
-  fFloor.rotation.x = -Math.PI / 2;
-  fFloor.position.set(W + 1.05, 0.002, 5.00);
-  fFloor.receiveShadow = true;
-  foyerPeek.add(fFloor);
-  addBox(2.10, H, 0.10, wallMat, W + 1.05, H / 2, 4.28, foyerPeek, false, false);
-  addBox(2.10, H, 0.10, wallMat, W + 1.05, H / 2, 5.72, foyerPeek, false, false);
-  addBox(2.10, 0.08, 1.45, ceilingMat, W + 1.05, H, 5.00, foyerPeek, false, false);
-  const foyerEndDoor = addBox(0.10, 2.22, 1.02, new THREE.MeshStandardMaterial({ color: 0x1d1613, roughness: 0.5, metalness: 0.10 }), W + 2.02, 1.11, 5.00, foyerPeek, false, false);
-  addBox(0.12, 0.18, 0.24, chromeMat, W + 1.98, 1.56, 5.00, foyerPeek, false, false);
-
-  // 현관 남벽 벽거울 최상단 DOOR 라이트 (침실 전화기 DOOR 버튼 연동 — 평소 소등!)
-  const foyerDoorLightMat = new THREE.MeshStandardMaterial({
-    color: 0xffeec4,
-    emissive: 0xffc668,
-    emissiveIntensity: 0.0
-  });
-  addBox(0.95, 0.04, 0.04, foyerDoorLightMat, W + 1.05, 2.15, 5.65, foyerPeek, false, false);
-  const foyerMirrorLight = new THREE.PointLight(0xffcb78, 0.0, 4.2);
-  foyerMirrorLight.position.set(W + 1.05, 2.05, 5.45);
-  foyerPeek.add(foyerMirrorLight);
-
-  const foyerDimLight = new THREE.PointLight(0xffcf88, 0.45, 3.6);
-  foyerDimLight.position.set(W + 1.0, 2.35, 5.0);
-  foyerPeek.add(foyerDimLight);
-
-  registerInteractable(foyerEndDoor, {
-    id: "foyer_zone3_preview",
-    getPrompt: () => "ZONE 3 현관 복도 (다음 단계 확장 예정)",
-    onInteract: () => ({
-      sfx: "click",
-      toast: "🚪 ZONE 3 현관 복도 & 게스트 화장실은 다음 단계 업데이트에서 개방됩니다!"
-    })
-  });
+  // ZONE 3 현관 복도 & ZONE 4 게스트 화장실은 zone34-foyer-guest.js에서 풀 구축됨!
 
   addBox(0.16, H, 3.00, wallMat, W + 0.08, H / 2, 7.10);
 
@@ -469,13 +431,16 @@ export function buildRoomShell(scene, tex, registerInteractable, colliders) {
     addBox(0.014, 0.085, 0.065, new THREE.MeshStandardMaterial({ color: 0xe6dfd4, roughness: 0.4 }), 0.465, 0.24, 3.82 + i * 0.13, shellGroup, false, false);
   }
 
-  const glassMat = new THREE.MeshStandardMaterial({
-    color: 0xc2def4,
-    roughness: 0.08,
-    metalness: 0.18,
-    envMapIntensity: 0.85,
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: 0xd0e4f2,
+    roughness: 0.04,
+    metalness: 0.08,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
+    reflectivity: 0.96,
+    envMapIntensity: 1.38,
     transparent: true,
-    opacity: 0.11
+    opacity: 0.22
   });
 
   const reflectOverlayMat = new THREE.MeshBasicMaterial({
@@ -633,7 +598,8 @@ export function buildRoomShell(scene, tex, registerInteractable, colliders) {
   colliders.push(
     { minX: -0.5, maxX: 0.16, minZ: -0.2, maxZ: L + 0.5 },      // 서벽 (메인룸)
     { minX: 0.0,  maxX: 0.50, minZ: 2.96, maxZ: 4.24 },         // 서쪽 돌출 기둥
-    { minX: W - 0.12, maxX: W + 0.64, minZ: -0.2, maxZ: L + 0.5 }, // 동벽 (메인룸 · ZONE 5 샤워부스 서벽 뒤 마감)
+    { minX: W - 0.12, maxX: W + 0.64, minZ: -0.2, maxZ: 4.38 },   // 동벽 북측 (하부장 알코브 ~ 입구 북단)
+    { minX: W - 0.12, maxX: W + 0.14, minZ: 5.62, maxZ: L + 0.5 }, // 동벽 남측 (입구 남단 ~ 남동 코너)
     { minX: -0.5, maxX: W + 0.5, minZ: L - 0.18, maxZ: L + 0.5 }, // 남벽
     // 분할된 북쪽 아일랜드 가벽 (문 ① x=0.38..1.32, 문 ② x=4.08..5.02 개방!)
     { minX: -0.5, maxX: 0.36, minZ: -0.22, maxZ: 0.06 },
@@ -652,8 +618,6 @@ export function buildRoomShell(scene, tex, registerInteractable, colliders) {
     chandBulbMat,
     alcoveSpotMat,
     reflectOverlayMat,
-    foyerDoorLightMat,
-    foyerMirrorLight,
     pocketDoors,
     curtainSystem
   };

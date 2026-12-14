@@ -31,7 +31,7 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
   }
 
   // =========================================================================
-  // [LAB 1] 7.5cm AprilTag 실측 보정 RB-Y1 휴머노이드 (베이스 0.63×0.68m, 작업 숙임 높이 ~1.36m)
+  // [LAB 1] v6 고퀄 리모델링 Rainbow Robotics RB-Y1 휴머노이드 (실사 1000014518 · 1000014526 1:1 재현!)
   // =========================================================================
   const rby1 = new THREE.Group();
   rby1.position.set(3.26, 0, 4.62);
@@ -39,163 +39,256 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
   labGroup.add(rby1);
 
   const rbyShadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.02, 1.06),
-    new THREE.MeshBasicMaterial({ map: tex.contactShadowMap, transparent: true, depthWrite: false, opacity: 0.78 })
+    new THREE.PlaneGeometry(1.06, 1.12),
+    new THREE.MeshBasicMaterial({ map: tex.contactShadowMap, transparent: true, depthWrite: false, opacity: 0.80 })
   );
   rbyShadow.rotation.x = -Math.PI / 2;
   rbyShadow.position.y = 0.005;
   rby1.add(rbyShadow);
 
-  // 실측 63cm × 68cm 모바일 베이스
-  addBox(0.63, 0.21, 0.68, matteBlackMat, 0, 0.125, 0, rby1);
-  addBox(0.65, 0.032, 0.70, darkMetalMat, 0, 0.24, 0, rby1);
+  const brushedAluMat = new THREE.MeshStandardMaterial({ color: 0xd8dfe8, roughness: 0.20, metalness: 0.88, envMapIntensity: 1.18 });
+  const carbonBlkMat = new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.42, metalness: 0.28, envMapIntensity: 0.55 });
+  const pearlWhiteMat = new THREE.MeshStandardMaterial({ color: 0xeef1f5, roughness: 0.24, metalness: 0.10, envMapIntensity: 0.72 });
+  const rubberWheelMat = new THREE.MeshStandardMaterial({ color: 0x111215, roughness: 0.88, metalness: 0.04 });
+
+  // 1) 실측 63×68cm 3단 챔퍼 모바일 베이스 + 고무 바퀴 4개 + 전면/측면 범퍼 + 빨간 반사판
+  addBox(0.62, 0.14, 0.66, carbonBlkMat, 0, 0.11, 0, rby1);
+  addBox(0.58, 0.045, 0.62, darkMetalMat, 0, 0.20, 0, rby1);
+  addBox(0.64, 0.032, 0.68, carbonBlkMat, 0, 0.055, 0, rby1); // 하부 범퍼 스커트
+  // 4개 구동 휠 & 캐스터
+  [[-0.25, 0.22], [0.25, 0.22], [-0.24, -0.24], [0.24, -0.24]].forEach(([wx, wz]) => {
+    const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.036, 16), rubberWheelMat);
+    wh.rotation.z = Math.PI / 2;
+    wh.position.set(wx, 0.052, wz);
+    rby1.add(wh);
+  });
+  // 전면 RB-Y1 로고 플레이트 & 빨간 안전 반사판
   const logoPlate = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.22, 0.082),
-    new THREE.MeshStandardMaterial({ map: tex.rbyLogoMap, roughness: 0.35, metalness: 0.15 })
+    new THREE.PlaneGeometry(0.22, 0.078),
+    new THREE.MeshStandardMaterial({ map: tex.rbyLogoMap, roughness: 0.32, metalness: 0.18 })
   );
-  logoPlate.position.set(0, 0.125, 0.343);
+  logoPlate.position.set(0, 0.118, 0.332);
   rby1.add(logoPlate);
+  addBox(0.054, 0.064, 0.022, redSafetyMat, -0.275, 0.10, 0.328, rby1, false, false);
+  addBox(0.054, 0.064, 0.022, redSafetyMat, 0.275, 0.10, 0.328, rby1, false, false);
 
-  addBox(0.052, 0.070, 0.022, redSafetyMat, -0.285, 0.095, 0.338, rby1, false, false);
-  addBox(0.052, 0.070, 0.022, redSafetyMat, 0.285, 0.095, 0.338, rby1, false, false);
-
-  // 전면 좌측 E-Stop 비상정지 박스
+  // 전면 좌측 E-Stop 비상정지 박스 & 후면 좌측 실버 전원부/멀티탭
   const estopBox = new THREE.Group();
-  estopBox.position.set(-0.21, 0.30, 0.22);
+  estopBox.position.set(-0.21, 0.27, 0.22);
   rby1.add(estopBox);
-  addBox(0.13, 0.085, 0.11, darkMetalMat, 0, 0, 0, estopBox);
-  addBox(0.060, 0.012, 0.060, yellowWarnMat, -0.02, 0.048, 0, estopBox, false, false);
-  const estopBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.019, 0.026, 14), redSafetyMat);
-  estopBtn.position.set(-0.02, 0.066, 0);
+  addBox(0.125, 0.08, 0.105, darkMetalMat, 0, 0, 0, estopBox);
+  addBox(0.058, 0.012, 0.058, yellowWarnMat, -0.02, 0.045, 0, estopBox, false, false);
+  const estopBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.018, 0.024, 14), redSafetyMat);
+  estopBtn.position.set(-0.02, 0.062, 0);
   estopBox.add(estopBtn);
 
-  // 후면 좌측 실버 전원 박스 + 멀티탭
-  addBox(0.19, 0.12, 0.36, anodizedSilverMat, -0.20, 0.315, -0.10, rby1);
-  addBox(0.075, 0.032, 0.21, whitePlasticMat, -0.20, 0.39, -0.08, rby1);
+  addBox(0.18, 0.115, 0.35, brushedAluMat, -0.20, 0.28, -0.10, rby1);
+  addBox(0.072, 0.030, 0.20, whitePlasticMat, -0.20, 0.355, -0.08, rby1);
 
-  // 경사형 척추 컬럼 & 원통 액추에이터 (작업 숙임 자세 ~1.36m)
-  const lowerSpine = addBox(0.22, 0.44, 0.20, darkMetalMat, 0, 0.44, -0.04, rby1);
-  lowerSpine.rotation.x = 0.28;
-  const waistCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.28, 20), anodizedSilverMat);
-  waistCyl.rotation.z = Math.PI / 2;
-  waistCyl.position.set(0, 0.42, -0.04);
-  waistCyl.castShadow = true;
-  rby1.add(waistCyl);
+  // 2) ★ 비스듬히 기울어진 다관절 척추 컬럼 + 대형 실버 원통 하모닉 액추에이터 허리 관절 (사진 1000014526!) ★
+  // 베이스 마운트 원통 요크
+  const hipBase = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.13, 0.09, 22), darkMetalMat);
+  hipBase.position.set(0, 0.26, -0.06);
+  rby1.add(hipBase);
 
-  const upperSpine = addBox(0.20, 0.32, 0.18, anodizedSilverMat, 0, 0.68, 0.03, rby1);
-  upperSpine.rotation.x = -0.14;
+  // 하부 경사 척추 (뒤에서 앞으로 32° 숙임!)
+  const spineLowerG = new THREE.Group();
+  spineLowerG.position.set(0, 0.30, -0.06);
+  spineLowerG.rotation.x = 0.46;
+  rby1.add(spineLowerG);
+  // 양측 트윈 알루미늄 레일 + 중앙 블랙 척추 코어
+  addBox(0.16, 0.38, 0.15, carbonBlkMat, 0, 0.18, 0, spineLowerG);
+  addBox(0.032, 0.36, 0.17, pearlWhiteMat, -0.095, 0.18, 0, spineLowerG);
+  addBox(0.032, 0.36, 0.17, pearlWhiteMat, 0.095, 0.18, 0, spineLowerG);
 
-  // 슬로프형 상체 흉부 섀시 (실제 RB-Y1 실루엣 반영)
+  // 대형 은색 원통 허리 액추에이터 드럼 + 블랙 볼트 플랜지 링
+  const waistDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.092, 0.27, 24), brushedAluMat);
+  waistDrum.rotation.z = Math.PI / 2;
+  waistDrum.position.set(0, 0.38, 0);
+  waistDrum.castShadow = true;
+  spineLowerG.add(waistDrum);
+  [-0.138, 0.138].forEach((ox) => {
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.074, 0.016, 20), carbonBlkMat);
+    cap.rotation.z = Math.PI / 2;
+    cap.position.set(ox, 0.38, 0);
+    spineLowerG.add(cap);
+  });
+
+  // 상부 경사 척추 → 흉부 연결 (살짝 다시 세워지는 Z-실루엣!)
+  const spineUpperG = new THREE.Group();
+  spineUpperG.position.set(0, 0.38, 0);
+  spineUpperG.rotation.x = -0.34;
+  spineLowerG.add(spineUpperG);
+  addBox(0.19, 0.26, 0.17, carbonBlkMat, 0, 0.13, 0, spineUpperG);
+  addBox(0.21, 0.22, 0.13, pearlWhiteMat, 0, 0.13, 0.03, spineUpperG);
+
+  // 3) ★ 날렵한 슬로프형 흉부 섀시 (흰색/실버 아머 커버 + 블랙 코어 + 상단 실사 포트 패널!) ★
   const chestG = new THREE.Group();
-  chestG.position.set(0, 0.87, 0.06);
-  chestG.rotation.x = 0.18;
-  rby1.add(chestG);
+  chestG.position.set(0, 0.34, 0.03);
+  chestG.rotation.x = 0.06;
+  spineUpperG.add(chestG);
 
-  addBox(0.40, 0.30, 0.26, whiteArmorMat, 0, 0, 0, chestG);
-  // 전면 경사 블랙 코어
-  const frontBevel = addBox(0.32, 0.24, 0.12, matteBlackMat, 0, -0.02, 0.11, chestG);
-  frontBevel.rotation.x = -0.18;
-  // 상단 알루미늄 경사 커버
-  addBox(0.38, 0.035, 0.26, anodizedSilverMat, 0, 0.16, -0.01, chestG);
-
-  // 실사 촬영 RB-Y1 상단 인터페이스 패널
+  // 블랙 내부 메인 프레임 + 좌/우 흰색 곡면 아머 쉘 + 전면 슬로프 브레스트플레이트
+  addBox(0.32, 0.25, 0.24, carbonBlkMat, 0, 0, 0, chestG);
+  addBox(0.055, 0.23, 0.26, pearlWhiteMat, -0.175, 0.01, -0.01, chestG);
+  addBox(0.055, 0.23, 0.26, pearlWhiteMat, 0.175, 0.01, -0.01, chestG);
+  const chestSlope = addBox(0.28, 0.22, 0.07, brushedAluMat, 0, -0.01, 0.125, chestG);
+  chestSlope.rotation.x = -0.20;
+  // 전면 중앙 블랙 방열 그릴 3줄
+  for (let g = 0; g < 3; g++) {
+    addBox(0.18, 0.016, 0.012, carbonBlkMat, 0, -0.05 + g * 0.042, 0.16, chestG, false, false);
+  }
+  // 상단 경사 알루미늄 데크 + 실사 RB-Y1 포트 패널
+  addBox(0.36, 0.028, 0.25, brushedAluMat, 0, 0.138, -0.01, chestG);
   const panelPlate = new THREE.Mesh(
-    new THREE.BoxGeometry(0.30, 0.022, 0.24),
-    new THREE.MeshStandardMaterial({ map: tex.rby1PanelMap, roughness: 0.36, metalness: 0.28 })
+    new THREE.BoxGeometry(0.29, 0.018, 0.22),
+    new THREE.MeshStandardMaterial({ map: tex.rby1PanelMap, roughness: 0.34, metalness: 0.26 })
   );
-  panelPlate.position.set(0, 0.185, -0.02);
+  panelPlate.position.set(0, 0.158, -0.02);
   chestG.add(panelPlate);
-  addBox(0.054, 0.030, 0.11, matteBlackMat, -0.105, 0.205, -0.02, chestG);
-  addBox(0.13, 0.020, 0.020, greenStripMat, 0.05, 0.205, -0.08, chestG, false, false);
+  addBox(0.052, 0.026, 0.10, carbonBlkMat, -0.102, 0.174, -0.02, chestG);
+  addBox(0.125, 0.018, 0.018, greenStripMat, 0.05, 0.174, -0.08, chestG, false, false);
 
-  // 헤드 짐벌 & ZED-M + 상단 초록색 띠 카메라 바 (총 높이 ~1.36m)
+  // 4) 컴팩트 2축 헤드 짐벌 & ZED-M 스테레오 카메라 헤드 + 상단 초록 센서 바
   const headG = new THREE.Group();
-  headG.position.set(0, 0.21, 0.08);
+  headG.position.set(0, 0.175, 0.09);
   chestG.add(headG);
-  const neckCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.048, 0.11, 16), anodizedSilverMat);
-  neckCyl.position.y = 0.045;
-  headG.add(neckCyl);
-  const headCam = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.14, 18), anodizedSilverMat);
-  headCam.rotation.z = Math.PI / 2;
-  headCam.position.set(0, 0.13, 0.02);
-  headCam.castShadow = true;
-  headG.add(headCam);
-  addBox(0.18, 0.024, 0.034, matteBlackMat, 0, 0.19, 0.04, headG);
-  addBox(0.165, 0.011, 0.036, greenStripMat, 0, 0.206, 0.04, headG, false, false);
+  const neckPan = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.044, 0.065, 16), brushedAluMat);
+  neckPan.position.y = 0.032;
+  headG.add(neckPan);
+  const neckTilt = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 0.08, 16), carbonBlkMat);
+  neckTilt.rotation.z = Math.PI / 2;
+  neckTilt.position.set(0, 0.082, 0.01);
+  headG.add(neckTilt);
+  // 헤드 본체 (흰색/실버 슬림 하우징)
+  addBox(0.155, 0.072, 0.095, pearlWhiteMat, 0, 0.132, 0.025, headG);
+  addBox(0.145, 0.052, 0.022, carbonBlkMat, 0, 0.132, 0.068, headG); // 전면 바이저
+  // 상단 블랙 마운트 + 시그니처 초록색 띠 바
+  addBox(0.175, 0.022, 0.032, carbonBlkMat, 0, 0.180, 0.038, headG);
+  addBox(0.165, 0.010, 0.034, greenStripMat, 0, 0.194, 0.038, headG, false, false);
 
-  const lensMat = new THREE.MeshStandardMaterial({ color: 0x090d14, roughness: 0.10, metalness: 0.85 });
-  const rbyStatusLedMat = new THREE.MeshStandardMaterial({ color: 0x2dd4bf, emissive: 0x2dd4bf, emissiveIntensity: 1.5 });
-  [-0.04, 0.04].forEach((lx) => {
-    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.018, 12), lensMat);
+  const lensMat = new THREE.MeshStandardMaterial({ color: 0x060a10, roughness: 0.06, metalness: 0.92, envMapIntensity: 1.4 });
+  const rbyStatusLedMat = new THREE.MeshStandardMaterial({ color: 0x2dd4bf, emissive: 0x2dd4bf, emissiveIntensity: 1.6 });
+  [-0.042, 0.042].forEach((lx) => {
+    const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.014, 14), brushedAluMat);
+    bezel.rotation.x = Math.PI / 2;
+    bezel.position.set(lx, 0.132, 0.078);
+    headG.add(bezel);
+    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.016, 14), lensMat);
     lens.rotation.x = Math.PI / 2;
-    lens.position.set(lx, 0.13, 0.074);
+    lens.position.set(lx, 0.132, 0.080);
     headG.add(lens);
   });
-  addBox(0.042, 0.011, 0.014, rbyStatusLedMat, 0, 0.168, 0.064, headG, false, false);
+  addBox(0.038, 0.009, 0.012, rbyStatusLedMat, 0, 0.158, 0.076, headG, false, false);
 
-  // 7-DOF 양팔 + 원형 액추에이터 + 흑/적 배선 + 5지 핸드
-  function buildRobotArm(side) {
-    const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.24, 0.04, 0.02);
-    chestG.add(shoulder);
-
-    const shCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.064, 0.12, 20), anodizedSilverMat);
-    shCyl.rotation.z = Math.PI / 2;
-    shCyl.castShadow = true;
-    shoulder.add(shCyl);
-
-    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.049, 0.35, 16), matteBlackMat);
-    upper.position.set(side * 0.062, -0.155, 0.06);
-    upper.rotation.x = -0.36;
-    upper.rotation.z = side * 0.16;
-    upper.castShadow = true;
-    shoulder.add(upper);
-
-    const elbow = new THREE.Group();
-    elbow.position.set(side * 0.105, -0.305, 0.145);
-    shoulder.add(elbow);
-    const elCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.105, 18), anodizedSilverMat);
-    elCyl.rotation.z = Math.PI / 2;
-    elCyl.castShadow = true;
-    elbow.add(elCyl);
-    addBox(0.026, 0.026, 0.008, yellowWarnMat, side * 0.050, 0.01, 0.030, elbow, false, false);
-
-    const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.044, 0.34, 16), whiteArmorMat);
-    fore.position.set(0, -0.060, 0.17);
-    fore.rotation.x = 1.25;
-    fore.castShadow = true;
-    elbow.add(fore);
-
-    const blkHarness = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(side * 0.048, 0.02, -0.02),
-      new THREE.Vector3(side * 0.11, -0.15, 0.06),
-      new THREE.Vector3(side * 0.15, -0.30, 0.15),
-      new THREE.Vector3(side * 0.135, -0.36, 0.33)
-    ]);
-    const redHarness = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(side * 0.056, 0.01, -0.01),
-      new THREE.Vector3(side * 0.12, -0.155, 0.07),
-      new THREE.Vector3(side * 0.16, -0.31, 0.16),
-      new THREE.Vector3(side * 0.142, -0.37, 0.32)
-    ]);
-    shoulder.add(new THREE.Mesh(new THREE.TubeGeometry(blkHarness, 16, 0.008, 6, false), matteBlackMat));
-    shoulder.add(new THREE.Mesh(new THREE.TubeGeometry(redHarness, 16, 0.005, 6, false), redSafetyMat));
-
-    const hand = new THREE.Group();
-    hand.position.set(0, -0.125, 0.36);
-    elbow.add(hand);
-    addBox(0.078, 0.088, 0.100, matteBlackMat, 0, 0, 0, hand);
-    for (let f = 0; f < 4; f++) {
-      addBox(0.013, 0.016, 0.078, matteBlackMat, -0.028 + f * 0.019, 0.015, 0.082, hand);
-    }
-    const thumb = addBox(0.016, 0.016, 0.058, matteBlackMat, -side * 0.048, -0.010, 0.044, hand);
-    thumb.rotation.y = -side * 0.65;
+  // 5) ★ 실사 1000014518 근접샷 1:1 재현: 은색 원통 하모닉 액추에이터 마디 + 흰/검 링크 + 흑/적 배선 + 5지 핸드! ★
+  function addJointDrum(parent, radius, length, axis = "x", pos = [0, 0, 0]) {
+    const jg = new THREE.Group();
+    jg.position.set(...pos);
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, 20), brushedAluMat);
+    const ring1 = new THREE.Mesh(new THREE.CylinderGeometry(radius + 0.004, radius + 0.004, 0.012, 20), carbonBlkMat);
+    const ring2 = ring1.clone();
+    ring1.position.y = length * 0.44;
+    ring2.position.y = -length * 0.44;
+    if (axis === "x") jg.rotation.z = Math.PI / 2;
+    else if (axis === "z") jg.rotation.x = Math.PI / 2;
+    drum.castShadow = true;
+    jg.add(drum, ring1, ring2);
+    parent.add(jg);
+    return jg;
   }
-  buildRobotArm(-1);
-  buildRobotArm(+1);
 
-  const rbyHit = new THREE.Mesh(new THREE.BoxGeometry(0.80, 1.40, 0.82), new THREE.MeshBasicMaterial({ visible: false }));
-  rbyHit.position.set(0, 0.70, 0.04);
+  function buildArticulatedArm(side) {
+    // J1+J2 어깨 롤 & 피치 원통 액추에이터 2단 마디
+    const shRoot = new THREE.Group();
+    shRoot.position.set(side * 0.215, 0.045, 0.01);
+    chestG.add(shRoot);
+
+    addJointDrum(shRoot, 0.056, 0.095, "x", [side * 0.02, 0, 0]);
+    const shPitchG = new THREE.Group();
+    shPitchG.position.set(side * 0.075, -0.01, 0.01);
+    shPitchG.rotation.set(-0.42, side * 0.12, side * 0.20);
+    shRoot.add(shPitchG);
+    addJointDrum(shPitchG, 0.052, 0.088, "z", [0, 0, 0]);
+
+    // 상완 링크 (블랙 카본 프레임 + 흰색 사이드 커버 + J3 롤 링)
+    const upLink = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 0.26, 16), carbonBlkMat);
+    upLink.position.set(0, -0.145, 0);
+    upLink.castShadow = true;
+    shPitchG.add(upLink);
+    addBox(0.054, 0.16, 0.072, pearlWhiteMat, side * 0.012, -0.125, 0, shPitchG);
+    addJointDrum(shPitchG, 0.046, 0.045, "y", [0, -0.23, 0]);
+
+    // J4 팔꿈치 원통 액추에이터 (은색 드럼 + 노란 주의 스티커 — 사진 1000014518 핵심 디테일!)
+    const elbowG = new THREE.Group();
+    elbowG.position.set(0, -0.295, 0);
+    elbowG.rotation.set(-1.18, 0, -side * 0.16);
+    shPitchG.add(elbowG);
+    addJointDrum(elbowG, 0.046, 0.096, "x", [0, 0, 0]);
+    addBox(0.024, 0.024, 0.008, yellowWarnMat, side * 0.050, 0.008, 0.032, elbowG, false, false);
+
+    // 전완 링크 (은색 테이퍼 튜브 + 흰색 상단 커버 + J5 전완 롤 마디)
+    const foreTube = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.040, 0.24, 16), brushedAluMat);
+    foreTube.position.set(0, -0.14, 0);
+    foreTube.castShadow = true;
+    elbowG.add(foreTube);
+    addBox(0.050, 0.15, 0.060, pearlWhiteMat, 0, -0.12, 0.014, elbowG);
+    addJointDrum(elbowG, 0.038, 0.040, "y", [0, -0.24, 0]);
+
+    // J6+J7 손목 액추에이터 모듈 (검정 소형 서보 블록 + 크롬 플랜지 + 손목 카메라)
+    const wristG = new THREE.Group();
+    wristG.position.set(0, -0.285, 0);
+    wristG.rotation.set(0.28, side * 0.15, 0);
+    elbowG.add(wristG);
+    addJointDrum(wristG, 0.034, 0.068, "x", [0, 0, 0]);
+    addBox(0.058, 0.058, 0.068, carbonBlkMat, 0, -0.042, 0, wristG);
+    // 손목 소형 카메라 모듈
+    addBox(0.024, 0.020, 0.018, brushedAluMat, 0, -0.025, 0.038, wristG, false, false);
+
+    // 5지 관절형 매트 블랙 로보틱 핸드 (손바닥 + 2마디 꺾인 4손가락 + 대향 엄지 — 사진 1000014518!)
+    const handG = new THREE.Group();
+    handG.position.set(0, -0.095, 0);
+    wristG.add(handG);
+    addBox(0.072, 0.082, 0.028, carbonBlkMat, 0, -0.02, 0, handG);
+    for (let f = 0; f < 4; f++) {
+      const fx = -0.026 + f * 0.0175;
+      const fLen = f === 1 || f === 2 ? 0.044 : 0.038;
+      const prox = addBox(0.012, fLen, 0.014, carbonBlkMat, fx, -0.078, 0.004, handG);
+      prox.rotation.x = 0.24;
+      const dist = addBox(0.010, fLen * 0.78, 0.012, carbonBlkMat, fx, -0.114, 0.016, handG);
+      dist.rotation.x = 0.52;
+    }
+    const thumbG = new THREE.Group();
+    thumbG.position.set(-side * 0.042, -0.032, 0.012);
+    thumbG.rotation.set(0.32, 0, -side * 0.68);
+    handG.add(thumbG);
+    addBox(0.014, 0.036, 0.014, carbonBlkMat, 0, -0.018, 0, thumbG);
+    const thumbTip = addBox(0.012, 0.030, 0.012, carbonBlkMat, 0, -0.046, 0.008, thumbG);
+    thumbTip.rotation.x = 0.42;
+
+    // 외장 흑/적 트윈 배선 루프 (어깨 → 팔꿈치 → 손목)
+    const blkLoop = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(side * 0.04, 0.02, -0.03),
+      new THREE.Vector3(side * 0.06, -0.14, -0.05),
+      new THREE.Vector3(side * 0.055, -0.29, -0.04),
+      new THREE.Vector3(side * 0.045, -0.34, 0.14),
+      new THREE.Vector3(side * 0.032, -0.36, 0.26)
+    ]);
+    const redLoop = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(side * 0.048, 0.01, -0.025),
+      new THREE.Vector3(side * 0.068, -0.145, -0.045),
+      new THREE.Vector3(side * 0.062, -0.295, -0.035),
+      new THREE.Vector3(side * 0.052, -0.345, 0.14),
+      new THREE.Vector3(side * 0.038, -0.365, 0.25)
+    ]);
+    shPitchG.add(new THREE.Mesh(new THREE.TubeGeometry(blkLoop, 18, 0.007, 6, false), carbonBlkMat));
+    shPitchG.add(new THREE.Mesh(new THREE.TubeGeometry(redLoop, 18, 0.0042, 6, false), redSafetyMat));
+  }
+  buildArticulatedArm(-1);
+  buildArticulatedArm(+1);
+
+  const rbyHit = new THREE.Mesh(new THREE.BoxGeometry(0.84, 1.42, 0.86), new THREE.MeshBasicMaterial({ visible: false }));
+  rbyHit.position.set(0, 0.71, 0.04);
   rby1.add(rbyHit);
 
   registerInteractable(rbyHit, {

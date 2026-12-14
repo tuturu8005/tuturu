@@ -1,5 +1,6 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { createSmoothRoundedBox } from "./furniture-core.js";
+import { createConcaveBasin, createFrostedGlassMaterial } from "./zone34-foyer-guest.js";
 
 export function buildZone5Bathroom(scene, tex, shell, registerInteractable, colliders) {
   const bathGroup = new THREE.Group();
@@ -52,14 +53,8 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
   const blackFrameMat = new THREE.MeshStandardMaterial({ color: 0x141518, roughness: 0.32, metalness: 0.14, envMapIntensity: 0.38 });
   const whitePorcelainMat = new THREE.MeshStandardMaterial({ color: 0xf7f8fa, roughness: 0.16, metalness: 0.05, envMapIntensity: 0.75 });
   const mirrorMat = new THREE.MeshStandardMaterial({ color: 0xbac7d4, roughness: 0.06, metalness: 0.88, envMapIntensity: 1.25 });
-  const frostedPartMat = new THREE.MeshStandardMaterial({
-    color: 0xe7ecee,
-    roughness: 0.36,
-    metalness: 0.06,
-    envMapIntensity: 0.5,
-    transparent: true,
-    opacity: 0.58
-  });
+  const frostedPartMat = createFrostedGlassMaterial(0.82, 0xe8efee);
+  const glassEdgeMat = new THREE.MeshStandardMaterial({ color: 0x7cb0ac, roughness: 0.14, metalness: 0.12 });
   const steelMat = new THREE.MeshStandardMaterial({ color: 0xd0d6dc, roughness: 0.22, metalness: 0.86, envMapIntensity: 1.05 });
   const orangeCrateMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.55 });
   const yellowCrateMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.52 });
@@ -148,24 +143,26 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
   // =========================================================================
   // 2. 중앙 세면대·드레싱 존 (사진 543·544·545·549 1:1 재현!)
   // =========================================================================
-  // 동벽 블랙 대리석 세면대 카운터 (X: 7.72..8.35, Z: -2.92..-0.75, 높이 0.84m)
-  addBox(0.62, 0.055, 2.16, blackMarbleMat, 8.03, 0.84, -1.84, bathGroup, true, true);
-  addBox(0.56, 0.14, 2.12, darkWoodMat, 8.04, 0.74, -1.84, bathGroup, false, true);
-  // 하단 조명 오픈 선반 (사진 543 세면대 하단 빛나는 선반!)
+  // 동벽 블랙 대리석 세면대 카운터 (X: 7.72..8.35, Z: -2.92..-0.75, 높이 0.84m — v6: 중앙 세면볼 컷아웃!)
+  // 세면볼 중심: (8.02, -2.26), 홀 크기 X: 7.84..8.20 (0.36m), Z: -2.49..-2.03 (0.46m)
+  addBox(0.62, 0.052, 0.43, blackMarbleMat, 8.03, 0.84, -2.705, bathGroup, true, true); // 북쪽 상판
+  addBox(0.62, 0.052, 1.28, blackMarbleMat, 8.03, 0.84, -1.39, bathGroup, true, true);  // 남쪽 상판
+  addBox(0.12, 0.052, 0.46, blackMarbleMat, 7.78, 0.84, -2.26, bathGroup, true, true);  // 서쪽 앞턱
+  addBox(0.14, 0.052, 0.46, blackMarbleMat, 8.27, 0.84, -2.26, bathGroup, true, true);  // 동쪽 뒷턱
+  // 하부 전면 에이프런(앞판) & 하단 조명 오픈 선반
+  addBox(0.04, 0.15, 2.12, darkWoodMat, 7.76, 0.74, -1.84, bathGroup, false, true);
   addBox(0.54, 0.035, 2.10, darkWoodMat, 8.04, 0.22, -1.84, bathGroup, false, true);
   const shelfGlowMat = new THREE.MeshStandardMaterial({ color: 0xfff0cc, emissive: 0xffc66d, emissiveIntensity: 1.15 });
   addBox(0.025, 0.022, 2.02, shelfGlowMat, 8.31, 0.34, -1.84, bathGroup, false, false);
-  // 좌/우 지지 측판
   addBox(0.58, 0.82, 0.04, darkWoodMat, 8.04, 0.41, -2.90);
   addBox(0.58, 0.82, 0.04, darkWoodMat, 8.04, 0.41, -0.78);
 
-  // 타원형 흰색 언더마운트 세면대 볼 & 크롬 수전 (Z = -2.26)
-  const sinkBasin = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.06, 24), whitePorcelainMat);
-  sinkBasin.scale.set(0.88, 1.0, 1.15);
-  sinkBasin.position.set(8.02, 0.845, -2.26);
+  // ★ 진짜 16cm 깊이로 오목하게 파인 타원형 언더마운트 세면볼 & 크롬 배수구 ★
+  const sinkBasin = createConcaveBasin(0.185, 0.235, 0.16, whitePorcelainMat);
+  sinkBasin.position.set(8.02, 0.825, -2.26);
   bathGroup.add(sinkBasin);
-  const sinkDrain = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.01, 14), chromeMat);
-  sinkDrain.position.set(8.02, 0.876, -2.26);
+  const sinkDrain = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.01, 14), chromeMat);
+  sinkDrain.position.set(8.02, 0.668, -2.26);
   bathGroup.add(sinkDrain);
   // 크롬 수전 + 좌우 밸브
   addBox(0.032, 0.12, 0.032, chromeMat, 8.22, 0.92, -2.26);
@@ -289,7 +286,8 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
   // 3. 남쪽 습식 샤워·욕조 부스 (Z: +0.05 .. +3.00, X: 6.20 .. 8.35 — 사진 545~549!)
   // =========================================================================
   // 반투명 유리 파티션 (동측 X: 7.12 .. 8.35, Z = +0.05) + 목재 하부 프레임 비침 디테일
-  addBox(X_E - 7.12, H - 0.06, 0.024, frostedPartMat, (X_E + 7.12) / 2, H / 2, Z_SHW, bathGroup, false, false);
+  addBox(X_E - 7.12, H - 0.06, 0.020, frostedPartMat, (X_E + 7.12) / 2, H / 2, Z_SHW, bathGroup, false, false);
+  addBox(0.010, H - 0.06, 0.024, glassEdgeMat, 7.12, H / 2, Z_SHW, bathGroup, false, false);
   // 남쪽 부스 여닫이 유리문 (X: 6.22 .. 7.12, 서쪽 경첩, 안쪽으로 열림 + 동적 충돌체!)
   const showerDoorCol = { minX: 6.20, maxX: 7.14, minZ: Z_SHW - 0.08, maxZ: Z_SHW + 0.08, disabled: true };
   colliders.push(showerDoorCol);
@@ -303,6 +301,9 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
   const shHnd = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.22, 0.085), chromeMat);
   shHnd.position.set(shW - 0.09, -0.18, 0);
   shPv.add(shHnd);
+  addBox(0.008, H - 0.18, 0.020, glassEdgeMat, shW, 0, 0, shPv, false, false);
+  addBox(0.05, 0.08, 0.04, chromeMat, 0.03, 0.85, 0, shPv, false, false);
+  addBox(0.05, 0.08, 0.04, chromeMat, 0.03, -0.85, 0, shPv, false, false);
 
   const showerDoorInit = -1.35; // 초기 약간 열려 있어 욕조 & 모니터가 눈에 들어오도록!
   shPv.rotation.y = showerDoorInit;
@@ -322,16 +323,66 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
     }
   });
 
-  // 빌트인 화이트 대형 욕조 (Z: +2.02 .. +2.98, X: 6.22 .. 8.34 — 사진 547!)
+  // ★ v6 진짜 42cm 깊이로 속이 뚫린 빌트인 화이트 대형 욕조 (Z: +2.02 .. +2.98, X: 6.22 .. 8.34 — 사진 547!) ★
   const tubW = X_E - X_W_SHW - 0.04; // 2.11m
-  const tubMidX = (X_E + X_W_SHW) / 2;
-  // 브라운 대리석 전면 에이프런 + 상단 블랙 대리석 림 + 안쪽 흰색 욕조
-  addBox(tubW, 0.54, 0.96, wallTileNarrowMat, tubMidX, 0.27, 2.50, bathGroup, false, true);
-  addBox(tubW, 0.045, 0.98, blackMarbleMat, tubMidX, 0.555, 2.50, bathGroup, false, true);
-  addRounded(tubW - 0.28, 0.08, 0.68, 0.03, whitePorcelainMat, tubMidX, 0.55, 2.50, bathGroup, false, true);
-  // 욕조 전면 가장자리에 걸친 흰색 발매트 (사진 546·547!)
-  addRounded(0.46, 0.04, 0.26, 0.015, whiteTowelMat, tubMidX - 0.16, 0.59, 2.04, bathGroup);
-  addRounded(0.46, 0.34, 0.035, 0.012, whiteTowelMat, tubMidX - 0.16, 0.42, 1.99, bathGroup);
+  const tubMidX = (X_E + X_W_SHW) / 2; // 7.275
+  const tubH = 0.56;
+  const tubInnerMat = new THREE.MeshPhysicalMaterial({
+    color: 0xf8f9fb,
+    roughness: 0.12,
+    metalness: 0.04,
+    clearcoat: 0.9,
+    clearcoatRoughness: 0.08,
+    envMapIntensity: 0.9
+  });
+  // 1) 전면 브라운 대리석 에이프런 벽 (속이 비도록 얇은 앞판!)
+  addBox(tubW, 0.54, 0.10, wallTileNarrowMat, tubMidX, 0.27, 2.07, bathGroup, false, true);
+  // 2) 사면 블랙 대리석 림 데크 (중앙 1.66m × 0.68m가 진짜로 뚫려 있음!)
+  addBox(tubW, 0.042, 0.15, blackMarbleMat, tubMidX, tubH, 2.095, bathGroup, false, true); // 앞 림
+  addBox(tubW, 0.042, 0.15, blackMarbleMat, tubMidX, tubH, 2.905, bathGroup, false, true); // 뒤 림
+  addBox(0.24, 0.042, 0.68, blackMarbleMat, X_W_SHW + 0.14, tubH, 2.50, bathGroup, false, true); // 서쪽 넓은 림(삼각대 자리)
+  addBox(0.22, 0.042, 0.68, blackMarbleMat, X_E - 0.11, tubH, 2.50, bathGroup, false, true); // 동쪽 림(수전 자리)
+  // 3) 욕조 내부: 흰색 테두리 립 + 42cm 깊이 바닥(y=0.14) + 4면 경사진 흰색 도기 내벽!
+  const holeL = X_W_SHW + 0.26, holeR = X_E - 0.22; // 6.46..8.13 (1.67m)
+  const holeCx = (holeL + holeR) / 2; // 7.295
+  const holeW = holeR - holeL;
+  // 상단 흰색 립 테두리 4변
+  addBox(holeW + 0.06, 0.022, 0.04, tubInnerMat, holeCx, tubH + 0.015, 2.17, bathGroup, false, true);
+  addBox(holeW + 0.06, 0.022, 0.04, tubInnerMat, holeCx, tubH + 0.015, 2.83, bathGroup, false, true);
+  addBox(0.04, 0.022, 0.68, tubInnerMat, holeL, tubH + 0.015, 2.50, bathGroup, false, true);
+  addBox(0.04, 0.022, 0.68, tubInnerMat, holeR, tubH + 0.015, 2.50, bathGroup, false, true);
+  // 욕조 깊은 바닥 (y = 0.14m!)
+  addBox(holeW - 0.16, 0.03, 0.56, tubInnerMat, holeCx, 0.14, 2.50, bathGroup, false, true);
+  // 앞/뒤 완만하게 경사진 내벽
+  const innerFront = addBox(holeW - 0.02, 0.44, 0.035, tubInnerMat, holeCx, 0.35, 2.20, bathGroup, false, true);
+  innerFront.rotation.x = -0.14;
+  const innerBack = addBox(holeW - 0.02, 0.44, 0.035, tubInnerMat, holeCx, 0.35, 2.80, bathGroup, false, true);
+  innerBack.rotation.x = 0.14;
+  // 서쪽 등받이 경사 내벽 & 동쪽 수전쪽 내벽
+  const innerWest = addBox(0.035, 0.48, 0.62, tubInnerMat, holeL + 0.07, 0.35, 2.50, bathGroup, false, true);
+  innerWest.rotation.z = 0.30;
+  const innerEast = addBox(0.035, 0.45, 0.62, tubInnerMat, holeR - 0.04, 0.35, 2.50, bathGroup, false, true);
+  innerEast.rotation.z = -0.16;
+  // 바닥 크롬 배수구 + 동쪽 오버플로우 캡 + 데크 크롬 욕조 수전·밸브 (사진 547!)
+  const tubDrain = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.012, 16), chromeMat);
+  tubDrain.position.set(holeR - 0.24, 0.158, 2.50);
+  bathGroup.add(tubDrain);
+  const tubOverflow = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.016, 14), chromeMat);
+  tubOverflow.rotation.z = Math.PI / 2;
+  tubOverflow.position.set(holeR - 0.06, 0.44, 2.50);
+  bathGroup.add(tubOverflow);
+  const tubSpout = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.18, 12), chromeMat);
+  tubSpout.rotation.z = Math.PI / 2.2;
+  tubSpout.position.set(holeR + 0.02, tubH + 0.08, 2.50);
+  bathGroup.add(tubSpout);
+  [-0.12, 0.12].forEach((dz) => {
+    const v = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.025, 0.065, 12), chromeMat);
+    v.position.set(holeR + 0.10, tubH + 0.05, 2.15 + dz * 0.5 + 0.02);
+    bathGroup.add(v);
+  });
+  // 욕조 전면 가장자리에 자연스럽게 걸친 흰색 발매트 (사진 546·547!)
+  addRounded(0.46, 0.036, 0.22, 0.014, whiteTowelMat, tubMidX - 0.16, tubH + 0.038, 2.09, bathGroup);
+  addRounded(0.46, 0.34, 0.032, 0.012, whiteTowelMat, tubMidX - 0.16, 0.42, 2.00, bathGroup);
   // 욕조 서쪽 림 위 검은 삼각대 묶음 (사진 547!)
   for (let t = 0; t < 3; t++) {
     const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.72, 8), blackFrameMat);
@@ -392,7 +443,8 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
   // 4. 북쪽 메인 변기 부스 (Z: -4.60 .. -2.95, X: 6.14 .. 8.35 — 사진 550·551·552!)
   // =========================================================================
   // 반투명 유리 파티션 (동측 X: 7.12 .. 8.35, Z = -2.95)
-  addBox(X_E - 7.12, H - 0.06, 0.024, frostedPartMat, (X_E + 7.12) / 2, H / 2, Z_TOI, bathGroup, false, false);
+  addBox(X_E - 7.12, H - 0.06, 0.020, frostedPartMat, (X_E + 7.12) / 2, H / 2, Z_TOI, bathGroup, false, false);
+  addBox(0.010, H - 0.06, 0.024, glassEdgeMat, 7.12, H / 2, Z_TOI, bathGroup, false, false);
   // 북쪽 변기 부스 여닫이 유리문 (X: 6.18 .. 7.12, 서쪽 경첩, 바깥쪽/안쪽 개방 + 동적 충돌체!)
   const toiletDoorCol = { minX: 6.14, maxX: 7.14, minZ: Z_TOI - 0.08, maxZ: Z_TOI + 0.08, disabled: true };
   colliders.push(toiletDoorCol);
@@ -407,6 +459,9 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
   toHnd.rotation.x = Math.PI / 2;
   toHnd.position.set(toW - 0.10, -0.18, 0);
   toPv.add(toHnd);
+  addBox(0.008, H - 0.18, 0.020, glassEdgeMat, toW, 0, 0, toPv, false, false);
+  addBox(0.05, 0.08, 0.04, chromeMat, 0.03, 0.85, 0, toPv, false, false);
+  addBox(0.05, 0.08, 0.04, chromeMat, 0.03, -0.85, 0, toPv, false, false);
 
   const toiletDoorInit = 1.25; // 초기 반쯤 열려 변기 부스가 보이도록!
   toPv.rotation.y = toiletDoorInit;

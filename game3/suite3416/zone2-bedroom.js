@@ -53,14 +53,18 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
   const duvetMat = new THREE.MeshStandardMaterial({ color: 0xf8f8f6, roughness: 0.88, metalness: 0.0, envMapIntensity: 0.20 });
   const creamFabricMat = new THREE.MeshStandardMaterial({ color: 0xdcd1bc, roughness: 0.85, metalness: 0.0, envMapIntensity: 0.22 });
   const whiteDeskMat = new THREE.MeshStandardMaterial({ color: 0xeaecef, roughness: 0.36, metalness: 0.06, envMapIntensity: 0.42 });
-  const frostedGlassMat = new THREE.MeshStandardMaterial({
-    color: 0xfbf2dc,
+  const frostedGlassMat = new THREE.MeshPhysicalMaterial({
+    color: 0xf5efe0,
     emissive: 0xffd28a,
-    emissiveIntensity: 0.38,
-    roughness: 0.48,
+    emissiveIntensity: 0.34,
+    roughness: 0.36,
     metalness: 0.04,
+    clearcoat: 0.82,
+    clearcoatRoughness: 0.14,
+    reflectivity: 0.85,
+    envMapIntensity: 1.12,
     transparent: true,
-    opacity: 0.84
+    opacity: 0.88
   });
   const shadowMat = new THREE.MeshBasicMaterial({
     map: tex.contactShadowMap,
