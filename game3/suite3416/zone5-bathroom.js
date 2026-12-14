@@ -1,3 +1,4 @@
+import { createVirtualPointLight } from "./light-pool.js";
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { createSmoothRoundedBox } from "./furniture-core.js";
 import { createRealMirror } from "./mirror-reflector.js";
@@ -180,7 +181,7 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
   mainMirG.position.set(8.31, 1.66, -1.84);
   bathGroup.add(mainMirG);
   addBox(0.045, 1.14, 2.08, blackFrameMat, 0, 0, 0, mainMirG, false, true);
-  const mainGlass = createRealMirror(1.94, 1.00, { color: 0xe2e8ee, textureWidth: 512, textureHeight: 512, zone: "zone5", maxDist: 7.0 });
+  const mainGlass = createRealMirror(1.94, 1.00, { color: 0xe2e8ee, textureWidth: 256, textureHeight: 256, zone: "zone5", maxDist: 7.0 });
   mainGlass.rotation.y = -Math.PI / 2;
   mainGlass.position.set(-0.025, 0, 0);
   mainMirG.add(mainGlass);
@@ -195,7 +196,7 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
   subMirG.position.set(8.31, 1.64, -0.37);
   bathGroup.add(subMirG);
   addBox(0.045, 1.10, 0.72, blackFrameMat, 0, 0, 0, subMirG, false, true);
-  const subGlass = createRealMirror(0.58, 0.96, { color: 0xe2e8ee, textureWidth: 512, textureHeight: 512, zone: "zone5", maxDist: 6.5 });
+  const subGlass = createRealMirror(0.58, 0.96, { color: 0xe2e8ee, textureWidth: 256, textureHeight: 256, zone: "zone5", maxDist: 6.5 });
   subGlass.rotation.y = -Math.PI / 2;
   subGlass.position.set(-0.025, 0, 0);
   subMirG.add(subGlass);
@@ -573,17 +574,14 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
   // =========================================================================
   // 5. ZONE 5 전용 웜화이트 조명 회로 (침실 동벽 2구 스위치 연동!)
   // =========================================================================
-  const vanityLight = new THREE.PointLight(0xffcf84, 1.55, 6.5, 1.35);
+  const vanityLight = createVirtualPointLight(0xffcf84, 1.55, 6.5, 1.35);
   vanityLight.position.set(7.05, 2.42, -1.55);
-  bathGroup.add(vanityLight);
 
-  const toiletLight = new THREE.PointLight(0xffcf84, 1.15, 4.5, 1.4);
+  const toiletLight = createVirtualPointLight(0xffcf84, 1.15, 4.5, 1.4);
   toiletLight.position.set(7.25, 2.42, -3.80);
-  bathGroup.add(toiletLight);
 
-  const showerLight = new THREE.PointLight(0xffcf84, 1.45, 6.0, 1.35);
+  const showerLight = createVirtualPointLight(0xffcf84, 1.45, 6.0, 1.35);
   showerLight.position.set(7.25, 2.42, 1.55);
-  bathGroup.add(showerLight);
 
   // =========================================================================
   // 6. ZONE 5 외벽 & 파티션 고정 충돌체 (문 통로는 동적 충돌체로 제어!)

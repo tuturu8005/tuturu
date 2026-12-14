@@ -1,3 +1,4 @@
+import { updateLightPool } from "./light-pool.js";
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 
 function createSfx() {
@@ -468,12 +469,13 @@ export function createInteractionManager({ camera, shell, core, zone2, zone34, z
   }
 
   function updateAnimations(dt, elapsed, props) {
+    let moved = false;
     // 포켓 도어 ①·② 슬라이딩 & 동적 충돌체 실시간 갱신
     shell.pocketDoors.forEach((d) => {
       const diff = d.targetRatio - d.openRatio;
       if (Math.abs(diff) > 0.002) {
         d.openRatio += diff * Math.min(1, dt * 6.5);
-        d.syncCollider();
+        d.syncCollider(); moved = true;
       }
     });
 
@@ -491,7 +493,7 @@ export function createInteractionManager({ camera, shell, core, zone2, zone34, z
     stepCurt("mainSheerOpen", "mainSheerTarget", 0.55);
     stepCurt("bedBlackoutOpen", "bedBlackoutTarget", 0.48);
     stepCurt("bedSheerOpen", "bedSheerTarget", 0.55);
-    if (curtMoved) {
+    if (curtMoved) { moved = true;
       cs.applyCurtainMeshes();
       applyLighting();
       syncCurtainUI();
@@ -502,7 +504,7 @@ export function createInteractionManager({ camera, shell, core, zone2, zone34, z
       const diff = cd.targetAngle - cd.openAngle;
       if (Math.abs(diff) > 0.005) {
         cd.openAngle += diff * Math.min(1, dt * 7.0);
-        cd.pivot.rotation.y = cd.openAngle;
+        cd.pivot.rotation.y = cd.openAngle; moved = true;
       }
     });
     if (core.drawerStates) {
@@ -510,7 +512,7 @@ export function createInteractionManager({ camera, shell, core, zone2, zone34, z
         const dx = ds.targetX - ds.x;
         if (Math.abs(dx) > 0.002) {
           ds.x += dx * Math.min(1, dt * 8.0);
-          ds.group.position.x = ds.x;
+          ds.group.position.x = ds.x; moved = true;
         }
       });
     }
@@ -547,7 +549,7 @@ export function createInteractionManager({ camera, shell, core, zone2, zone34, z
         const diff = ld.targetRatio - ld.openRatio;
         if (Math.abs(diff) > 0.002) {
           ld.openRatio += diff * Math.min(1, dt * 6.5);
-          ld.syncCollider();
+          ld.syncCollider(); moved = true;
         }
       }
       zone34.foyerClosetDoors.forEach((d) => {
@@ -603,66 +605,12 @@ export function createInteractionManager({ camera, shell, core, zone2, zone34, z
 
     if (props && props.camRecLed) props.camRecLed.visible = Math.sin(elapsed * 3.8) > -0.2;
     if (props && props.rby1Head) props.rby1Head.rotation.y = Math.sin(elapsed * 0.45) * 0.08;
+    return moved;
   }
 
-    // ★ v9 구역별 동적 조명 컬링 (현재 있는 구역 + 인접 구역 조명만 활성화 -> PC/모바일 60fps 렉 제거!) ★
+    // ★ v11 6슬롯 고정 GPU 조명 풀 갱신 (실제 PointLight.visible 변경 0회 -> 셰이더 재컴파일 0회!) ★
   function updateZoneLightCulling(px, pz) {
-    const inZ6 = px > 8.15;
-    const inZ5 = px > 5.20 && px <= 8.45 && pz < 3.40;
-    const inZ34 = px > 5.00 && px <= 8.80 && pz >= 3.40;
-    const inZ2 = px <= 5.80 && pz < 0.80;
-    const inZ1 = px <= 6.20 && pz >= -1.20;
-
-    // ZONE 1 조명
-    const z1Vis = inZ1 || inZ2 || inZ34;
-    lights.coffer1.visible = z1Vis;
-    lights.coffer2.visible = z1Vis;
-    lights.chandelier.visible = inZ1 || inZ2;
-    lights.alcoveSpot.visible = inZ1;
-    lights.slitGlow.visible = inZ1;
-    lights.swLamp.visible = inZ1;
-    lights.windowBlue1.visible = inZ1 || inZ2;
-    lights.windowBlue2.visible = inZ1;
-
-    // ZONE 2 조명
-    if (zone2 && zone2.lights) {
-      const z2Vis = inZ2 || inZ1 || inZ5;
-      zone2.lights.bedRoomLight.visible = z2Vis;
-      zone2.lights.bedSideLight.visible = inZ2 || inZ5;
-      zone2.lights.bedNwLampLight.visible = inZ2;
-      zone2.lights.bedReadingLight.visible = inZ2;
-      zone2.lights.bedNightLight.visible = inZ2;
-      zone2.lights.windowBlue3.visible = inZ2 || inZ1;
-    }
-
-    // ZONE 3 & 4 조명
-    if (zone34 && zone34.lights) {
-      const z34Vis = inZ34 || inZ1 || (inZ6 && pz > 2.5 && pz < 8.5);
-      zone34.lights.foyerHallLight.visible = z34Vis;
-      if (zone34.foyerMirrorLight) zone34.foyerMirrorLight.visible = z34Vis;
-      zone34.lights.guestVanityLight.visible = inZ34;
-      zone34.lights.guestToiletLight.visible = inZ34;
-    }
-
-    // ZONE 5 조명
-    if (zone5 && zone5.lights) {
-      const z5Vis = inZ5 || inZ2;
-      zone5.lights.vanityLight.visible = z5Vis;
-      zone5.lights.toiletLight.visible = inZ5;
-      zone5.lights.showerLight.visible = inZ5;
-    }
-
-    // ZONE 6 복도 & 엘리베이터 홀 조명 (스위트 안에서는 현관문 열린 경우 앞 1개만 켜고 나머지 전부 OFF!)
-    if (zone6 && zone6.zone6Lights) {
-      const entryOpen = zone34 && zone34.mainEntryDoor && Math.abs(zone34.mainEntryDoor.angle) > 0.05;
-      zone6.zone6Lights.forEach((pl, i) => {
-        if (inZ6) {
-          pl.visible = Math.abs(pl.position.z - pz) < 11.5 || (px > 10.0 && i >= 3);
-        } else {
-          pl.visible = entryOpen && i === 1; // 3416 앞 복도등만 현관 열릴 때 보임!
-        }
-      });
-    }
+    updateLightPool(px, pz);
   }
 
   return { register, bindUI, toggleTopLight, toggleBottomLight, toggleBathVanity, toggleBathShower, toggleGuestLight, updateRaycast, triggerHovered, updateAnimations, updateZoneLightCulling, sfx };

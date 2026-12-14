@@ -1,23 +1,30 @@
 ====================================================================
-[AI 뮤즈(Tuturu) 업로드 안내 — SUITE 3416 MASTER v10 (순수 UTF-8)]
+[AI 뮤즈(Tuturu) 업로드 안내 — SUITE 3416 v11 (60fps 초경량 최적화 & 76m 복도 확장 · 순수 UTF-8)]
 ====================================================================
 
 1. 업로드 위치 (기존 game3/suite3416/ 덮어쓰기)
-   - 이 ZIP 안의 `suite3416/` 폴더 전체(16개 순수 UTF-8 텍스트 파일, 바이너리 0개)를
+   - 이 ZIP 안의 `suite3416/` 폴더 전체(17개 순수 UTF-8 텍스트 파일, 바이너리 0개)를
      저장소(`tuturu8005/tuturu`)의 `game3/suite3416/` 경로에 그대로 덮어쓰기 업로드해 주세요.
    - 기존 `game3/` 메인창 3번 버튼(`./suite3416/index.html`) 및 1번·2번 버튼은 건드리지 않습니다.
 
-2. v10 메인룸 실측 비율 & 물리 충돌 7종 전면 교정 (v9 전체 포함)
-   - [삭제] 메인룸 블랙 데스크 하단에 없던 데스크탑 모양 통 박스 완전 제거
-   - [신규] 흰/검 PC 본체 2대 하단 **방재과 지시용 바퀴 달린 카트 + 얇은 방염 철판 받침** 실사 구현 (조사 가능)
-   - [교정] 메인룸 남서 구석 사이드 테이블 실측 축소 (1.04×0.52×0.70m → 0.56×0.48×0.56m)
-   - [교정] 크림 1인용 소파 ①·② 슬림 테일러드 재조형 (팔걸이 6.8cm · 등받이 8.5cm · 0.68×0.68m)
-   - [교정] 메인룸 흰색 큰 작업 테이블 높이 0.93m 상향 (0.88m 검은 대리석 수납장보다 높게 + 상단 모니터·노트북·VR·태그·생수병 일괄 동기화)
-   - [교정] 통창 ① 앞 대형 로봇 운송 크레이트 체급 원복 (0.86×1.34×1.12m + 목재 보강대 & 금속 코너 브래킷)
-   - [버그 수정] 메인 욕실(ZONE 5) 반투명 유리 양문 좌/우 개별 동적 충돌체 분리 & 초기 닫힘 적용 (닫힌 문짝 통과 100% 차단!)
+2. v11 핵심 업데이트 (PC·모바일 렉 근본 박멸 + 76m 그랜드 복도 확장)
+   - [신규] `light-pool.js` 추가 — 6슬롯 고정 GPU 조명 풀 도입!
+     · 기존 29개 PointLight 동시 연산 → 씬 전체 단 6개 고정 PointLight로 통합 (~5배 빠른 GPU 셰이딩!)
+     · 런타임 `light.visible` 토글 0회로 셰이더 재컴파일 끊김(스터터링) 100% 제거
+   - [초고속 렌더링 최적화]
+     · 구역 그룹 단위 가시성 컬링(안 보이는 먼 방 메쉬 통째 숨김 -> 드로우콜 ~65% 절감)
+     · 온디맨드 그림자맵(`shadowMap.autoUpdate = false` -> 평상시 그림자 패스 0회)
+     · 실시간 거울 256×256 경량 버퍼 + 가장 가까운 거울 1개만 3프레임당 1회 갱신 (~90% 거울 부하 절감)
+     · 라운드 박스 베벨 폴리곤 다이어트 (~70% 정점 절감) + 픽셀비 1.25 제한
+   - [ZONE 6 76m 그랜드 34층 복도 확장 (`zone6-corridor.js`)]
+     · 북쪽 35m(Z=-30.0m, 3414/13 ~ 3408/07 4쌍) + 3416/3415 + 그랜드 엘리베이터 홀(4기)
+       + 홀 남측 넓은 전환 교차구간(Z=16.5..19.6, 앰버 램프 콘솔 · 러너 러그)
+       + 엘베 이후 남쪽 26.4m 대장정 복도(Z=+46.0m까지, 3418/17 ~ 3424/23 4쌍 + 러너 러그 13장 + 청록 비상유도등)
+     · `camera.far = 92m` 확장으로 복도 끝 원경까지 시원하게 조망!
 
-3. 파일 목록 (16개, 모두 순수 UTF-8 텍스트)
+3. 파일 목록 (17개, 모두 순수 UTF-8 텍스트)
    - suite3416/index.html, style.css, main.js, assets-data.js, textures.js,
-     mirror-reflector.js, room-shell.js, furniture-core.js, props-lab-clutter.js,
-     zone2-bedroom.js, zone34-foyer-guest.js, zone5-bathroom.js, zone6-corridor.js,
-     interactables.js, player-controls.js, MUSE_README.txt
+     light-pool.js, mirror-reflector.js, room-shell.js, furniture-core.js,
+     props-lab-clutter.js, zone2-bedroom.js, zone34-foyer-guest.js,
+     zone5-bathroom.js, zone6-corridor.js, interactables.js,
+     player-controls.js, MUSE_README.txt

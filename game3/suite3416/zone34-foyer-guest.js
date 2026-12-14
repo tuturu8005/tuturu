@@ -1,3 +1,4 @@
+import { createVirtualPointLight } from "./light-pool.js";
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { createSmoothRoundedBox } from "./furniture-core.js";
 import { createRealMirror } from "./mirror-reflector.js";
@@ -159,12 +160,12 @@ export function createSculptedToilet(whitePorcelainMat, chromeMat, lidOpen = fal
   g.add(water);
 
   // 3) 후면 스마트 비데 본체 하우징 (벽쪽에 딱 붙는 매끈한 곡선 블록)
-  const rear = new THREE.Mesh(createSmoothRoundedBox(0.37, 0.42, 0.24, 0.045, 6, 8), whitePorcelainMat);
+  const rear = new THREE.Mesh(createSmoothRoundedBox(0.37, 0.42, 0.24, 0.045, 2, 4), whitePorcelainMat);
   rear.position.set(0, 0.21, -0.21);
   rear.castShadow = true;
   rear.receiveShadow = true;
   g.add(rear);
-  const bidetDeck = new THREE.Mesh(createSmoothRoundedBox(0.38, 0.085, 0.19, 0.032, 6, 8), whitePorcelainMat);
+  const bidetDeck = new THREE.Mesh(createSmoothRoundedBox(0.38, 0.085, 0.19, 0.032, 2, 4), whitePorcelainMat);
   bidetDeck.position.set(0, 0.435, -0.19);
   bidetDeck.castShadow = true;
   g.add(bidetDeck);
@@ -485,7 +486,7 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
   fMirG.position.set(7.44, 1.48, Z_DIV - 0.085);
   z34Group.add(fMirG);
   addBox(1.22, 1.72, 0.035, silverFrameMat, 0, 0, 0, fMirG, false, true);
-  const fMirGlass = createRealMirror(1.02, 1.52, { color: 0xdbe3ea, textureWidth: 512, textureHeight: 512, zone: "zone34", maxDist: 6.5 });
+  const fMirGlass = createRealMirror(1.02, 1.52, { color: 0xdbe3ea, textureWidth: 256, textureHeight: 256, zone: "zone34", maxDist: 6.5 });
   fMirGlass.rotation.y = Math.PI;
   fMirGlass.position.z = -0.020;
   fMirG.add(fMirGlass);
@@ -494,9 +495,8 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
     color: 0xffeec4, emissive: 0xffc668, emissiveIntensity: 0.0
   });
   addBox(0.96, 0.036, 0.032, foyerDoorLightMat, 0, 0.72, -0.024, fMirG, false, false);
-  const foyerMirrorLight = new THREE.PointLight(0xffcb78, 0.0, 4.4);
+  const foyerMirrorLight = createVirtualPointLight(0xffcb78, 0.0, 4.4);
   foyerMirrorLight.position.set(7.44, 2.18, Z_DIV - 0.24);
-  z34Group.add(foyerMirrorLight);
 
   const vertBanMat = new THREE.MeshStandardMaterial({
     map: tex.foyerBannerVertMap, roughness: 0.78, metalness: 0.0, transparent: true, opacity: 0.94, side: THREE.DoubleSide
@@ -665,7 +665,7 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
   addBox(0.018, 0.045, 0.022, chromeMat, 6.16, 0.64, 6.775, z34Group, false, false);
   addBox(0.018, 0.045, 0.022, chromeMat, 6.26, 0.64, 6.775, z34Group, false, false);
 
-  const gMir = createRealMirror(1.18, 1.38, { color: 0xe2e8ee, textureWidth: 512, textureHeight: 512, zone: "zone34", maxDist: 6.5 });
+  const gMir = createRealMirror(1.18, 1.38, { color: 0xe2e8ee, textureWidth: 256, textureHeight: 256, zone: "zone34", maxDist: 6.5 });
   gMir.rotation.y = Math.PI;
   gMir.position.set(6.21, 1.62, 7.31);
   z34Group.add(gMir);
@@ -749,15 +749,12 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
   });
 
   // 조명
-  const foyerHallLight = new THREE.PointLight(0xffcf84, 1.30, 5.2, 1.4);
+  const foyerHallLight = createVirtualPointLight(0xffcf84, 1.30, 5.2, 1.4);
   foyerHallLight.position.set(6.95, 2.42, 5.00);
-  z34Group.add(foyerHallLight);
-  const guestVanityLight = new THREE.PointLight(0xffcf84, 1.35, 4.8, 1.4);
+  const guestVanityLight = createVirtualPointLight(0xffcf84, 1.35, 4.8, 1.4);
   guestVanityLight.position.set(6.22, 2.42, 6.45);
-  z34Group.add(guestVanityLight);
-  const guestToiletLight = new THREE.PointLight(0xffcf84, 1.15, 4.2, 1.4);
+  const guestToiletLight = createVirtualPointLight(0xffcf84, 1.15, 4.2, 1.4);
   guestToiletLight.position.set(7.62, 2.42, 6.55);
-  z34Group.add(guestToiletLight);
 
   colliders.push(
     { minX: X_E - 0.10, maxX: X_E + 0.16, minZ: Z_N - 0.3, maxZ: 4.49 },

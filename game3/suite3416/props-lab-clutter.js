@@ -3,7 +3,7 @@ import { createSmoothRoundedBox } from "./furniture-core.js";
 
 // ★ v7 공통: 유기적 주름이 잡힌 접힌 패딩/겉옷/천 메쉬 빌더 (소시지 CapsuleGeometry 전면 박멸!) ★
 export function createDrapedClothMesh(width, depth, thickness, mat, seed = 1) {
-  const segX = 28, segZ = 22;
+  const segX = 16, segZ = 14;
   const geom = new THREE.BoxGeometry(width, thickness, depth, segX, 3, segZ);
   const pos = geom.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -128,7 +128,7 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
   }
 
   function addSmoothShell(w, h, d, r, mat, x, y, z, parent, cast = true, recv = true) {
-    const m = new THREE.Mesh(createSmoothRoundedBox(w, h, d, r, 6, 10), mat);
+    const m = new THREE.Mesh(createSmoothRoundedBox(w, h, d, r, 2, 4), mat);
     m.position.set(x, y, z);
     m.castShadow = cast;
     m.receiveShadow = recv;

@@ -14,22 +14,29 @@ const _textureMatrix = new THREE.Matrix4();
 const _virtualCamera = new THREE.PerspectiveCamera();
 
 export const REAL_MIRRORS = [];
+let _frameCounter = 0;
+
+export function bumpMirrorFrame() {
+  _frameCounter++;
+}
 
 export function createRealMirror(width, height, options = {}) {
   const {
     color = 0xdce4ea,
-    textureWidth = 512,
-    textureHeight = 512,
+    textureWidth = 256,
+    textureHeight = 256,
     clipBias = 0.003,
     zone = "all",
     maxDist = 8.0
   } = options;
 
   const geometry = new THREE.PlaneGeometry(width, height);
+  // v11: 경량 UnsignedByteType 256x256 (HalfFloat 512 대비 VRAM/대역폭 8배 절감!)
   const renderTarget = new THREE.WebGLRenderTarget(textureWidth, textureHeight, {
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
-    type: THREE.HalfFloatType
+    depthBuffer: true,
+    stencilBuffer: false
   });
 
   const material = new THREE.ShaderMaterial({
@@ -63,11 +70,15 @@ export function createRealMirror(width, height, options = {}) {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.userData.isRealMirror = true;
   mesh.userData.mirrorZone = zone;
-  mesh.userData.mirrorActive = true;
+  mesh.userData.mirrorActive = false;
   mesh.userData.mirrorRenderTarget = renderTarget;
+  mesh.userData.lastRenderedFrame = -99;
 
   mesh.onBeforeRender = function (renderer, scene, camera) {
     if (!mesh.userData.mirrorActive || renderer.userData?.isRenderingMirror) return;
+
+    // 3프레임마다 1회 갱신 (워밍업 첫 1회 즉시 렌더 -> 20Hz 부드러운 반사, 60fps 메인 유지!)
+    if (_frameCounter - mesh.userData.lastRenderedFrame < 3 && mesh.userData.lastRenderedFrame >= 0) return;
 
     _reflectorWorldPosition.setFromMatrixPosition(mesh.matrixWorld);
     _cameraWorldPosition.setFromMatrixPosition(camera.matrixWorld);
@@ -78,6 +89,8 @@ export function createRealMirror(width, height, options = {}) {
 
     _view.subVectors(_reflectorWorldPosition, _cameraWorldPosition);
     if (_view.dot(_normal) > 0) return;
+
+    mesh.userData.lastRenderedFrame = _frameCounter;
 
     _view.reflect(_normal).negate();
     _view.add(_reflectorWorldPosition);
@@ -94,7 +107,7 @@ export function createRealMirror(width, height, options = {}) {
     _virtualCamera.up.set(0, 1, 0).applyMatrix4(_rotationMatrix);
     _virtualCamera.up.reflect(_normal);
     _virtualCamera.lookAt(_target);
-    _virtualCamera.far = Math.min(camera.far, 26);
+    _virtualCamera.far = Math.min(camera.far, 22);
     _virtualCamera.updateMatrixWorld();
     _virtualCamera.projectionMatrix.copy(camera.projectionMatrix);
 

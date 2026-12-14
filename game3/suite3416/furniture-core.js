@@ -1,7 +1,7 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 
 // 고세그먼트 부드러운 곡면 쿠션/가구 빌더 (v3: 저폴리곤 각진 면 완전 제거!)
-export function createSmoothRoundedBox(w, h, d, radius = 0.045, bevelSegs = 6, curveSegs = 8) {
+export function createSmoothRoundedBox(w, h, d, radius = 0.045, bevelSegs = 2, curveSegs = 4) {
   const r = Math.min(radius, w * 0.42, h * 0.42, d * 0.42);
   const shape = new THREE.Shape();
   const hw = w / 2 - r;
