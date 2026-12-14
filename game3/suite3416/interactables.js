@@ -78,23 +78,23 @@ export function createInteractionManager({ camera, shell, core, lights, showToas
 
   function applyLighting() {
     const mainOn = lightState.bottomBtn;
-    shell.coveEmissiveMat.emissiveIntensity = mainOn ? 1.6 : 0.0;
+    shell.coveEmissiveMat.emissiveIntensity = mainOn ? 1.55 : 0.0;
     shell.cofferUpperMat.emissiveIntensity = mainOn ? 0.24 : 0.0;
     shell.downlightBulbMat.emissiveIntensity = mainOn ? 1.15 : 0.0;
     if (shell.reflectOverlayMat) {
-      shell.reflectOverlayMat.opacity = mainOn ? 0.72 : 0.08;
+      shell.reflectOverlayMat.opacity = mainOn ? 0.58 : 0.08;
     }
     lights.coffer1.intensity = mainOn ? 1.55 : 0.0;
     lights.coffer2.intensity = mainOn ? 1.65 : 0.0;
     if (lights.keyShadow) {
-      lights.keyShadow.intensity = mainOn ? 1.05 : (lightState.topBtn ? 0.45 : 0.14);
+      lights.keyShadow.intensity = mainOn ? 0.95 : (lightState.topBtn ? 0.42 : 0.14);
     }
 
     const topOn = lightState.topBtn;
     shell.chandBulbMat.emissiveIntensity = topOn ? 1.95 : 0.0;
     shell.plumShadeMat.emissiveIntensity = topOn ? 0.55 : 0.0;
     shell.alcoveSpotMat.emissiveIntensity = topOn ? 1.8 : 0.0;
-    lights.chandelier.intensity = topOn ? 1.25 : 0.0;
+    lights.chandelier.intensity = topOn ? 1.20 : 0.0;
     lights.alcoveSpot.intensity = topOn ? 0.85 : 0.0;
 
     const slitOn = lightState.slitLight;
@@ -106,11 +106,11 @@ export function createInteractionManager({ camera, shell, core, lights, showToas
     lights.swLamp.intensity = lampOn ? 0.85 : 0.0;
 
     const winFactor = 0.08 + shell.curtainSystem.blackoutOpen * (0.45 + shell.curtainSystem.sheerOpen * 0.47);
-    lights.windowBlue1.intensity = 1.15 * winFactor;
-    lights.windowBlue2.intensity = 1.35 * winFactor;
+    lights.windowBlue1.intensity = 1.05 * winFactor;
+    lights.windowBlue2.intensity = 1.25 * winFactor;
 
     const warmSum = (mainOn ? 0.50 : 0) + (topOn ? 0.24 : 0) + (slitOn ? 0.08 : 0) + (lampOn ? 0.12 : 0);
-    lights.hemi.intensity = 0.28 + warmSum * 0.55 + winFactor * 0.24;
+    lights.hemi.intensity = 0.26 + warmSum * 0.54 + winFactor * 0.22;
 
     syncLightModalUI();
   }

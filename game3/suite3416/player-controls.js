@@ -1,18 +1,15 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 
-// 스마트폰 세로 화면에서 좌우가 좁게 잘려 방이 좁아 보이던 왜곡을 막는 반응형 FOV 계산기
+// v3: 20:9 세로 스마트폰에서도 망원 확대 착시 없이 자연스러운 가로 화각(표준 ~60° / 0.6x ~74°) 확보
 export function computeResponsiveFov(aspect, isWideMode = false) {
-  // 가로 화면 기준 수평 화각 목표: 표준 ~94° / 0.6x 광각 ~110°
-  const targetHFovDeg = isWideMode ? 110 : 94;
   if (aspect >= 1.0) {
-    // 가로 모드: 표준 62° / 0.6x 76°
     return isWideMode ? 76 : 62;
   }
-  // 세로 모드: 수평 화각을 자연스럽게 확보하도록 세로 FOV를 자동 확장 (클램프로 과도한 어안 왜곡 방지)
+  const targetHFovDeg = isWideMode ? 78 : 62;
   const hRad = THREE.MathUtils.degToRad(targetHFovDeg);
-  const vRad = 2 * Math.atan(Math.tan(hRad / 2) / Math.max(0.48, aspect));
+  const vRad = 2 * Math.atan(Math.tan(hRad / 2) / Math.max(0.44, aspect));
   const vDeg = THREE.MathUtils.radToDeg(vRad);
-  return THREE.MathUtils.clamp(vDeg, isWideMode ? 84 : 74, isWideMode ? 102 : 90);
+  return THREE.MathUtils.clamp(vDeg, isWideMode ? 80 : 68, isWideMode ? 114 : 102);
 }
 
 export function createPlayerControls({ camera, canvas, colliders, isModalOpen, onInteract, onShortcut }) {

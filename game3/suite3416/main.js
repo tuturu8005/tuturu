@@ -41,18 +41,18 @@ function openModal(id) {
   if (el) el.classList.remove("hidden");
 }
 
-// 1. 렌더러 (실시간 PCFSoftShadowMap + ACES Filmic + PMREM 반사 환경맵)
+// 1. 렌더러 (PCFSoftShadowMap + 중립 실내 PMREM + ACES Filmic)
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.10;
+renderer.toneMappingExposure = 1.08;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x526b82);
+scene.background = new THREE.Color(0x637b92);
 scene.environment = buildIndoorEnvMap(renderer);
 
 let isWideFov = false;
@@ -71,14 +71,13 @@ function updateCameraProjection() {
   renderer.setSize(window.innerWidth, window.innerHeight, false);
 }
 
-// 2. 2800K 호텔 웜화이트 조명 + 실시간 그림자 키라이트 + 16:56 블루아워 창빛
-const hemi = new THREE.HemisphereLight(0xffe9c7, 0x3b2f26, 0.85);
+// 2. 2800K 호텔 웜화이트 조명 + 톱니 아티팩트 제거(normalBias) 소프트 그림자 키라이트
+const hemi = new THREE.HemisphereLight(0xffe9c7, 0x3a2e25, 0.80);
 scene.add(hemi);
 
-// 메인룸 전체에 부드러운 실제 그림자를 떨어뜨리는 실내 천장 키라이트
-const keyShadow = new THREE.DirectionalLight(0xffdba8, 1.05);
-keyShadow.position.set(2.9, 2.85, 4.1);
-keyShadow.target.position.set(2.7, 0.0, 4.4);
+const keyShadow = new THREE.DirectionalLight(0xffdba8, 0.95);
+keyShadow.position.set(3.5, 2.75, 4.3);
+keyShadow.target.position.set(2.1, 0.0, 4.3);
 keyShadow.castShadow = true;
 keyShadow.shadow.mapSize.set(1024, 1024);
 keyShadow.shadow.camera.near = 0.4;
@@ -87,8 +86,9 @@ keyShadow.shadow.camera.left = -4.2;
 keyShadow.shadow.camera.right = 4.2;
 keyShadow.shadow.camera.top = 5.2;
 keyShadow.shadow.camera.bottom = -5.2;
-keyShadow.shadow.bias = -0.0012;
-keyShadow.shadow.radius = 2.8;
+keyShadow.shadow.bias = -0.0004;
+keyShadow.shadow.normalBias = 0.035;
+keyShadow.shadow.radius = 2.4;
 scene.add(keyShadow, keyShadow.target);
 
 const coffer1 = new THREE.PointLight(0xffcf88, 1.55, 9.0, 1.35);
@@ -99,7 +99,7 @@ const coffer2 = new THREE.PointLight(0xffce84, 1.65, 9.5, 1.35);
 coffer2.position.set(2.82, 2.52, 6.15);
 scene.add(coffer2);
 
-const chandelierLight = new THREE.PointLight(0xffc36b, 1.25, 6.2, 1.45);
+const chandelierLight = new THREE.PointLight(0xffc36b, 1.20, 6.2, 1.45);
 chandelierLight.position.set(2.86, 2.26, 2.22);
 scene.add(chandelierLight);
 
@@ -112,15 +112,15 @@ slitGlow.position.set(5.15, 2.58, 1.75);
 scene.add(slitGlow);
 
 const swLamp = new THREE.PointLight(0xffc777, 0.85, 4.5, 1.5);
-swLamp.position.set(0.42, 1.58, 7.42);
+swLamp.position.set(0.42, 1.56, 7.36);
 scene.add(swLamp);
 
-const windowBlue1 = new THREE.PointLight(0x88b4dc, 1.15, 7.2, 1.4);
-windowBlue1.position.set(0.45, 1.65, 1.60);
+const windowBlue1 = new THREE.PointLight(0x88b0d4, 1.05, 7.2, 1.4);
+windowBlue1.position.set(0.45, 1.65, 1.65);
 scene.add(windowBlue1);
 
-const windowBlue2 = new THREE.PointLight(0x88b4dc, 1.35, 8.2, 1.4);
-windowBlue2.position.set(0.45, 1.65, 5.90);
+const windowBlue2 = new THREE.PointLight(0x88b0d4, 1.25, 8.2, 1.4);
+windowBlue2.position.set(0.45, 1.65, 5.85);
 scene.add(windowBlue2);
 
 const lights = {
@@ -136,7 +136,7 @@ const lights = {
   windowBlue2
 };
 
-// 3. 비동기 실사 텍스처 로딩 후 씬 조립 & 렌더 시작
+// 3. 비동기 Base64 텍스처 로딩 후 씬 조립 & 렌더 시작
 async function boot() {
   const tex = await loadTexturesAsync(renderer, (ratio) => {
     if (loadingBar) loadingBar.style.width = `${Math.round(15 + ratio * 70)}%`;
@@ -160,14 +160,13 @@ async function boot() {
   pendingInteractables.forEach(([obj, meta]) => interactMgr.register(obj, meta));
   interactMgr.bindUI(props);
 
-  // 실사 그대로 vs 깔끔 연구실 토글
   let isPhotoReal = true;
   const btnPreset = document.getElementById("btn-preset-toggle");
   function togglePropPreset() {
     isPhotoReal = !isPhotoReal;
     props.clutterGroup.visible = isPhotoReal;
     if (btnPreset) {
-      btnPreset.textContent = isPhotoReal ? "📸 실사" : "🧪 깔끔";
+      btnPreset.textContent = isPhotoReal ? "📸실사" : "🧪깔끔";
       btnPreset.classList.toggle("active-pill", isPhotoReal);
     }
     interactMgr.sfx.play("click");
@@ -175,13 +174,12 @@ async function boot() {
   }
   if (btnPreset) btnPreset.onclick = togglePropPreset;
 
-  // 표준 시야 vs 0.6x 광각 시야 토글
   const btnFov = document.getElementById("btn-fov-toggle");
   function toggleFovMode() {
     isWideFov = !isWideFov;
     updateCameraProjection();
     if (btnFov) {
-      btnFov.textContent = isWideFov ? "👁️ 0.6x" : "👁️ 표준";
+      btnFov.textContent = isWideFov ? "👁️0.6x" : "👁️표준";
       btnFov.classList.toggle("active-pill", isWideFov);
     }
     interactMgr.sfx.play("click");
@@ -235,7 +233,7 @@ async function boot() {
       interactMgr.sfx.play("click");
       loadingOverlay.classList.add("fade-out");
       setTimeout(() => loadingOverlay.classList.add("hidden"), 460);
-      showToast("✨ SUITE 3416 v2 리마스터 입장! (상단 👁️ 표준/0.6x 전환 가능)", 3400);
+      showToast("✨ SUITE 3416 v3 리마스터 입장! (전수 수정 완료)", 3200);
     };
   }
 

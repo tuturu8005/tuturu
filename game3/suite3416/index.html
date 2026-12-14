@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>SUITE 3416 — 메인룸 3D 둘러보기 v2 (실사 리마스터)</title>
+  <title>SUITE 3416 — 메인룸 3D 둘러보기 v3 (전수 검수 리마스터)</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
@@ -13,30 +13,30 @@
     <!-- 로딩 화면 -->
     <div id="loading-overlay">
       <div class="loading-card">
-        <div class="loading-kicker">LOTTE HOTEL · 34F · REMASTER v2</div>
+        <div class="loading-kicker">LOTTE HOTEL · 34F · REMASTER v3</div>
         <h1>SUITE 3416</h1>
-        <p class="loading-sub">실사 텍스처 · 7.5cm 스케일 교정 · 실시간 그림자 구축 중...</p>
+        <p class="loading-sub">실사 텍스처 13종 재추출 · 7.5cm 스케일 교정 · 16:56 곡면 파노라마 구축 중...</p>
         <div class="loading-meta">2026.12.10 (목) 16:56 · 블루아워 · DOUZONE 실사 뷰</div>
         <div class="loading-bar-wrap"><div id="loading-bar"></div></div>
         <button id="btn-enter-room" class="enter-btn hidden">3416호 입장하기 ▶</button>
       </div>
     </div>
 
-    <!-- 상단 HUD -->
+    <!-- 상단 HUD (모바일 1줄 컴팩트 고정) -->
     <header id="hud-top">
       <div class="hud-left">
-        <a href="../index.html" class="hud-pill back-pill" title="게임3 메인으로">← 돌아가기</a>
+        <a href="../index.html" class="hud-pill back-pill" title="게임3 메인으로">←</a>
         <div class="zone-badge">
-          <strong>3416호 v2</strong>
+          <strong>3416 v3</strong>
           <span>ZONE 1 · 메인룸</span>
         </div>
       </div>
 
       <div class="hud-right">
-        <button id="btn-preset-toggle" class="hud-pill active-pill" title="실사/깔끔 모드 전환 (M)">📸 실사</button>
-        <button id="btn-fov-toggle" class="hud-pill" title="표준 시야 / 0.6x 광각 전환 (V)">👁️ 표준</button>
-        <button id="btn-open-curtain" class="hud-pill" title="전동 커튼 리모컨 (C)">🪟 커튼</button>
-        <button id="btn-open-lights" class="hud-pill" title="조명 제어 (L)">💡 조명</button>
+        <button id="btn-preset-toggle" class="hud-pill active-pill" title="실사/깔끔 모드 전환 (M)">📸실사</button>
+        <button id="btn-fov-toggle" class="hud-pill" title="표준 시야 / 0.6x 광각 전환 (V)">👁️표준</button>
+        <button id="btn-open-curtain" class="hud-pill" title="전동 커튼 리모컨 (C)">🪟커튼</button>
+        <button id="btn-open-lights" class="hud-pill" title="조명 제어 (L)">💡조명</button>
         <button id="btn-open-help" class="hud-pill icon-pill" title="조작 안내">?</button>
       </div>
     </header>
@@ -182,16 +182,12 @@
             <div class="terminal-row">
               <div class="term-block">
                 <div class="term-title">EXT POWER</div>
-                <div class="term-pins">
-                  <i></i><i></i><i></i><i></i><i></i><i></i>
-                </div>
+                <div class="term-pins"><i></i><i></i><i></i><i></i><i></i><i></i></div>
                 <div class="term-labels">GND +24V GND +12V GND +5V</div>
               </div>
               <div class="term-block">
                 <div class="term-title">R-ARM BYPASS</div>
-                <div class="term-pins">
-                  <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-                </div>
+                <div class="term-pins"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
                 <div class="term-labels">UPC DN/DP · BP5 ~ BP0</div>
               </div>
             </div>
@@ -231,21 +227,20 @@
       </div>
     </div>
 
-    <!-- 모달 4: 조작 & 리마스터 v2 안내 -->
+    <!-- 모달 4: 조작 & v3 수정 안내 -->
     <div id="modal-help" class="modal-backdrop hidden">
       <div class="panel-card">
         <div class="panel-head">
           <div>
-            <div class="panel-kicker">SUITE 3416 · REMASTER v2 GUIDE</div>
-            <h3>조작 및 리마스터 v2 변경점</h3>
+            <div class="panel-kicker">SUITE 3416 · REMASTER v3 GUIDE</div>
+            <h3>조작 및 v3 전수 수정 내역</h3>
           </div>
           <button class="modal-x" data-close="modal-help">✕</button>
         </div>
         <ul class="help-list">
-          <li><strong>📱 스마트폰:</strong> 좌측 조이스틱 이동 · 화면 드래그 360° 시점 · 조준점이 빛나면 <b>✋ 상호작용</b>(또는 터치) · 세로 화면 자동 화각 보정 적용</li>
-          <li><strong>👁️ 시야 전환 (V):</strong> 상단 <b>👁️ 표준 / 0.6x 광각</b> 버튼으로 실제 눈높이 시야와 촬영한 0.6x 광각 느낌을 즉시 비교할 수 있습니다.</li>
-          <li><strong>📏 7.5cm AprilTag 실측 교정:</strong> RB-Y1 앞 바닥과 테이블에 <b>7.5×7.5cm AprilTag 2×3 A4 시트</b>가 배치되어 로봇·카펫·가구 비율을 실측 기준으로 맞췄습니다.</li>
-          <li><strong>🖼️ 실사 텍스처 & 반사/그림자:</strong> 원본 사진에서 추출한 <b>16:56 DOUZONE 뷰 · 덩굴 카펫 · 은빛 아트월 · 배너 · 액자 · 대리석 · 커튼 · RB-Y1 상단 패널</b> + 실시간 그림자·환경맵 반사 적용</li>
+          <li><strong>📱 스마트폰:</strong> 좌측 조이스틱 이동 · 화면 드래그 360° 시점 · 조준점이 빛나면 <b>✋ 상호작용</b>(또는 터치) · 상단 <b>👁️표준 / 0.6x</b>로 광각 시야 전환</li>
+          <li><strong>🖼️ 실사 텍스처 전수 교정:</strong> 커튼·카펫·은빛 아트월·블랙 대리석·우분투 화면·서울 뷰(곡면 원통 파노라마 · DOUZONE 정면)의 모든 이음새·오염 제거</li>
+          <li><strong>📐 7.5cm 실측 비율 & 버그 수정:</strong> TV 3분할 은빛 아트월 복구 · 삼각대 다리 정상화 · 블랙 데스크 90° 실측 배치 · 크레이트/기둥/소파/창틀 비율 교정 · 패딩/케이블 자연화</li>
           <li><strong>💻 PC 단축키:</strong> <b>WASD</b> 이동 · <b>더블클릭</b> 시점잠금 · <b>E</b> 상호작용 · <b>C</b> 커튼 · <b>L</b> 조명 · <b>M</b> 실사/깔끔 · <b>V</b> 표준/0.6x</li>
         </ul>
       </div>

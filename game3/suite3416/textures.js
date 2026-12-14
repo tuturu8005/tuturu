@@ -21,15 +21,15 @@ function finalizeCanvasTex(canvas, repeatX = 1, repeatY = 1, isColor = true) {
 
 function buildWallTexture() {
   const { c, ctx } = makeCanvas(512, 512);
-  ctx.fillStyle = "#d5c9ba";
+  ctx.fillStyle = "#d4c8b8";
   ctx.fillRect(0, 0, 512, 512);
   for (let x = 0; x < 512; x += 2) {
-    const a = 0.025 + ((x * 37) % 9) * 0.004;
-    ctx.fillStyle = x % 4 === 0 ? `rgba(255,250,242,${a})` : `rgba(92,76,62,${a})`;
+    const a = 0.022 + ((x * 37) % 9) * 0.0035;
+    ctx.fillStyle = x % 4 === 0 ? `rgba(255,250,242,${a})` : `rgba(90,74,60,${a})`;
     ctx.fillRect(x, 0, 1, 512);
   }
   for (let y = 0; y < 512; y += 6) {
-    ctx.fillStyle = "rgba(120,104,88,0.022)";
+    ctx.fillStyle = "rgba(116,100,84,0.02)";
     ctx.fillRect(0, y, 512, 2);
   }
   return finalizeCanvasTex(c, 4, 2, true);
@@ -60,10 +60,10 @@ function buildSheerCurtainTexture() {
   ctx.fillStyle = "#f4f7fb";
   ctx.fillRect(0, 0, 256, 256);
   for (let x = 0; x < 256; x += 8) {
-    ctx.fillStyle = x % 16 === 0 ? "rgba(175,190,208,0.22)" : "rgba(255,255,255,0.28)";
+    ctx.fillStyle = x % 16 === 0 ? "rgba(175,190,208,0.20)" : "rgba(255,255,255,0.26)";
     ctx.fillRect(x, 0, 4, 256);
   }
-  return finalizeCanvasTex(c, 4, 1, true);
+  return finalizeCanvasTex(c, 3, 1, true);
 }
 
 function buildScreenTextures() {
@@ -80,12 +80,12 @@ function buildScreenTextures() {
 
   const { c: tv0, ctx: tv0ctx } = makeCanvas(512, 288);
   const tg = tv0ctx.createLinearGradient(0, 0, 512, 288);
-  tg.addColorStop(0, "#12151c");
-  tg.addColorStop(0.5, "#1d232d");
-  tg.addColorStop(1, "#0b0d12");
+  tg.addColorStop(0, "#101217");
+  tg.addColorStop(0.5, "#191d25");
+  tg.addColorStop(1, "#090b0f");
   tv0ctx.fillStyle = tg;
   tv0ctx.fillRect(0, 0, 512, 288);
-  tv0ctx.fillStyle = "rgba(255,255,255,0.045)";
+  tv0ctx.fillStyle = "rgba(255,255,255,0.035)";
   tv0ctx.beginPath();
   tv0ctx.moveTo(40, 0); tv0ctx.lineTo(185, 0); tv0ctx.lineTo(75, 288); tv0ctx.lineTo(0, 288);
   tv0ctx.fill();
@@ -120,24 +120,26 @@ function buildScreenTextures() {
 
 function buildMiscTextures() {
   const { c: cr, ctx: crctx } = makeCanvas(512, 512);
-  crctx.fillStyle = "#b08962";
+  crctx.fillStyle = "#b58e66";
   crctx.fillRect(0, 0, 512, 512);
-  crctx.strokeStyle = "#7c5a3a";
-  crctx.lineWidth = 20;
-  crctx.strokeRect(18, 18, 476, 476);
-  crctx.fillStyle = "rgba(65,42,24,0.12)";
-  crctx.fillRect(28, 28, 456, 36);
-  crctx.fillStyle = "#eef2f6";
-  crctx.fillRect(356, 72, 90, 38);
+  for (let y = 0; y < 512; y += 3) {
+    crctx.fillStyle = y % 6 === 0 ? "rgba(75,50,28,0.05)" : "rgba(255,235,205,0.04)";
+    crctx.fillRect(0, y, 512, 2);
+  }
+  crctx.strokeStyle = "#8a6644";
+  crctx.lineWidth = 18;
+  crctx.strokeRect(14, 14, 484, 484);
+  crctx.fillStyle = "#f1f5f9";
+  crctx.fillRect(365, 68, 84, 34);
   crctx.fillStyle = "#1e293b";
-  crctx.fillRect(366, 82, 70, 6);
-  crctx.fillRect(366, 94, 52, 5);
+  crctx.fillRect(374, 78, 66, 5);
+  crctx.fillRect(374, 89, 48, 4);
   const crateWoodMap = finalizeCanvasTex(cr, 1, 1, true);
 
   const { c: sh, ctx: shctx } = makeCanvas(256, 256);
   const sg = shctx.createRadialGradient(128, 128, 16, 128, 128, 124);
-  sg.addColorStop(0, "rgba(8,6,5,0.44)");
-  sg.addColorStop(0.55, "rgba(8,6,5,0.18)");
+  sg.addColorStop(0, "rgba(8,6,5,0.40)");
+  sg.addColorStop(0.55, "rgba(8,6,5,0.16)");
   sg.addColorStop(1, "rgba(8,6,5,0)");
   shctx.fillStyle = sg;
   shctx.fillRect(0, 0, 256, 256);
@@ -145,17 +147,17 @@ function buildMiscTextures() {
 
   const { c: gr, ctx: gctx } = makeCanvas(512, 512);
   gctx.clearRect(0, 0, 512, 512);
-  const glow = gctx.createLinearGradient(0, 0, 0, 200);
-  glow.addColorStop(0, "rgba(255,232,190,0.22)");
-  glow.addColorStop(0.45, "rgba(255,220,165,0.10)");
+  const glow = gctx.createLinearGradient(0, 0, 0, 190);
+  glow.addColorStop(0, "rgba(255,232,190,0.18)");
+  glow.addColorStop(0.45, "rgba(255,220,165,0.08)");
   glow.addColorStop(1, "rgba(255,220,165,0)");
   gctx.fillStyle = glow;
-  gctx.fillRect(0, 0, 512, 200);
-  gctx.strokeStyle = "rgba(255,244,218,0.28)";
-  gctx.lineWidth = 14;
+  gctx.fillRect(0, 0, 512, 190);
+  gctx.strokeStyle = "rgba(255,244,218,0.24)";
+  gctx.lineWidth = 12;
   gctx.beginPath();
   gctx.moveTo(95, 18); gctx.lineTo(417, 18);
-  gctx.lineTo(368, 92); gctx.lineTo(144, 92);
+  gctx.lineTo(368, 90); gctx.lineTo(144, 90);
   gctx.closePath();
   gctx.stroke();
   const windowReflectMap = new THREE.CanvasTexture(gr);
@@ -179,27 +181,27 @@ function buildMiscTextures() {
 export function buildIndoorEnvMap(renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x2d2620);
+  envScene.background = new THREE.Color(0x28231e);
 
   const warmPanel = new THREE.Mesh(
     new THREE.PlaneGeometry(8, 10),
-    new THREE.MeshBasicMaterial({ color: 0xffdfb0, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: 0xffe4be, side: THREE.DoubleSide })
   );
   warmPanel.rotation.x = Math.PI / 2;
   warmPanel.position.set(0, 3.2, 0);
   envScene.add(warmPanel);
 
-  const blueWin = new THREE.Mesh(
-    new THREE.PlaneGeometry(9, 3.2),
-    new THREE.MeshBasicMaterial({ color: 0x7eb2db, side: THREE.DoubleSide })
+  const softWin = new THREE.Mesh(
+    new THREE.PlaneGeometry(8, 2.8),
+    new THREE.MeshBasicMaterial({ color: 0x738596, side: THREE.DoubleSide })
   );
-  blueWin.rotation.y = Math.PI / 2;
-  blueWin.position.set(-4.0, 1.0, 0);
-  envScene.add(blueWin);
+  softWin.rotation.y = Math.PI / 2;
+  softWin.position.set(-4.2, 1.0, 0);
+  envScene.add(softWin);
 
   const beigeWall = new THREE.Mesh(
     new THREE.PlaneGeometry(10, 4),
-    new THREE.MeshBasicMaterial({ color: 0x8f7a64, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: 0x7a6a58, side: THREE.DoubleSide })
   );
   beigeWall.rotation.y = -Math.PI / 2;
   beigeWall.position.set(4.0, 0.8, 0);
@@ -207,13 +209,13 @@ export function buildIndoorEnvMap(renderer) {
 
   const floorTone = new THREE.Mesh(
     new THREE.PlaneGeometry(10, 12),
-    new THREE.MeshBasicMaterial({ color: 0x4b423a, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: 0x3b332c, side: THREE.DoubleSide })
   );
   floorTone.rotation.x = -Math.PI / 2;
   floorTone.position.set(0, -2.0, 0);
   envScene.add(floorTone);
 
-  const envRT = pmrem.fromScene(envScene, 0.045);
+  const envRT = pmrem.fromScene(envScene, 0.055);
   pmrem.dispose();
   return envRT.texture;
 }
@@ -224,15 +226,15 @@ export function loadTexturesAsync(renderer, onProgress) {
 
   const specs = [
     ["seoulSkylineMap", "seoul_view.jpg",        1,   1,   true,  false],
-    ["carpetMap",       "carpet_real.jpg",       2.1, 3.2, true,  true],
-    ["carpetBump",      "carpet_bump.jpg",       2.1, 3.2, false, true],
-    ["silverArtMap",    "silver_art.jpg",        1,   1,   true,  true],
-    ["silverArtBump",   "silver_bump.jpg",       1,   1,   false, true],
+    ["carpetMap",       "carpet_real.jpg",       2.6, 4.0, true,  true],
+    ["carpetBump",      "carpet_bump.jpg",       2.6, 4.0, false, true],
+    ["silverArtMap",    "silver_art.jpg",        1.2, 1.8, true,  true],
+    ["silverArtBump",   "silver_bump.jpg",       1.2, 1.8, false, true],
     ["bannerMap",       "banner_real.jpg",       1,   1,   true,  false],
     ["pillarArtMap",    "pillar_art_real.jpg",   1,   1,   true,  false],
     ["blackMarbleMap",  "black_marble_real.jpg", 2.2, 1,   true,  true],
     ["foyerMarbleMap",  "foyer_marble_real.jpg", 2,   2,   true,  true],
-    ["curtainBeigeMap", "curtain_real.jpg",      1.6, 1,   true,  true],
+    ["curtainBeigeMap", "curtain_real.jpg",      1.5, 1,   true,  true],
     ["rby1PanelMap",    "rby1_panel_real.jpg",   1,   1,   true,  false],
     ["monitorUbuntuMap","ubuntu_real.jpg",       1,   1,   true,  false],
     ["aprilTagSheetMap","apriltag_a4.jpg",       1,   1,   true,  false]

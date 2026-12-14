@@ -1,8 +1,8 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 
-// 모서리가 둥근 부드러운 곡면 쿠션/가구 지오메트리 빌더 (레고 박스 느낌 제거!)
-function createRoundedBox(w, h, d, radius = 0.04, smoothness = 3) {
-  const r = Math.min(radius, w * 0.45, h * 0.45, d * 0.45);
+// 고세그먼트 부드러운 곡면 쿠션/가구 빌더 (v3: 저폴리곤 각진 면 완전 제거!)
+function createSmoothRoundedBox(w, h, d, radius = 0.045, bevelSegs = 6, curveSegs = 8) {
+  const r = Math.min(radius, w * 0.42, h * 0.42, d * 0.42);
   const shape = new THREE.Shape();
   const hw = w / 2 - r;
   const hh = h / 2 - r;
@@ -20,13 +20,14 @@ function createRoundedBox(w, h, d, radius = 0.04, smoothness = 3) {
   const geom = new THREE.ExtrudeGeometry(shape, {
     depth: depthInner,
     bevelEnabled: true,
-    bevelSegments: smoothness,
+    bevelSegments: bevelSegs,
     steps: 1,
     bevelSize: r,
     bevelThickness: r,
-    curveSegments: smoothness + 1
+    curveSegments: curveSegs
   });
   geom.center();
+  geom.computeVertexNormals();
   return geom;
 }
 
@@ -35,40 +36,41 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
   coreGroup.name = "FURNITURE_CORE";
   scene.add(coreGroup);
 
-  const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x221915, roughness: 0.40, metalness: 0.10, envMapIntensity: 0.8 });
-  const blackGlossMat = new THREE.MeshStandardMaterial({ color: 0x141519, roughness: 0.14, metalness: 0.30, envMapIntensity: 1.35 });
-  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe6ecf4, roughness: 0.14, metalness: 0.94, envMapIntensity: 1.45 });
-  const blackMarbleMat = new THREE.MeshStandardMaterial({ map: tex.blackMarbleMap, roughness: 0.16, metalness: 0.16, envMapIntensity: 1.25 });
-  const brownSofaMat = new THREE.MeshStandardMaterial({ color: 0x62544a, roughness: 0.90 });
-  const creamLeatherMat = new THREE.MeshStandardMaterial({ color: 0xd8cdb9, roughness: 0.62 });
-  const beigeBenchMat = new THREE.MeshStandardMaterial({ color: 0xa09279, roughness: 0.84 });
-  const velvetChairMat = new THREE.MeshStandardMaterial({ color: 0xdcd1bc, roughness: 0.82 });
-  const clothIvoryMat = new THREE.MeshStandardMaterial({ color: 0xe5dfd5, roughness: 0.88 });
+  // v3: 파란 반사 변색을 완전히 잡은 짙은 블랙/우드/패브릭 PBR 재질
+  const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x221814, roughness: 0.44, metalness: 0.05, envMapIntensity: 0.35 });
+  const blackGlossMat = new THREE.MeshStandardMaterial({ color: 0x16171a, roughness: 0.28, metalness: 0.06, envMapIntensity: 0.36 });
+  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe6ecf4, roughness: 0.16, metalness: 0.92, envMapIntensity: 1.15 });
+  const blackMarbleMat = new THREE.MeshStandardMaterial({ map: tex.blackMarbleMap, roughness: 0.18, metalness: 0.08, envMapIntensity: 0.65 });
+  const brownSofaMat = new THREE.MeshStandardMaterial({ color: 0x5c4f45, roughness: 0.92, metalness: 0.0, envMapIntensity: 0.22 });
+  const creamLeatherMat = new THREE.MeshStandardMaterial({ color: 0xd9ceba, roughness: 0.68, metalness: 0.0, envMapIntensity: 0.28 });
+  const beigeBenchMat = new THREE.MeshStandardMaterial({ color: 0xa09178, roughness: 0.86, metalness: 0.0, envMapIntensity: 0.22 });
+  const velvetChairMat = new THREE.MeshStandardMaterial({ color: 0xdcd1bc, roughness: 0.85, metalness: 0.0, envMapIntensity: 0.22 });
+  const clothIvoryMat = new THREE.MeshStandardMaterial({ color: 0xe4ddd2, roughness: 0.90, metalness: 0.0, envMapIntensity: 0.20 });
 
-  // 실사 추출 3분할 은빛 아트월 + 범프 + 메탈릭 반사
   const silverArtMat = new THREE.MeshStandardMaterial({
     map: tex.silverArtMap,
     bumpMap: tex.silverArtBump,
-    bumpScale: 0.018,
-    roughness: 0.34,
-    metalness: 0.42,
-    envMapIntensity: 1.15
+    bumpScale: 0.015,
+    color: 0xf4eee4,
+    roughness: 0.36,
+    metalness: 0.38,
+    envMapIntensity: 0.95
   });
 
   const glassTableMat = new THREE.MeshStandardMaterial({
-    color: 0xdcf0fa,
-    roughness: 0.06,
-    metalness: 0.18,
-    envMapIntensity: 1.5,
+    color: 0xdcebf4,
+    roughness: 0.08,
+    metalness: 0.12,
+    envMapIntensity: 0.95,
     transparent: true,
-    opacity: 0.42
+    opacity: 0.40
   });
 
   const shadowMat = new THREE.MeshBasicMaterial({
     map: tex.contactShadowMap,
     transparent: true,
     depthWrite: false,
-    opacity: 0.72
+    opacity: 0.68
   });
 
   function addBox(w, h, d, mat, x, y, z, parent = coreGroup, cast = true, recv = true) {
@@ -81,7 +83,7 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
   }
 
   function addRounded(w, h, d, r, mat, x, y, z, parent = coreGroup, cast = true, recv = true) {
-    const m = new THREE.Mesh(createRoundedBox(w, h, d, r, 3), mat);
+    const m = new THREE.Mesh(createSmoothRoundedBox(w, h, d, r), mat);
     m.position.set(x, y, z);
     m.castShadow = cast;
     m.receiveShadow = recv;
@@ -98,32 +100,34 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
   }
 
   // =========================================================================
-  // 1. 남쪽 3분할 은빛 TV 아트월 + 대형 65" TV + 곡면 베이지 벤치 + 공기청정기
+  // 1. 남쪽 3분할 은빛 TV 아트월 (v3 버그 수정: 은빛 패널 4장 방 안쪽 -Z로 정상 돌출!)
   // =========================================================================
   const artG = new THREE.Group();
   artG.position.set(2.70, 1.32, 8.53);
   coreGroup.add(artG);
 
-  addBox(2.96, 2.52, 0.07, darkWoodMat, 0, 0, 0, artG, false, true);
-  addBox(0.62, 2.34, 0.08, silverArtMat, -1.07, 0, 0.01, artG, false, true);
-  addBox(1.36, 0.88, 0.08, silverArtMat, 0, 0.72, 0.01, artG, false, true);
-  addBox(1.36, 0.38, 0.08, silverArtMat, 0, -0.98, 0.01, artG, false, true);
-  addBox(0.62, 2.34, 0.08, silverArtMat, 1.07, 0, 0.01, artG, false, true);
+  // 짙은 에스프레소 외곽 프레임 (깊이 0.05m: z=-0.025..+0.025)
+  addBox(2.96, 2.52, 0.05, darkWoodMat, 0, 0, 0, artG, false, true);
+  // 3분할 은빛 아트월 패널 4장 (방 안쪽 -Z 면으로 돌출: z=-0.032, 앞면=-0.044!)
+  addBox(0.62, 2.34, 0.024, silverArtMat, -1.07, 0, -0.032, artG, false, true);
+  addBox(1.36, 0.88, 0.024, silverArtMat, 0, 0.72, -0.032, artG, false, true);
+  addBox(1.36, 0.38, 0.024, silverArtMat, 0, -0.98, -0.032, artG, false, true);
+  addBox(0.62, 2.34, 0.024, silverArtMat, 1.07, 0, -0.032, artG, false, true);
 
-  const tvFrame = addBox(1.46, 0.84, 0.055, blackGlossMat, 0, -0.18, -0.055, artG, true, true);
-  void tvFrame;
+  // 대형 65" TV (은빛 패널보다 방 안쪽 -Z로 배치)
+  addBox(1.46, 0.84, 0.044, blackGlossMat, 0, -0.18, -0.068, artG, true, true);
   const tvScreenMat = new THREE.MeshStandardMaterial({
     map: tex.tvStandbyMap,
     emissive: 0x000000,
     emissiveMap: tex.tvCctvMap,
     emissiveIntensity: 0.0,
-    roughness: 0.10,
-    metalness: 0.32,
-    envMapIntensity: 1.4
+    roughness: 0.14,
+    metalness: 0.15,
+    envMapIntensity: 0.65
   });
   const tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(1.40, 0.78), tvScreenMat);
   tvScreen.rotation.y = Math.PI;
-  tvScreen.position.set(0, -0.18, -0.084);
+  tvScreen.position.set(0, -0.18, -0.092);
   artG.add(tvScreen);
 
   let tvCctvOn = false;
@@ -145,89 +149,89 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
     }
   });
 
-  addBox(1.38, 0.28, 0.34, blackGlossMat, 2.70, 0.14, 8.32);
+  addBox(1.38, 0.26, 0.32, blackGlossMat, 2.70, 0.13, 8.32);
 
-  // 긴 베이지 벤치 (곡면 쿠션 + 말린 팔걸이)
+  // 긴 베이지 벤치 (v3 실측 교정: 낮고 슬림한 좌판 상단 0.41m)
   const benchG = new THREE.Group();
-  benchG.position.set(2.74, 0, 7.76);
+  benchG.position.set(2.74, 0, 7.78);
   coreGroup.add(benchG);
-  addContactShadow(2.74, 7.76, 2.45, 0.92);
-  addRounded(2.04, 0.19, 0.58, 0.055, beigeBenchMat, 0, 0.38, 0, benchG);
-  const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.58, 16), beigeBenchMat);
+  addContactShadow(2.74, 7.78, 2.38, 0.86);
+  addRounded(2.00, 0.16, 0.54, 0.048, beigeBenchMat, 0, 0.33, 0, benchG);
+  const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.092, 0.54, 22), beigeBenchMat);
   armL.rotation.x = Math.PI / 2;
-  armL.position.set(-1.05, 0.50, 0);
+  armL.position.set(-1.02, 0.43, 0);
   armL.castShadow = true;
   benchG.add(armL);
   const armR = armL.clone();
-  armR.position.x = 1.05;
+  armR.position.x = 1.02;
   benchG.add(armR);
-  [[-0.95, -0.22], [-0.95, 0.22], [0.95, -0.22], [0.95, 0.22]].forEach(([lx, lz]) => {
-    addBox(0.055, 0.30, 0.055, darkWoodMat, lx, 0.15, lz, benchG);
+  [[-0.92, -0.20], [-0.92, 0.20], [0.92, -0.20], [0.92, 0.20]].forEach(([lx, lz]) => {
+    addBox(0.05, 0.26, 0.05, darkWoodMat, lx, 0.13, lz, benchG);
   });
-  colliders.push({ minX: 1.56, maxX: 3.92, minZ: 7.42, maxZ: 8.55 });
+  colliders.push({ minX: 1.60, maxX: 3.88, minZ: 7.46, maxZ: 8.55 });
 
   // 공기청정기
   const apG = new THREE.Group();
   apG.position.set(4.16, 0, 7.98);
   coreGroup.add(apG);
   const apBody = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.175, 0.175, 0.58, 22),
-    new THREE.MeshStandardMaterial({ color: 0xf1f3f5, roughness: 0.32 })
+    new THREE.CylinderGeometry(0.17, 0.17, 0.56, 24),
+    new THREE.MeshStandardMaterial({ color: 0xf1f3f5, roughness: 0.34 })
   );
-  apBody.position.y = 0.29;
+  apBody.position.y = 0.28;
   apBody.castShadow = true;
   apBody.receiveShadow = true;
   apG.add(apBody);
-  const apTop = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.02, 22), blackGlossMat);
-  apTop.position.y = 0.585;
+  const apTop = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.155, 0.02, 24), blackGlossMat);
+  apTop.position.y = 0.565;
   apG.add(apTop);
   const apRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.085, 0.125, 24),
+    new THREE.RingGeometry(0.082, 0.118, 24),
     new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
   );
   apRing.rotation.x = -Math.PI / 2;
-  apRing.position.y = 0.598;
+  apRing.position.y = 0.578;
   apG.add(apRing);
 
   // =========================================================================
-  // 2. 남서쪽 코너 — 곡면 브라운 3인용 소파 · 크리스탈 램프 · 검정 사각탁자 · 코너 테이블
+  // 2. 남서쪽 코너 — 브라운 3인용 소파 (v3 교정: 길이 2.12m, 등받이 0.72m로 창틀 0.66m와 완벽 정렬!)
   // =========================================================================
   const sofaG = new THREE.Group();
-  sofaG.position.set(0.58, 0, 5.98);
+  sofaG.position.set(0.56, 0, 5.95);
   coreGroup.add(sofaG);
-  addContactShadow(0.58, 5.98, 1.18, 2.55);
-  addRounded(0.88, 0.24, 2.34, 0.04, brownSofaMat, 0, 0.22, 0, sofaG);
-  addRounded(0.24, 0.72, 2.34, 0.06, brownSofaMat, -0.34, 0.46, 0, sofaG);
-  addRounded(0.88, 0.56, 0.19, 0.055, brownSofaMat, 0, 0.34, -1.08, sofaG);
-  addRounded(0.88, 0.56, 0.19, 0.055, brownSofaMat, 0, 0.34, 1.08, sofaG);
+  addContactShadow(0.56, 5.95, 1.12, 2.32);
+  addRounded(0.84, 0.22, 2.12, 0.036, brownSofaMat, 0, 0.19, 0, sofaG);
+  addRounded(0.20, 0.58, 2.12, 0.048, brownSofaMat, -0.33, 0.42, 0, sofaG);
+  addRounded(0.84, 0.50, 0.17, 0.045, brownSofaMat, 0, 0.30, -0.98, sofaG);
+  addRounded(0.84, 0.50, 0.17, 0.045, brownSofaMat, 0, 0.30, 0.98, sofaG);
   for (let i = -1; i <= 1; i++) {
-    addRounded(0.70, 0.15, 0.65, 0.055, brownSofaMat, 0.08, 0.41, i * 0.66, sofaG);
-    const bc = addRounded(0.19, 0.38, 0.64, 0.065, brownSofaMat, -0.17, 0.63, i * 0.66, sofaG);
+    addRounded(0.66, 0.135, 0.59, 0.048, brownSofaMat, 0.08, 0.37, i * 0.60, sofaG);
+    const bc = addRounded(0.17, 0.32, 0.58, 0.055, brownSofaMat, -0.17, 0.56, i * 0.60, sofaG);
     bc.rotation.z = 0.12;
   }
-  colliders.push({ minX: 0.05, maxX: 1.08, minZ: 4.74, maxZ: 7.22 });
+  colliders.push({ minX: 0.05, maxX: 1.04, minZ: 4.82, maxZ: 7.08 });
 
   // 남서 크리스탈 플로어 램프
   const lampG = new THREE.Group();
-  lampG.position.set(0.28, 0, 7.46);
+  lampG.position.set(0.26, 0, 7.36);
   coreGroup.add(lampG);
-  const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.04, 18), chromeMat);
+  const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.04, 20), chromeMat);
   lampBase.position.y = 0.02;
   lampG.add(lampBase);
-  const lampPole = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.56, 12), chromeMat);
-  lampPole.position.y = 0.80;
+  const lampPole = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.54, 12), chromeMat);
+  lampPole.position.y = 0.79;
   lampG.add(lampPole);
   const glassBlockMat = new THREE.MeshStandardMaterial({
     color: 0xf2f7fc,
-    roughness: 0.08,
-    metalness: 0.2,
-    envMapIntensity: 1.5,
+    roughness: 0.10,
+    metalness: 0.15,
+    envMapIntensity: 1.1,
     transparent: true,
     opacity: 0.76
   });
   for (let b = 0; b < 6; b++) {
-    const blk = new THREE.Mesh(createRoundedBox(0.10, 0.11, 0.10, 0.015, 2), glassBlockMat);
-    blk.position.y = 0.25 + b * 0.17;
+    const blk = new THREE.Mesh(createSmoothRoundedBox(0.095, 0.105, 0.095, 0.014, 3, 4), glassBlockMat);
+    blk.position.y = 0.24 + b * 0.17;
     blk.rotation.y = b * 0.35;
     lampG.add(blk);
   }
@@ -238,46 +242,46 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
     roughness: 0.78,
     side: THREE.DoubleSide
   });
-  const lampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.20, 0.34, 20, 1, true), lampShadeMat);
-  lampShade.position.y = 1.56;
+  const lampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.32, 22, 1, true), lampShadeMat);
+  lampShade.position.y = 1.54;
   lampG.add(lampShade);
 
-  // 남서 코너 콘솔 테이블
-  addBox(1.06, 0.05, 0.54, darkWoodMat, 0.66, 0.70, 8.18);
-  [[0.18, 7.96], [0.18, 8.40], [1.14, 7.96], [1.14, 8.40]].forEach(([lx, lz]) => {
-    addBox(0.045, 0.68, 0.045, darkWoodMat, lx, 0.34, lz);
+  // 남서 코너 콘솔 테이블 (깊은 검정)
+  addBox(1.04, 0.045, 0.52, blackGlossMat, 0.64, 0.70, 8.18);
+  [[0.16, 7.96], [0.16, 8.40], [1.12, 7.96], [1.12, 8.40]].forEach(([lx, lz]) => {
+    addBox(0.042, 0.68, 0.042, darkWoodMat, lx, 0.34, lz);
   });
-  colliders.push({ minX: 0.08, maxX: 1.24, minZ: 7.82, maxZ: 8.55 });
+  colliders.push({ minX: 0.08, maxX: 1.20, minZ: 7.84, maxZ: 8.55 });
 
-  // 브라운 소파 앞 검정 사각 테이블
-  addContactShadow(1.48, 6.68, 0.75, 0.92);
-  addRounded(0.58, 0.04, 0.78, 0.012, blackGlossMat, 1.48, 0.46, 6.68);
-  addBox(0.54, 0.025, 0.72, glassTableMat, 1.48, 0.18, 6.68, coreGroup, false, true);
-  [[1.22, 6.32], [1.22, 7.04], [1.74, 6.32], [1.74, 7.04]].forEach(([lx, lz]) => {
-    addBox(0.030, 0.45, 0.030, chromeMat, lx, 0.225, lz);
+  // 브라운 소파 앞 검정 사각 테이블 (깊은 검정!)
+  addContactShadow(1.46, 6.62, 0.72, 0.88);
+  addRounded(0.56, 0.038, 0.74, 0.010, blackGlossMat, 1.46, 0.44, 6.62);
+  addBox(0.52, 0.022, 0.68, glassTableMat, 1.46, 0.17, 6.62, coreGroup, false, true);
+  [[1.20, 6.28], [1.20, 6.96], [1.72, 6.28], [1.72, 6.96]].forEach(([lx, lz]) => {
+    addBox(0.028, 0.43, 0.028, chromeMat, lx, 0.215, lz);
   });
-  colliders.push({ minX: 1.15, maxX: 1.82, minZ: 6.26, maxZ: 7.10 });
+  colliders.push({ minX: 1.14, maxX: 1.78, minZ: 6.22, maxZ: 7.02 });
 
   // =========================================================================
-  // 3. 곡면 크림 1인 소파 ①·② & 원형 유리탁자
+  // 3. 부드러운 곡면 크림 1인 소파 ①·② (0.76×0.76m 교정) & 원형 유리탁자
   // =========================================================================
   function createCreamArmchair(x, z, rotY) {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = rotY;
     coreGroup.add(g);
-    addContactShadow(x, z, 1.06, 1.06, rotY);
+    addContactShadow(x, z, 0.96, 0.96, rotY);
 
-    addRounded(0.84, 0.22, 0.80, 0.045, creamLeatherMat, 0, 0.25, 0, g);
-    addRounded(0.62, 0.15, 0.66, 0.055, creamLeatherMat, 0, 0.43, 0.04, g);
-    const back = addRounded(0.84, 0.56, 0.19, 0.065, creamLeatherMat, 0, 0.62, -0.32, g);
+    addRounded(0.76, 0.20, 0.74, 0.042, creamLeatherMat, 0, 0.24, 0, g);
+    addRounded(0.56, 0.14, 0.60, 0.050, creamLeatherMat, 0, 0.40, 0.03, g);
+    const back = addRounded(0.76, 0.50, 0.16, 0.055, creamLeatherMat, 0, 0.58, -0.30, g);
     back.rotation.x = -0.14;
-    addRounded(0.14, 0.44, 0.76, 0.05, creamLeatherMat, -0.36, 0.44, 0.02, g);
-    addRounded(0.14, 0.44, 0.76, 0.05, creamLeatherMat, 0.36, 0.44, 0.02, g);
-    [[-0.34, -0.31], [0.34, -0.31], [-0.34, 0.31], [0.34, 0.31]].forEach(([lx, lz]) => {
-      addBox(0.05, 0.16, 0.05, darkWoodMat, lx, 0.08, lz, g);
+    addRounded(0.125, 0.40, 0.70, 0.045, creamLeatherMat, -0.32, 0.41, 0.02, g);
+    addRounded(0.125, 0.40, 0.70, 0.045, creamLeatherMat, 0.32, 0.41, 0.02, g);
+    [[-0.31, -0.28], [0.31, -0.28], [-0.31, 0.28], [0.31, 0.28]].forEach(([lx, lz]) => {
+      addBox(0.045, 0.15, 0.045, darkWoodMat, lx, 0.075, lz, g);
     });
-    colliders.push({ minX: x - 0.43, maxX: x + 0.43, minZ: z - 0.43, maxZ: z + 0.43 });
+    colliders.push({ minX: x - 0.39, maxX: x + 0.39, minZ: z - 0.39, maxZ: z + 0.39 });
   }
 
   createCreamArmchair(4.92, 7.22, -Math.PI * 0.46);
@@ -286,103 +290,105 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
   const roundG = new THREE.Group();
   roundG.position.set(2.66, 0, 6.56);
   coreGroup.add(roundG);
-  addContactShadow(2.66, 6.56, 0.66, 0.66);
-  const rtTop = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.016, 28), glassTableMat);
-  rtTop.position.y = 0.52;
+  addContactShadow(2.66, 6.56, 0.62, 0.62);
+  const rtTop = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.015, 28), glassTableMat);
+  rtTop.position.y = 0.51;
   roundG.add(rtTop);
-  const rtRim = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.008, 8, 28), chromeMat);
+  const rtRim = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.008, 8, 28), chromeMat);
   rtRim.rotation.x = Math.PI / 2;
-  rtRim.position.y = 0.52;
+  rtRim.position.y = 0.51;
   roundG.add(rtRim);
-  const rtStem = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.030, 0.50, 14), chromeMat);
-  rtStem.position.y = 0.25;
+  const rtStem = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.49, 14), chromeMat);
+  rtStem.position.y = 0.245;
   rtStem.castShadow = true;
   roundG.add(rtStem);
-  const rtFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.20, 0.022, 22), chromeMat);
-  rtFoot.position.y = 0.011;
+  const rtFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.19, 0.020, 22), chromeMat);
+  rtFoot.position.y = 0.010;
   roundG.add(rtFoot);
 
   // =========================================================================
-  // 4. 북쪽 작업존 — 긴 작업 테이블 · 곡면 식탁의자 3개 · 블랙 데스크 · 사무용 의자 · 흰 바스툴
+  // 4. 북쪽 작업존 — 긴 작업 테이블 · 의자 3개 · 블랙 데스크(v3 90° 동서 실측 회전!) · 사무용 의자 · 흰 바스툴
   // =========================================================================
-  addContactShadow(2.88, 1.92, 2.65, 1.25);
-  addBox(2.42, 0.05, 1.00, darkWoodMat, 2.88, 0.74, 1.92);
-  addRounded(2.44, 0.026, 1.02, 0.008, clothIvoryMat, 2.88, 0.768, 1.92);
-  addBox(0.02, 0.24, 1.02, clothIvoryMat, 1.66, 0.65, 1.92);
-  addBox(0.02, 0.24, 1.02, clothIvoryMat, 4.10, 0.65, 1.92);
-  [[1.76, 1.48], [1.76, 2.36], [4.00, 1.48], [4.00, 2.36]].forEach(([lx, lz]) => {
-    addBox(0.055, 0.72, 0.055, chromeMat, lx, 0.36, lz);
+  addContactShadow(2.90, 1.88, 2.55, 1.18);
+  addBox(2.38, 0.048, 0.96, darkWoodMat, 2.90, 0.73, 1.88);
+  addRounded(2.40, 0.024, 0.98, 0.008, clothIvoryMat, 2.90, 0.758, 1.88);
+  addBox(0.02, 0.22, 0.98, clothIvoryMat, 1.70, 0.65, 1.88);
+  addBox(0.02, 0.22, 0.98, clothIvoryMat, 4.10, 0.65, 1.88);
+  [[1.80, 1.46], [1.80, 2.30], [4.00, 1.46], [4.00, 2.30]].forEach(([lx, lz]) => {
+    addBox(0.052, 0.71, 0.052, chromeMat, lx, 0.355, lz);
   });
-  colliders.push({ minX: 1.62, maxX: 4.14, minZ: 1.38, maxZ: 2.46 });
+  colliders.push({ minX: 1.66, maxX: 4.14, minZ: 1.36, maxZ: 2.40 });
 
-  [1.94, 2.74, 3.54].forEach((cx) => {
+  [1.96, 2.76, 3.56].forEach((cx) => {
     const cg = new THREE.Group();
-    cg.position.set(cx, 0, 0.68);
+    cg.position.set(cx, 0, 0.66);
     coreGroup.add(cg);
-    addContactShadow(cx, 0.68, 0.64, 0.62);
-    addRounded(0.50, 0.09, 0.48, 0.032, velvetChairMat, 0, 0.45, 0, cg);
-    addRounded(0.50, 0.44, 0.08, 0.032, velvetChairMat, 0, 0.72, -0.22, cg);
-    addBox(0.04, 0.22, 0.44, darkWoodMat, -0.24, 0.56, 0, cg);
-    addBox(0.04, 0.22, 0.44, darkWoodMat, 0.24, 0.56, 0, cg);
-    [[-0.22, -0.20], [0.22, -0.20], [-0.22, 0.20], [0.22, 0.20]].forEach(([lx, lz]) => {
-      addBox(0.038, 0.44, 0.038, darkWoodMat, lx, 0.22, lz, cg);
+    addContactShadow(cx, 0.66, 0.62, 0.60);
+    addRounded(0.48, 0.085, 0.46, 0.030, velvetChairMat, 0, 0.44, 0, cg);
+    addRounded(0.48, 0.42, 0.075, 0.030, velvetChairMat, 0, 0.70, -0.21, cg);
+    addBox(0.038, 0.21, 0.42, darkWoodMat, -0.23, 0.55, 0, cg);
+    addBox(0.038, 0.21, 0.42, darkWoodMat, 0.23, 0.55, 0, cg);
+    [[-0.21, -0.19], [0.21, -0.19], [-0.21, 0.19], [0.21, 0.19]].forEach(([lx, lz]) => {
+      addBox(0.036, 0.43, 0.036, darkWoodMat, lx, 0.215, lz, cg);
     });
   });
-  colliders.push({ minX: 1.62, maxX: 3.86, minZ: 0.36, maxZ: 1.00 });
+  colliders.push({ minX: 1.64, maxX: 3.88, minZ: 0.34, maxZ: 0.98 });
 
-  // 기둥 앞 블랙 글로시 데스크
-  addContactShadow(1.09, 3.52, 0.98, 1.68);
-  addRounded(0.78, 0.06, 1.48, 0.014, blackGlossMat, 1.09, 0.74, 3.52);
-  addBox(0.74, 0.04, 0.05, chromeMat, 1.09, 0.03, 2.82);
-  addBox(0.74, 0.04, 0.05, chromeMat, 1.09, 0.03, 4.22);
-  [[0.73, 2.82], [1.45, 2.82], [0.73, 4.22], [1.45, 4.22]].forEach(([lx, lz]) => {
-    addBox(0.045, 0.72, 0.045, chromeMat, lx, 0.36, lz);
+  // v3 실측 90° 교정 블랙 데스크: 돌출 기둥 앞에서 동쪽(방 안쪽)으로 뻗어 나오는 동서 방향 (w=1.38 × d=0.72)!
+  // 위치: x=1.24 (0.55..1.93), z=3.58 (3.22..3.94) — 1000014553.jpg 실측 완벽 일치!
+  addContactShadow(1.24, 3.58, 1.56, 0.88);
+  addRounded(1.38, 0.055, 0.72, 0.012, blackGlossMat, 1.24, 0.735, 3.58);
+  // 양끝 크롬 사각 프레임 다리 + 서쪽 서랍장
+  addBox(0.045, 0.035, 0.68, chromeMat, 0.59, 0.025, 3.58);
+  addBox(0.045, 0.035, 0.68, chromeMat, 1.89, 0.025, 3.58);
+  [[0.59, 3.26], [0.59, 3.90], [1.89, 3.26], [1.89, 3.90]].forEach(([lx, lz]) => {
+    addBox(0.042, 0.71, 0.042, chromeMat, lx, 0.355, lz);
   });
-  addBox(0.68, 0.56, 0.36, darkWoodMat, 1.08, 0.34, 4.02);
-  colliders.push({ minX: 0.66, maxX: 1.52, minZ: 2.75, maxZ: 4.30 });
+  addBox(0.38, 0.54, 0.64, darkWoodMat, 0.80, 0.33, 3.58);
+  colliders.push({ minX: 0.52, maxX: 1.96, minZ: 3.18, maxZ: 3.98 });
 
-  // 사무용 의자 (곡면 시트/등받이)
+  // 블랙 메쉬 사무용 의자 (데스크 북동쪽/작업 위치, x=1.74, z=2.92 — 모니터 바라봄)
   const offChairG = new THREE.Group();
-  offChairG.position.set(1.92, 0, 3.52);
-  offChairG.rotation.y = -Math.PI * 0.55;
+  offChairG.position.set(1.74, 0, 2.94);
+  offChairG.rotation.y = Math.PI * 0.14;
   coreGroup.add(offChairG);
-  const meshBlkMat = new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.70 });
+  const meshBlkMat = new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.74, metalness: 0.05, envMapIntensity: 0.25 });
   for (let i = 0; i < 5; i++) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.032, 0.32), chromeMat);
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.030, 0.30), chromeMat);
     const a = (i / 5) * Math.PI * 2;
-    leg.position.set(Math.sin(a) * 0.14, 0.05, Math.cos(a) * 0.14);
+    leg.position.set(Math.sin(a) * 0.13, 0.045, Math.cos(a) * 0.13);
     leg.rotation.y = a;
     offChairG.add(leg);
   }
-  const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 0.38, 14), chromeMat);
-  piston.position.y = 0.24;
+  const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.032, 0.37, 14), chromeMat);
+  piston.position.y = 0.23;
   offChairG.add(piston);
-  addRounded(0.50, 0.085, 0.48, 0.032, meshBlkMat, 0, 0.46, 0, offChairG);
-  addRounded(0.46, 0.54, 0.065, 0.028, meshBlkMat, 0, 0.78, -0.23, offChairG);
-  addRounded(0.28, 0.14, 0.055, 0.024, meshBlkMat, 0, 1.12, -0.22, offChairG);
-  addRounded(0.06, 0.04, 0.28, 0.016, meshBlkMat, -0.28, 0.66, 0, offChairG);
-  addRounded(0.06, 0.04, 0.28, 0.016, meshBlkMat, 0.28, 0.66, 0, offChairG);
-  colliders.push({ minX: 1.62, maxX: 2.22, minZ: 3.22, maxZ: 3.82 });
+  addRounded(0.48, 0.08, 0.46, 0.030, meshBlkMat, 0, 0.45, 0, offChairG);
+  addRounded(0.44, 0.52, 0.06, 0.026, meshBlkMat, 0, 0.76, -0.22, offChairG);
+  addRounded(0.26, 0.13, 0.05, 0.022, meshBlkMat, 0, 1.09, -0.21, offChairG);
+  addRounded(0.055, 0.038, 0.26, 0.015, meshBlkMat, -0.27, 0.65, 0, offChairG);
+  addRounded(0.055, 0.038, 0.26, 0.015, meshBlkMat, 0.27, 0.65, 0, offChairG);
+  colliders.push({ minX: 1.46, maxX: 2.02, minZ: 2.66, maxZ: 3.16 });
 
   // 흰색 튤립 회전 바스툴
   const stoolG = new THREE.Group();
   stoolG.position.set(4.86, 0, 1.96);
   stoolG.rotation.y = 0.4;
   coreGroup.add(stoolG);
-  const whiteGlossMat = new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.20, metalness: 0.08, envMapIntensity: 1.0 });
-  const stBase = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.21, 0.06, 22), whiteGlossMat);
-  stBase.position.y = 0.03;
+  const whiteGlossMat = new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.22, metalness: 0.06, envMapIntensity: 0.65 });
+  const stBase = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.20, 0.055, 22), whiteGlossMat);
+  stBase.position.y = 0.028;
   stoolG.add(stBase);
-  const stStem = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.030, 0.58, 16), whiteGlossMat);
-  stStem.position.y = 0.34;
+  const stStem = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.029, 0.57, 16), whiteGlossMat);
+  stStem.position.y = 0.33;
   stStem.castShadow = true;
   stoolG.add(stStem);
-  const stRing = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.012, 8, 22), chromeMat);
+  const stRing = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.011, 8, 22), chromeMat);
   stRing.rotation.x = Math.PI / 2;
   stRing.position.y = 0.24;
   stoolG.add(stRing);
-  addRounded(0.40, 0.06, 0.36, 0.025, whiteGlossMat, 0, 0.64, 0, stoolG);
-  const stBack = addRounded(0.38, 0.30, 0.045, 0.02, whiteGlossMat, 0, 0.78, -0.17, stoolG);
+  addRounded(0.39, 0.058, 0.35, 0.024, whiteGlossMat, 0, 0.63, 0, stoolG);
+  const stBack = addRounded(0.37, 0.29, 0.042, 0.018, whiteGlossMat, 0, 0.77, -0.165, stoolG);
   stBack.rotation.x = -0.18;
 
   // =========================================================================
@@ -405,7 +411,7 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
   addBox(0.50, 0.02, 0.78, shelfMat, 0.02, 0.44, -0.77, sbG, false, true);
   addBox(0.50, 0.02, 0.78, shelfMat, 0.02, 0.16, -0.77, sbG, false, true);
 
-  const wineGlassMat = new THREE.MeshStandardMaterial({ color: 0xe6f4ff, roughness: 0.06, metalness: 0.15, envMapIntensity: 1.4, transparent: true, opacity: 0.72 });
+  const wineGlassMat = new THREE.MeshStandardMaterial({ color: 0xe6f4ff, roughness: 0.08, metalness: 0.12, envMapIntensity: 1.0, transparent: true, opacity: 0.72 });
   for (let w = 0; w < 4; w++) {
     const wg = new THREE.Group();
     wg.position.set(0.02, 0.64, -1.04 + w * 0.18);
@@ -422,11 +428,11 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
   addBox(0.14, 0.09, 0.18, new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.6 }), 0.02, 0.495, -0.72, sbG, false, false);
   addBox(0.14, 0.11, 0.16, new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.6 }), 0.02, 0.505, -0.52, sbG, false, false);
 
-  const safeMat = new THREE.MeshStandardMaterial({ color: 0x262930, roughness: 0.34, metalness: 0.68 });
+  const safeMat = new THREE.MeshStandardMaterial({ color: 0x262930, roughness: 0.36, metalness: 0.58 });
   const safeBody = addBox(0.38, 0.22, 0.46, safeMat, 0.06, 0.28, -0.77, sbG, false, true);
   addBox(0.015, 0.07, 0.11, new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x22c55e, emissiveIntensity: 0.45 }), -0.135, 0.29, -0.68, sbG, false, false);
 
-  const fridgeInnerMat = new THREE.MeshStandardMaterial({ color: 0xe2ecf5, emissive: 0xbae6fd, emissiveIntensity: 0.28, roughness: 0.25 });
+  const fridgeInnerMat = new THREE.MeshStandardMaterial({ color: 0xe2ecf5, emissive: 0xbae6fd, emissiveIntensity: 0.25, roughness: 0.28 });
   addBox(0.46, 0.70, 0.78, fridgeInnerMat, 0.02, 0.42, 0.08, sbG, false, false);
   for (let b = 0; b < 4; b++) {
     const bot = new THREE.Mesh(
