@@ -317,15 +317,16 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
   addBox(0.10, BATH_H, 0.055, walnutMat, W + 0.02, BATH_H / 2, -0.90);
   addBox(0.10, 0.055, 1.71, walnutMat, W + 0.02, BATH_H + 0.02, -1.725);
 
-  // 반투명 유리 양문 (욕실 안쪽 +X로 구조물에 닿을 때까지 끝까지 개방 + 동적 통과 충돌체 연동!)
+  // ★ v10 메인 욕실 반투명 유리 양문: 각 문짝 독립 동적 충돌체 + 초기 닫힘 상태(닫힌 문 통과 100% 차단!) ★
   const bathDoors = [];
-  const bathEntryCol = { minX: W - 0.06, maxX: W + 0.16, minZ: -2.50, maxZ: -0.95, disabled: true };
-  colliders.push(bathEntryCol);
 
   [
-    { id: "bath_door_l", hingeZ: -2.51, sign: +1, maxDeg: 82, initDeg: 68, label: "메인 욕실 반투명 유리문 (좌·북쪽)" },
-    { id: "bath_door_r", hingeZ: -0.94, sign: -1, maxDeg: 78, initDeg: 64, label: "메인 욕실 반투명 유리문 (우·남쪽)" }
-  ].forEach(({ id, hingeZ, sign, maxDeg, initDeg, label }) => {
+    { id: "bath_door_l", hingeZ: -2.51, sign: +1, maxDeg: 82, initDeg: 0, colMinZ: -2.54, colMaxZ: -1.725, label: "메인 욕실 반투명 유리문 (좌·북쪽)" },
+    { id: "bath_door_r", hingeZ: -0.94, sign: -1, maxDeg: 78, initDeg: 0, colMinZ: -1.725, colMaxZ: -0.91, label: "메인 욕실 반투명 유리문 (우·남쪽)" }
+  ].forEach(({ id, hingeZ, sign, maxDeg, initDeg, colMinZ, colMaxZ, label }) => {
+    const leafCol = { minX: W - 0.08, maxX: W + 0.14, minZ: colMinZ, maxZ: colMaxZ, disabled: false };
+    colliders.push(leafCol);
+
     const pv = new THREE.Group();
     pv.position.set(W + 0.02, BATH_H / 2, hingeZ);
     bedGroup.add(pv);
@@ -347,9 +348,9 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
     const maxRad = sign * THREE.MathUtils.degToRad(maxDeg);
     const initRad = sign * THREE.MathUtils.degToRad(initDeg);
     pv.rotation.y = initRad;
-    const st = { pivot: pv, angle: initRad, target: initRad, maxAngle: maxRad };
+    const st = { pivot: pv, angle: initRad, target: initRad, maxAngle: maxRad, colBox: leafCol };
     bathDoors.push(st);
-    registerInteractable(glassLeaf, {
+    registerInteractable(pv, {
       id,
       getPrompt: () => Math.abs(st.target) > 0.2 ? `${label} 닫기` : `${label} 안쪽으로 끝까지 열기`,
       onInteract: () => {
@@ -357,7 +358,7 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
         return {
           sfx: "click",
           toast: Math.abs(st.target) > 0.2
-            ? "🚿 ZONE 5 메인 욕실 유리문 개방! 욕실 안으로 걸어 들어갈 수 있습니다."
+            ? "🚿 ZONE 5 메인 욕실 유리문 개방! 열린 문 쪽으로 들어갈 수 있습니다."
             : "🚪 메인 욕실 유리문을 닫았습니다."
         };
       }
@@ -583,7 +584,6 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
     readingBulbMat,
     closetDoors,
     bathDoors,
-    bathEntryCol,
     frostedGlassMat,
     lights: {
       bedRoomLight,

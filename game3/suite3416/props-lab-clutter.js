@@ -434,7 +434,7 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
   const deskTag = new THREE.Mesh(new THREE.PlaneGeometry(0.210, 0.297), aprilMat);
   deskTag.rotation.x = -Math.PI / 2;
   deskTag.rotation.z = 0.08;
-  deskTag.position.set(3.86, 0.773, 2.12);
+  deskTag.position.set(3.86, 0.933, 2.12);
   deskTag.receiveShadow = true;
   labGroup.add(deskTag);
 
@@ -474,13 +474,13 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
     })
   });
 
-  buildMonitor(2.70, 0.77, 1.94, Math.PI, tex.monitorCodeMap);
-  addBox(0.36, 0.004, 0.25, new THREE.MeshStandardMaterial({ color: 0x7b8c7c, roughness: 0.82 }), 2.26, 0.773, 1.84, labGroup, false, true);
-  addSmoothShell(0.40, 0.015, 0.13, 0.004, matteBlackMat, 2.74, 0.78, 1.58, labGroup);
-  addSmoothShell(0.056, 0.022, 0.098, 0.010, matteBlackMat, 2.44, 0.782, 1.58, labGroup);
+  buildMonitor(2.70, 0.93, 1.94, Math.PI, tex.monitorCodeMap);
+  addBox(0.36, 0.004, 0.25, new THREE.MeshStandardMaterial({ color: 0x7b8c7c, roughness: 0.82 }), 2.26, 0.932, 1.84, labGroup, false, true);
+  addSmoothShell(0.40, 0.015, 0.13, 0.004, matteBlackMat, 2.74, 0.938, 1.58, labGroup);
+  addSmoothShell(0.056, 0.022, 0.098, 0.010, matteBlackMat, 2.44, 0.941, 1.58, labGroup);
 
   const lapG = new THREE.Group();
-  lapG.position.set(3.48, 0.774, 1.76);
+  lapG.position.set(3.48, 0.932, 1.76);
   lapG.rotation.y = 0.25;
   labGroup.add(lapG);
   addSmoothShell(0.33, 0.012, 0.22, 0.004, whitePlasticMat, 0, 0.006, 0, lapG);
@@ -488,7 +488,7 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
   lapLid.rotation.x = -0.22;
 
   const vrG = new THREE.Group();
-  vrG.position.set(3.16, 0.825, 2.12);
+  vrG.position.set(3.16, 0.980, 2.12);
   vrG.rotation.y = -0.4;
   labGroup.add(vrG);
   addSmoothShell(0.165, 0.090, 0.095, 0.022, pearlWhiteMat, 0, 0, 0, vrG);
@@ -507,21 +507,62 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
     })
   });
 
+  // ★ v10 방재과 지시 실사 반영: 데스크탑 PC 2대 아래 바퀴 달린 카트 + 상단 얇은 철판 받침! ★
+  const pcCartG = new THREE.Group();
+  pcCartG.position.set(1.66, 0, 1.96);
+  labGroup.add(pcCartG);
+  const thinSteelMat = new THREE.MeshStandardMaterial({ color: 0xbec7d1, roughness: 0.26, metalness: 0.86, envMapIntensity: 1.15 });
+  // 카트 하부 프레임(y=0.056..0.082) + 바퀴 4개(y=0..0.054) + 얇은 방염 철판(두께 6mm, y=0.085)!
+  addSmoothShell(0.78, 0.026, 0.50, 0.006, darkMetalMat, 0, 0.068, 0, pcCartG);
+  const steelPlate = addBox(0.82, 0.006, 0.54, thinSteelMat, 0, 0.084, 0, pcCartG, true, true);
+  [[-0.33, -0.19], [0.33, -0.19], [-0.33, 0.19], [0.33, 0.19]].forEach(([wx, wz]) => {
+    addBox(0.032, 0.024, 0.032, chromeMat, wx, 0.044, wz, pcCartG, false, false);
+    const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.018, 28), rubberWheelMat);
+    wh.rotation.z = Math.PI / 2;
+    wh.position.set(wx, 0.024, wz);
+    pcCartG.add(wh);
+  });
+  registerInteractable(steelPlate, {
+    id: "pc_fire_cart",
+    getPrompt: () => "데스크탑 하단 바퀴 카트 & 얇은 철판 확인",
+    onInteract: () => ({
+      sfx: "click",
+      toast: "🛡️ [방재과 안전 조치] 카펫 위 PC 과열 방지용으로 바퀴 카트 위에 얇은 철판을 깔고 본체 2대를 올렸습니다."
+    })
+  });
+  colliders.push({ minX: 1.24, maxX: 1.70, minZ: 1.68, maxZ: 2.24 });
+
+  // 철판(y=0.087) 위에 올라간 흰색 PC & 검정 PC 본체!
   const wPcG = new THREE.Group();
-  wPcG.position.set(1.46, 0, 1.98);
+  wPcG.position.set(1.46, 0.087, 1.98);
   labGroup.add(wPcG);
   addSmoothShell(0.23, 0.46, 0.43, 0.010, pearlWhiteMat, 0, 0.23, 0, wPcG);
   const blueRgbMat = new THREE.MeshStandardMaterial({
     color: 0x3b82f6, emissive: 0x2563eb, emissiveIntensity: 1.4, transparent: true, opacity: 0.78
   });
   addBox(0.012, 0.34, 0.30, blueRgbMat, 0.118, 0.24, 0, wPcG, false, false);
-  addSmoothShell(0.22, 0.45, 0.44, 0.010, matteBlackMat, 1.86, 0.225, 1.94, labGroup);
+  addSmoothShell(0.22, 0.45, 0.44, 0.010, matteBlackMat, 1.86, 0.087 + 0.225, 1.94, labGroup);
 
   // =========================================================================
   // [LAB 3] 운송 크레이트 · 삼각대 3대 · SW 홈캠 · ★v7 LatheGeometry 크롬 소화기 2대(밸브+압력계+고무호스!)★
   // =========================================================================
-  addBox(0.72, 1.08, 0.92, crateMat, 0.42, 0.54, 2.48, labGroup);
-  colliders.push({ minX: 0.05, maxX: 0.80, minZ: 2.00, maxZ: 2.96 });
+  // ★ v10 원복 대형 로봇 운송 크레이트 (0.86 × 1.34 × 1.12m + 보강 목재 프레임 & 금속 코너 브래킷!) ★
+  const crateG = new THREE.Group();
+  crateG.position.set(0.48, 0, 2.34);
+  labGroup.add(crateG);
+  const cW = 0.86, cH = 1.34, cD = 1.12;
+  const battenMat = new THREE.MeshStandardMaterial({ color: 0x8f6b47, roughness: 0.86 });
+  addBox(cW, cH, cD, crateMat, 0, cH / 2, 0, crateG);
+  // 하단 지게차 팔레트 스키드 3줄 + 외곽 보강 목재 프레임
+  [-0.36, 0, 0.36].forEach((bx) => addBox(0.09, 0.06, cD + 0.02, battenMat, bx, 0.03, 0, crateG));
+  [0.10, cH / 2, cH - 0.04].forEach((by) => {
+    addBox(cW + 0.025, 0.055, cD + 0.025, battenMat, 0, by, 0, crateG, false, true);
+  });
+  [[-cW/2, -cD/2], [cW/2, -cD/2], [-cW/2, cD/2], [cW/2, cD/2]].forEach(([cx, cz]) => {
+    addBox(0.055, cH + 0.01, 0.055, battenMat, cx, cH / 2, cz, crateG, false, true);
+    addBox(0.066, 0.066, 0.066, darkMetalMat, cx, cH - 0.02, cz, crateG, false, false);
+  });
+  colliders.push({ minX: 0.03, maxX: 0.94, minZ: 1.76, maxZ: 2.92 });
 
   const UP_VEC = new THREE.Vector3(0, 1, 0);
   function buildTripod(x, z, h = 1.08) {
@@ -686,7 +727,7 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
   }
 
   placeDrapedJacket(0.64, 0.435, 5.52,  0.18, 0.46, 0.42, 0.12, pufferGreyMat, 1.1);  // 브라운 소파 위 패딩
-  placeDrapedJacket(4.92, 0.465, 7.22, -0.35, 0.40, 0.36, 0.095, jacketBlackMat, 2.7); // 크림 소파 ① 위 점퍼
+  placeDrapedJacket(4.92, 0.398, 7.22, -0.35, 0.38, 0.34, 0.088, jacketBlackMat, 2.7); // 크림 소파 ① 위 점퍼
   placeDrapedJacket(2.76, 0.485, 0.62,  0.05, 0.38, 0.32, 0.085, jacketBlackMat, 3.9); // 북쪽 의자 2 위 점퍼
   placeDrapedJacket(5.82, 0.880, 1.56,  0.12, 0.38, 0.34, 0.085, jacketBlackMat, 5.2); // 하부장 위 검정 옷
   placeDrapedJacket(1.52, 0.458, 6.46,  0.42, 0.34, 0.30, 0.075, clothBeigeMat, 6.4);  // 검정 사각탁자 위 외투
@@ -715,7 +756,7 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
   clutterGroup.add(bin);
 
   // 5. ★ 굴곡·어깨·라벨 있는 PET 생수병 4개 ★
-  [[2.56, 0.518, 6.46], [2.78, 0.518, 6.62], [0.98, 0.763, 3.88], [3.68, 0.770, 2.20]].forEach(([bx, by, bz]) => {
+  [[2.56, 0.518, 6.46], [2.78, 0.518, 6.62], [0.98, 0.763, 3.88], [3.68, 0.930, 2.20]].forEach(([bx, by, bz]) => {
     const bot = createWaterBottleGroup();
     bot.position.set(bx, by, bz);
     clutterGroup.add(bot);

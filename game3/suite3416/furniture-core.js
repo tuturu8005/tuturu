@@ -246,12 +246,12 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
   lampShade.position.y = 1.54;
   lampG.add(lampShade);
 
-  // 남서 코너 콘솔 테이블 (깊은 검정)
-  addBox(1.04, 0.045, 0.52, blackGlossMat, 0.64, 0.70, 8.18);
-  [[0.16, 7.96], [0.16, 8.40], [1.12, 7.96], [1.12, 8.40]].forEach(([lx, lz]) => {
-    addBox(0.042, 0.68, 0.042, darkWoodMat, lx, 0.34, lz);
+  // v10 실측 축소 남서 코너 사이드 테이블 (0.56 × 0.48 × 0.56m)
+  addBox(0.56, 0.036, 0.48, blackGlossMat, 0.42, 0.56, 8.20);
+  [[0.18, 8.00], [0.18, 8.40], [0.66, 8.00], [0.66, 8.40]].forEach(([lx, lz]) => {
+    addBox(0.032, 0.545, 0.032, darkWoodMat, lx, 0.2725, lz);
   });
-  colliders.push({ minX: 0.08, maxX: 1.20, minZ: 7.84, maxZ: 8.55 });
+  colliders.push({ minX: 0.12, maxX: 0.72, minZ: 7.92, maxZ: 8.52 });
 
   // 브라운 소파 앞 검정 사각 테이블 (깊은 검정!)
   addContactShadow(1.46, 6.62, 0.72, 0.88);
@@ -263,25 +263,29 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
   colliders.push({ minX: 1.14, maxX: 1.78, minZ: 6.22, maxZ: 7.02 });
 
   // =========================================================================
-  // 3. 부드러운 곡면 크림 1인 소파 ①·② (0.76×0.76m 교정) & 원형 유리탁자
+  // 3. v10 슬림 테일러드 크림 1인 소파 ①·② (0.68×0.68m · 얇은 6.8cm 팔걸이 & 8.5cm 등받이!) & 원형 유리탁자
   // =========================================================================
   function createCreamArmchair(x, z, rotY) {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = rotY;
     coreGroup.add(g);
-    addContactShadow(x, z, 0.96, 0.96, rotY);
+    addContactShadow(x, z, 0.84, 0.84, rotY);
 
-    addRounded(0.76, 0.20, 0.74, 0.042, creamLeatherMat, 0, 0.24, 0, g);
-    addRounded(0.56, 0.14, 0.60, 0.050, creamLeatherMat, 0, 0.40, 0.03, g);
-    const back = addRounded(0.76, 0.50, 0.16, 0.055, creamLeatherMat, 0, 0.58, -0.30, g);
-    back.rotation.x = -0.14;
-    addRounded(0.125, 0.40, 0.70, 0.045, creamLeatherMat, -0.32, 0.41, 0.02, g);
-    addRounded(0.125, 0.40, 0.70, 0.045, creamLeatherMat, 0.32, 0.41, 0.02, g);
-    [[-0.31, -0.28], [0.31, -0.28], [-0.31, 0.28], [0.31, 0.28]].forEach(([lx, lz]) => {
-      addBox(0.045, 0.15, 0.045, darkWoodMat, lx, 0.075, lz, g);
+    // 슬림 하부 프레임 + 날렵한 좌판 쿠션
+    addRounded(0.66, 0.13, 0.66, 0.022, creamLeatherMat, 0, 0.225, 0, g);
+    addRounded(0.54, 0.105, 0.58, 0.026, creamLeatherMat, 0, 0.34, 0.03, g);
+    // 얇고 각 잡힌 리클라인 등받이 (두께 8.5cm!)
+    const back = addRounded(0.66, 0.46, 0.085, 0.022, creamLeatherMat, 0, 0.56, -0.285, g);
+    back.rotation.x = -0.15;
+    // 얇은 사이드 팔걸이 패널 (두께 6.8cm!)
+    addRounded(0.068, 0.34, 0.64, 0.018, creamLeatherMat, -0.305, 0.39, 0.01, g);
+    addRounded(0.068, 0.34, 0.64, 0.018, creamLeatherMat,  0.305, 0.39, 0.01, g);
+    // 슬림 다크우드 4개 다리
+    [[-0.28, -0.26], [0.28, -0.26], [-0.28, 0.26], [0.28, 0.26]].forEach(([lx, lz]) => {
+      addBox(0.036, 0.16, 0.036, darkWoodMat, lx, 0.08, lz, g);
     });
-    colliders.push({ minX: x - 0.39, maxX: x + 0.39, minZ: z - 0.39, maxZ: z + 0.39 });
+    colliders.push({ minX: x - 0.35, maxX: x + 0.35, minZ: z - 0.35, maxZ: z + 0.35 });
   }
 
   createCreamArmchair(4.92, 7.22, -Math.PI * 0.46);
@@ -307,15 +311,17 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
   roundG.add(rtFoot);
 
   // =========================================================================
-  // 4. 북쪽 작업존 — 긴 작업 테이블 · 의자 3개 · 블랙 데스크(v3 90° 동서 실측 회전!) · 사무용 의자 · 흰 바스툴
+  // 4. 북쪽 작업존 — v10 실측 높이 0.93m 흰 큰 작업 테이블(0.88m 대리석 장보다 높게!) · 의자 3개 · 블랙 데스크(하단 깔끔 개방) · 바스툴
   // =========================================================================
   addContactShadow(2.90, 1.88, 2.55, 1.18);
-  addBox(2.38, 0.048, 0.96, darkWoodMat, 2.90, 0.73, 1.88);
-  addRounded(2.40, 0.024, 0.98, 0.008, clothIvoryMat, 2.90, 0.758, 1.88);
-  addBox(0.02, 0.22, 0.98, clothIvoryMat, 1.70, 0.65, 1.88);
-  addBox(0.02, 0.22, 0.98, clothIvoryMat, 4.10, 0.65, 1.88);
+  addBox(2.38, 0.048, 0.96, darkWoodMat, 2.90, 0.892, 1.88);
+  addRounded(2.40, 0.024, 0.98, 0.008, clothIvoryMat, 2.90, 0.918, 1.88); // 상판 최상면 = 0.930m!
+  addBox(0.02, 0.24, 0.98, clothIvoryMat, 1.70, 0.80, 1.88);
+  addBox(0.02, 0.24, 0.98, clothIvoryMat, 4.10, 0.80, 1.88);
+  addBox(2.40, 0.14, 0.02, clothIvoryMat, 2.90, 0.85, 1.39);
+  addBox(2.40, 0.14, 0.02, clothIvoryMat, 2.90, 0.85, 2.37);
   [[1.80, 1.46], [1.80, 2.30], [4.00, 1.46], [4.00, 2.30]].forEach(([lx, lz]) => {
-    addBox(0.052, 0.71, 0.052, chromeMat, lx, 0.355, lz);
+    addBox(0.052, 0.87, 0.052, chromeMat, lx, 0.435, lz);
   });
   colliders.push({ minX: 1.66, maxX: 4.14, minZ: 1.36, maxZ: 2.40 });
 
@@ -343,7 +349,7 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
   [[0.55, 3.03], [1.21, 3.03], [0.55, 4.37], [1.21, 4.37]].forEach(([lx, lz]) => {
     addBox(0.042, 0.71, 0.042, chromeMat, lx, 0.355, lz);
   });
-  addBox(0.64, 0.54, 0.36, darkWoodMat, 0.88, 0.33, 4.16);
+  // v10: 검은 책상 아래 없던 통 박스 완전 제거 (깔끔한 개방 하부!)
   colliders.push({ minX: 0.50, maxX: 1.26, minZ: 2.97, maxZ: 4.43 });
 
   // 블랙 메쉬 사무용 의자 (데스크 동쪽 앞, x=1.68, z=3.54 — 서쪽 데스크/모니터 바라봄)

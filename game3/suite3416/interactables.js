@@ -515,18 +515,16 @@ export function createInteractionManager({ camera, shell, core, zone2, zone34, z
       });
     }
 
-    // ZONE 2 욕실 반투명 유리 양문 (하나라도 45° 이상 열리면 통과 가능!)
+    // ★ v10 ZONE 2 욕실 반투명 유리 양문: 각 문짝 독립 충돌체 동기화 (닫힌 문짝 절대 통과 불가!) ★
     if (zone2) {
-      let anyBathDoorOpen = false;
       zone2.bathDoors.forEach((d) => {
         const diff = d.target - d.angle;
         if (Math.abs(diff) > 0.005) {
           d.angle += diff * Math.min(1, dt * 6.5);
           d.pivot.rotation.y = d.angle;
         }
-        if (Math.abs(d.angle) > 0.72) anyBathDoorOpen = true;
+        if (d.colBox) d.colBox.disabled = Math.abs(d.angle) > 0.85;
       });
-      if (zone2.bathEntryCol) zone2.bathEntryCol.disabled = anyBathDoorOpen;
     }
 
     // ZONE 5 내부 유리 부스 여닫이문 2곳 (샤워·욕조 부스 / 북쪽 변기 부스)

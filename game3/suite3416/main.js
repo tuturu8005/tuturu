@@ -320,7 +320,7 @@ async function boot() {
       interactMgr.sfx.play("click");
       loadingOverlay.classList.add("fade-out");
       setTimeout(() => loadingOverlay.classList.add("hidden"), 460);
-      showToast("✨ SUITE 3416 v9 입장! 실시간 거울 5기 · 복도/엘리베이터 홀 전면 재건축 · 전 구역 최적화 완료!", 4600);
+      showToast("✨ SUITE 3416 v10 입장! 메인룸 실측 비율 7종 전면 교정 · 방재과 PC 카트/철판 · 메인 욕실 양문 독립 충돌 완비!", 4600);
     };
   }
 
