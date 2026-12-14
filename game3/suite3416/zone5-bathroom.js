@@ -90,15 +90,16 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
   const totalLen = Z_S - Z_N; // 7.60m
   const totalMidZ = (Z_S + Z_N) / 2; // -0.80
 
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(X_E - X_W_VAN + 0.12, totalLen), floorTileMat);
+  // v16: 정밀 맞대기 바닥·천장 (X=5.50..8.37 -> 복도와 면 겹침 0.000mm!)
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(2.87, totalLen), floorTileMat);
   floor.rotation.x = -Math.PI / 2;
-  floor.position.set((X_E + X_W_VAN) / 2, 0.002, totalMidZ);
+  floor.position.set(6.935, 0.002, totalMidZ);
   floor.receiveShadow = true;
   bathGroup.add(floor);
 
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(X_E - X_W_VAN + 0.12, totalLen), ceilMat);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(2.87, totalLen), ceilMat);
   ceil.rotation.x = Math.PI / 2;
-  ceil.position.set((X_E + X_W_VAN) / 2, H, totalMidZ);
+  ceil.position.set(6.935, H, totalMidZ);
   bathGroup.add(ceil);
 
   // 동쪽 외벽 전체 (X = 8.35, Z: -4.60 .. +3.00)

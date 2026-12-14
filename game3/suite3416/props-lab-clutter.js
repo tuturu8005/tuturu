@@ -147,7 +147,7 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
 
   const rbyShadow = new THREE.Mesh(
     new THREE.PlaneGeometry(1.10, 1.16),
-    new THREE.MeshBasicMaterial({ map: tex.contactShadowMap, transparent: true, depthWrite: false, opacity: 0.82 })
+    new THREE.MeshBasicMaterial({ map: tex.contactShadowMap, transparent: true, depthWrite: false, opacity: 0.82, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
   );
   rbyShadow.rotation.x = -Math.PI / 2;
   rbyShadow.position.y = 0.005;
@@ -447,7 +447,7 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
   // =========================================================================
   // [LAB 1.5] 7.5cm × 7.5cm AprilTag 2×3 A4 실측 시트 (0.210m × 0.297m)
   // =========================================================================
-  const aprilMat = new THREE.MeshStandardMaterial({ map: tex.aprilTagSheetMap, roughness: 0.80, metalness: 0.0 });
+  const aprilMat = new THREE.MeshStandardMaterial({ map: tex.aprilTagSheetMap, roughness: 0.80, metalness: 0.0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const floorTag = new THREE.Mesh(new THREE.PlaneGeometry(0.210, 0.297), aprilMat);
   floorTag.rotation.x = -Math.PI / 2;
   floorTag.rotation.z = -Math.PI * 0.68;
@@ -467,7 +467,7 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
   const deskTag = new THREE.Mesh(new THREE.PlaneGeometry(0.210, 0.297), aprilMat);
   deskTag.rotation.x = -Math.PI / 2;
   deskTag.rotation.z = 0.08;
-  deskTag.position.set(4.00, 0.933, 2.32);
+  deskTag.position.set(4.00, 0.935, 1.80);
   deskTag.receiveShadow = true;
   labGroup.add(deskTag);
 
@@ -507,13 +507,13 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
     })
   });
 
-  buildMonitor(2.84, 0.93, 2.14, Math.PI, tex.monitorCodeMap);
-  addBox(0.36, 0.004, 0.25, new THREE.MeshStandardMaterial({ color: 0x7b8c7c, roughness: 0.82 }), 2.40, 0.932, 2.04, labGroup, false, true);
-  addSmoothShell(0.40, 0.015, 0.13, 0.004, matteBlackMat, 2.88, 0.938, 1.78, labGroup);
-  addSmoothShell(0.056, 0.022, 0.098, 0.010, matteBlackMat, 2.58, 0.941, 1.78, labGroup);
+  buildMonitor(2.84, 0.93, 1.62, Math.PI, tex.monitorCodeMap);
+  addBox(0.36, 0.004, 0.25, new THREE.MeshStandardMaterial({ color: 0x7b8c7c, roughness: 0.82 }), 2.40, 0.933, 1.52, labGroup, false, true);
+  addSmoothShell(0.40, 0.015, 0.13, 0.004, matteBlackMat, 2.88, 0.938, 1.28, labGroup);
+  addSmoothShell(0.056, 0.022, 0.098, 0.010, matteBlackMat, 2.58, 0.941, 1.28, labGroup);
 
   const lapG = new THREE.Group();
-  lapG.position.set(3.62, 0.932, 1.96);
+  lapG.position.set(3.62, 0.932, 1.44);
   lapG.rotation.y = 0.25;
   labGroup.add(lapG);
   addSmoothShell(0.33, 0.012, 0.22, 0.004, whitePlasticMat, 0, 0.006, 0, lapG);
@@ -521,7 +521,7 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
   lapLid.rotation.x = -0.22;
 
   const vrG = new THREE.Group();
-  vrG.position.set(3.30, 0.980, 2.32);
+  vrG.position.set(3.30, 0.980, 1.80);
   vrG.rotation.y = -0.4;
   labGroup.add(vrG);
   addSmoothShell(0.165, 0.090, 0.095, 0.022, pearlWhiteMat, 0, 0, 0, vrG);
@@ -542,7 +542,7 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
 
   // ★ v10 방재과 지시 실사 반영: 데스크탑 PC 2대 아래 바퀴 달린 카트 + 상단 얇은 철판 받침! ★
   const pcCartG = new THREE.Group();
-  pcCartG.position.set(2.26, 0, 2.08);
+  pcCartG.position.set(2.26, 0, 1.56);
   labGroup.add(pcCartG);
   const thinSteelMat = new THREE.MeshStandardMaterial({ color: 0xbec7d1, roughness: 0.26, metalness: 0.86, envMapIntensity: 1.15 });
   // 카트 하부 프레임(y=0.056..0.082) + 바퀴 4개(y=0..0.054) + 얇은 방염 철판(두께 6mm, y=0.085)!
@@ -567,14 +567,14 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
 
   // 철판(y=0.087) 위에 올라간 흰색 PC & 검정 PC 본체!
   const wPcG = new THREE.Group();
-  wPcG.position.set(2.06, 0.087, 2.08);
+  wPcG.position.set(2.06, 0.087, 1.56);
   labGroup.add(wPcG);
   addSmoothShell(0.23, 0.46, 0.43, 0.010, pearlWhiteMat, 0, 0.23, 0, wPcG);
   const blueRgbMat = new THREE.MeshStandardMaterial({
     color: 0x3b82f6, emissive: 0x2563eb, emissiveIntensity: 1.4, transparent: true, opacity: 0.78
   });
   addBox(0.012, 0.34, 0.30, blueRgbMat, 0.118, 0.24, 0, wPcG, false, false);
-  addSmoothShell(0.22, 0.45, 0.44, 0.010, matteBlackMat, 2.46, 0.087 + 0.225, 2.08, labGroup);
+  addSmoothShell(0.22, 0.45, 0.44, 0.010, matteBlackMat, 2.46, 0.087 + 0.225, 1.56, labGroup);
 
   // =========================================================================
   // [LAB 3] 운송 크레이트 · 삼각대 3대 · SW 홈캠 · ★v7 LatheGeometry 크롬 소화기 2대(밸브+압력계+고무호스!)★
@@ -708,7 +708,7 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
   });
 
   // 바닥 빨간 안전 테이프
-  const tapeMat = new THREE.MeshBasicMaterial({ color: 0xdc2626 });
+  const tapeMat = new THREE.MeshBasicMaterial({ color: 0xdc2626, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const addTape = (x, z, w, d) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), tapeMat);
     m.rotation.x = -Math.PI / 2;
@@ -761,7 +761,7 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
 
   placeDrapedJacket(0.64, 0.435, 5.52,  0.18, 0.46, 0.42, 0.12, pufferGreyMat, 1.1);  // 브라운 소파 위 패딩
   placeDrapedJacket(4.92, 0.398, 7.22, -0.35, 0.38, 0.34, 0.088, jacketBlackMat, 2.7); // 크림 소파 ① 위 점퍼
-  placeDrapedJacket(2.86, 0.485, 0.42,  0.05, 0.38, 0.32, 0.085, jacketBlackMat, 3.9); // 북쪽 의자 2 위 점퍼
+  placeDrapedJacket(2.86, 0.485, 0.34,  0.05, 0.38, 0.32, 0.085, jacketBlackMat, 3.9); // 북쪽 의자 2 위 점퍼
   placeDrapedJacket(5.82, 0.880, 1.56,  0.12, 0.38, 0.34, 0.085, jacketBlackMat, 5.2); // 하부장 위 검정 옷
   placeDrapedJacket(1.52, 0.458, 6.46,  0.42, 0.34, 0.30, 0.075, clothBeigeMat, 6.4);  // 검정 사각탁자 위 외투
 
@@ -789,7 +789,7 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
   clutterGroup.add(bin);
 
   // 5. ★ 굴곡·어깨·라벨 있는 PET 생수병 4개 ★
-  [[2.56, 0.518, 6.46], [2.78, 0.518, 6.62], [0.98, 0.763, 3.88], [3.82, 0.930, 2.40]].forEach(([bx, by, bz]) => {
+  [[2.56, 0.518, 6.46], [2.78, 0.518, 6.62], [0.98, 0.763, 3.88], [3.82, 0.930, 1.86]].forEach(([bx, by, bz]) => {
     const bot = createWaterBottleGroup();
     bot.position.set(bx, by, bz);
     clutterGroup.add(bot);

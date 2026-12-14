@@ -311,35 +311,35 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
   roundG.add(rtFoot);
 
   // =========================================================================
-  // 4. 북쪽 작업존 — v15 통로 완전 개방! (큰박스 옆 1.02m 통로 & 흰 큰 책상↔뒤 의자 3개 사이 0.86m 통로 확보!)
+  // 4. 북쪽 작업존 — v16 실사 비례(1000014539): 흰 큰 책상 북벽 밀착(Z=1.56) + 뒤 의자 3개(Z=0.34) 사이 0.52m 보행 통로 유지!
   // =========================================================================
-  addContactShadow(3.04, 2.08, 2.50, 1.14);
-  addBox(2.34, 0.048, 0.94, darkWoodMat, 3.04, 0.892, 2.08);
-  addRounded(2.36, 0.024, 0.96, 0.008, clothIvoryMat, 3.04, 0.918, 2.08); // 상판 최상면 = 0.930m!
-  addBox(0.02, 0.24, 0.96, clothIvoryMat, 1.86, 0.80, 2.08);
-  addBox(0.02, 0.24, 0.96, clothIvoryMat, 4.22, 0.80, 2.08);
-  addBox(2.36, 0.14, 0.02, clothIvoryMat, 3.04, 0.85, 1.60);
-  addBox(2.36, 0.14, 0.02, clothIvoryMat, 3.04, 0.85, 2.56);
-  [[1.96, 1.68], [1.96, 2.48], [4.12, 1.68], [4.12, 2.48]].forEach(([lx, lz]) => {
+  addContactShadow(3.04, 1.56, 2.50, 1.08);
+  addBox(2.34, 0.048, 0.90, darkWoodMat, 3.04, 0.892, 1.56);
+  addRounded(2.36, 0.024, 0.92, 0.008, clothIvoryMat, 3.04, 0.918, 1.56); // 상판 최상면 = 0.930m!
+  addBox(0.02, 0.24, 0.92, clothIvoryMat, 1.86, 0.80, 1.56);
+  addBox(0.02, 0.24, 0.92, clothIvoryMat, 4.22, 0.80, 1.56);
+  addBox(2.36, 0.14, 0.02, clothIvoryMat, 3.04, 0.85, 1.10);
+  addBox(2.36, 0.14, 0.02, clothIvoryMat, 3.04, 0.85, 2.02);
+  [[1.96, 1.18], [1.96, 1.94], [4.12, 1.18], [4.12, 1.94]].forEach(([lx, lz]) => {
     addBox(0.052, 0.87, 0.052, chromeMat, lx, 0.435, lz);
   });
-  colliders.push({ minX: 1.84, maxX: 4.24, minZ: 1.58, maxZ: 2.58 });
+  colliders.push({ minX: 1.84, maxX: 4.24, minZ: 1.10, maxZ: 2.02 });
 
-  // 북벽 밀착 벨벳 의자 3개 (Z = 0.44 -> 앞 흰 큰 책상(Z=1.58)과 사이 0.86m 넓은 보행 통로!)
+  // 북벽 완전 밀착 벨벳 의자 3개 (Z = 0.34, maxZ=0.58 -> 앞 흰 책상 minZ=1.10과 사이 0.52m 보행 가능!)
   [2.06, 2.86, 3.66].forEach((cx) => {
     const cg = new THREE.Group();
-    cg.position.set(cx, 0, 0.44);
+    cg.position.set(cx, 0, 0.34);
     coreGroup.add(cg);
-    addContactShadow(cx, 0.44, 0.60, 0.56);
-    addRounded(0.48, 0.085, 0.46, 0.030, velvetChairMat, 0, 0.44, 0, cg);
-    addRounded(0.48, 0.42, 0.075, 0.030, velvetChairMat, 0, 0.70, -0.21, cg);
-    addBox(0.038, 0.21, 0.42, darkWoodMat, -0.23, 0.55, 0, cg);
-    addBox(0.038, 0.21, 0.42, darkWoodMat, 0.23, 0.55, 0, cg);
-    [[-0.21, -0.19], [0.21, -0.19], [-0.21, 0.19], [0.21, 0.19]].forEach(([lx, lz]) => {
+    addContactShadow(cx, 0.34, 0.58, 0.52);
+    addRounded(0.48, 0.085, 0.44, 0.030, velvetChairMat, 0, 0.44, 0, cg);
+    addRounded(0.48, 0.42, 0.075, 0.030, velvetChairMat, 0, 0.70, -0.20, cg);
+    addBox(0.038, 0.21, 0.40, darkWoodMat, -0.23, 0.55, 0, cg);
+    addBox(0.038, 0.21, 0.40, darkWoodMat, 0.23, 0.55, 0, cg);
+    [[-0.21, -0.18], [0.21, -0.18], [-0.21, 0.18], [0.21, 0.18]].forEach(([lx, lz]) => {
       addBox(0.036, 0.43, 0.036, darkWoodMat, lx, 0.215, lz, cg);
     });
   });
-  colliders.push({ minX: 1.74, maxX: 3.98, minZ: 0.16, maxZ: 0.72 });
+  colliders.push({ minX: 1.74, maxX: 3.98, minZ: 0.10, maxZ: 0.58 });
 
   // v4 실측 원복 블랙 데스크: 돌출 기둥(x=0..0.46)에 나란히 남북 방향 밀착 (w=0.74 × d=1.42)!
   // 위치: x=0.88 (0.51..1.25), z=3.70 (2.99..4.41) — 남단 서랍장 · 북단 우분투 모니터 · 동쪽 사무용 의자!

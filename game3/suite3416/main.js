@@ -76,8 +76,8 @@ let isWideFov = false;
 const camera = new THREE.PerspectiveCamera(
   computeResponsiveFov(window.innerWidth / window.innerHeight, isWideFov),
   window.innerWidth / window.innerHeight,
-  0.07,
-  92
+  0.14,
+  115
 );
 
 function updateCameraProjection() {
@@ -228,7 +228,7 @@ async function boot() {
     [6.22, 1.56,  6.25, 6.2, 1.5, 7.31],
     [6.50, 1.56, -1.72, 8.3, 1.6, -1.80],
     [9.49, 1.56,  5.00, 9.49, 1.5, 25.0],
-    [14.3, 1.56, 14.00, 18.3, 1.8, 14.00]
+    [14.3, 1.56, 17.00, 18.3, 1.8, 17.00]
   ];
   for (let w = 0; w < warmupShots.length; w++) {
     const [cx, cy, cz, tx, ty, tz] = warmupShots[w];
@@ -328,7 +328,7 @@ async function boot() {
       interactMgr.sfx.play("click");
       loadingOverlay.classList.add("fade-out");
       setTimeout(() => loadingOverlay.classList.add("hidden"), 460);
-      showToast("✨ SUITE 3416 v15 입장! 3416 우측 방 추가 · 엘베 벽 잠식 수정 & ▲/▼ 버튼 · 전 구역 조명 팝핑 0% · 메인룸 통로 전면 개방!", 4600);
+      showToast("✨ SUITE 3416 v16 입장! Z-파이팅(면 겹침 떨림) 0% 완치 · 오른쪽 복도 확장(86m) · 메인룸 흰 책상 북벽 밀착 완료!", 4600);
     };
   }
 

@@ -279,15 +279,16 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
   const fMidX = (X_E + X_W) / 2;
   const fMidZ = (Z_DIV + Z_N) / 2;
 
-  const fFloor = new THREE.Mesh(new THREE.PlaneGeometry(fW + 0.12, fD + 0.04), foyerFloorMat);
+  // v16: 정밀 맞대기 바닥·천장 (X=5.50..8.37, Z=4.25..5.75 -> 인접 존과 면 겹침 0.000mm!)
+  const fFloor = new THREE.Mesh(new THREE.PlaneGeometry(2.87, fD), foyerFloorMat);
   fFloor.rotation.x = -Math.PI / 2;
-  fFloor.position.set(fMidX, 0.002, fMidZ);
+  fFloor.position.set(6.935, 0.002, fMidZ);
   fFloor.receiveShadow = true;
   z34Group.add(fFloor);
 
-  const fCeil = new THREE.Mesh(new THREE.PlaneGeometry(fW + 0.12, fD + 0.04), ceilingMat);
+  const fCeil = new THREE.Mesh(new THREE.PlaneGeometry(2.87, fD), ceilingMat);
   fCeil.rotation.x = Math.PI / 2;
-  fCeil.position.set(fMidX, H, fMidZ);
+  fCeil.position.set(6.935, H, fMidZ);
   z34Group.add(fCeil);
 
   addBox(0.56, 0.01, 0.56, new THREE.MeshStandardMaterial({ color: 0xdad2c4, roughness: 0.7 }), 6.90, H - 0.008, 4.98, z34Group, false, false);
@@ -611,15 +612,16 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
   const gD = Z_S - Z_DIV;
   const gMidZ = (Z_S + Z_DIV) / 2;
 
-  const gFloor = new THREE.Mesh(new THREE.PlaneGeometry(fW + 0.12, gD + 0.04), guestFloorMat);
+  // v16: 정밀 맞대기 바닥·천장 (X=5.50..8.37, Z=5.75..7.35 -> 현관·복도와 면 겹침 0.000mm!)
+  const gFloor = new THREE.Mesh(new THREE.PlaneGeometry(2.87, gD), guestFloorMat);
   gFloor.rotation.x = -Math.PI / 2;
-  gFloor.position.set(fMidX, 0.002, gMidZ);
+  gFloor.position.set(6.935, 0.002, gMidZ);
   gFloor.receiveShadow = true;
   z34Group.add(gFloor);
 
-  const gCeil = new THREE.Mesh(new THREE.PlaneGeometry(fW + 0.12, gD + 0.04), ceilingMat);
+  const gCeil = new THREE.Mesh(new THREE.PlaneGeometry(2.87, gD), ceilingMat);
   gCeil.rotation.x = Math.PI / 2;
-  gCeil.position.set(fMidX, H, gMidZ);
+  gCeil.position.set(6.935, H, gMidZ);
   z34Group.add(gCeil);
 
   addBox(0.05, H, gD, guestWallMat, X_W + 0.025, H / 2, gMidZ);
