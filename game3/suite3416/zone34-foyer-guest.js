@@ -485,11 +485,26 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
   [-0.08, 0.08].forEach((dx) => {
     addRounded(0.11, 0.09, 0.26, 0.025, new THREE.MeshStandardMaterial({ color: 0x1e2228, roughness: 0.7 }), 7.42 + dx, 0.045, 5.50, z34ClutterGroup);
   });
-  [0, 0.06].forEach((ox, i) => {
-    const umb = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.026, 0.74, 32), blackGlossMat);
-    umb.rotation.z = -0.14 - i * 0.05;
-    umb.position.set(5.78 + ox, 0.37, 4.35);
-    z34ClutterGroup.add(umb);
+  // ★ v7 정밀 장우산 2개 (접힌 천 테이퍼 바디 + 크롬 촉 + 곡선 J자 손잡이!) ★
+  const umbPts = [
+    new THREE.Vector2(0.004, 0.0), new THREE.Vector2(0.008, 0.07), new THREE.Vector2(0.026, 0.14),
+    new THREE.Vector2(0.030, 0.45), new THREE.Vector2(0.020, 0.68), new THREE.Vector2(0.009, 0.72),
+    new THREE.Vector2(0.009, 0.80)
+  ];
+  const umbGeom = new THREE.LatheGeometry(umbPts, 32);
+  const jHookCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.78, 0), new THREE.Vector3(0, 0.855, 0),
+    new THREE.Vector3(0.032, 0.882, 0), new THREE.Vector3(0.062, 0.855, 0), new THREE.Vector3(0.060, 0.815, 0)
+  ]);
+  const jHookGeom = new THREE.TubeGeometry(jHookCurve, 22, 0.0095, 14, false);
+  [0, 0.07].forEach((ox, i) => {
+    const ug = new THREE.Group();
+    ug.position.set(5.76 + ox, 0.01, 4.35);
+    ug.rotation.z = -0.14 - i * 0.05;
+    ug.rotation.y = i * 0.55;
+    ug.add(new THREE.Mesh(umbGeom, blackGlossMat));
+    ug.add(new THREE.Mesh(jHookGeom, darkWoodMat));
+    z34ClutterGroup.add(ug);
   });
   addBox(0.24, 0.22, 0.18, new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.7 }), 5.95, 0.11, 4.38, z34ClutterGroup, true, true);
 

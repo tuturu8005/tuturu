@@ -250,7 +250,7 @@ async function boot() {
       interactMgr.sfx.play("click");
       loadingOverlay.classList.add("fade-out");
       setTimeout(() => loadingOverlay.classList.add("hidden"), 460);
-      showToast("✨ SUITE 3416 v7.1 (1차 리마스터): 4열 대리석 수납장 · 현관장/배선함 · 진짜 굴절 유리 · 1피스 욕조/변기 · 원기둥 고폴리곤!", 4200);
+      showToast("✨ SUITE 3416 v7 최종 리마스터 입장! RB-Y1 곡면 리모델링 · 주름 천/소품 재제작 · 4열 수납장 · 굴절 유리 · 1피스 욕조/변기 완료!", 4400);
     };
   }
 

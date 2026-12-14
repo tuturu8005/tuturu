@@ -1,5 +1,6 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { createSmoothRoundedBox } from "./furniture-core.js";
+import { createWaterBottleGroup, createHollowTpRollGeom, createDrapedClothMesh } from "./props-lab-clutter.js";
 import { createConcaveBasin, createFrostedGlassMaterial, createMarbleCounterWithOvalHole, createMarbleDeckWithRoundedHole, createSculptedToilet } from "./zone34-foyer-guest.js";
 
 export function buildZone5Bathroom(scene, tex, shell, registerInteractable, colliders) {
@@ -218,8 +219,10 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
   });
   // 상단 주황색 플라스틱 박스 + 회색 천 덮개
   const oCrate = addBox(0.38, 0.22, 0.52, orangeCrateMat, 0, 0.86, 0, cartG, true, true);
-  const greyCloth = addRounded(0.42, 0.09, 0.46, 0.035, greyFabricMat, 0.02, 0.99, 0.04, cartG);
-  greyCloth.rotation.z = -0.14;
+  const greyCloth = createDrapedClothMesh(0.46, 0.50, 0.09, greyFabricMat, 14.2);
+  greyCloth.position.set(0.02, 1.00, 0.03);
+  greyCloth.rotation.z = -0.10;
+  cartG.add(greyCloth);
 
   registerInteractable(oCrate, {
     id: "bath_orange_crate",
@@ -263,16 +266,18 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
   magMirror.position.set(8.22, 0.99, -2.74);
   bathClutterGroup.add(magMirror);
   for (let i = 0; i < 4; i++) {
-    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.14, 28), new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.65 }));
-    b.position.set(8.14, 0.94, -1.78 + i * 0.07);
+    const b = createWaterBottleGroup();
+    b.scale.setScalar(0.84);
+    b.position.set(8.14, 0.865, -1.78 + i * 0.072);
     bathClutterGroup.add(b);
   }
   addRounded(0.18, 0.11, 0.28, 0.028, whiteTowelMat, 7.92, 0.92, -1.66, bathClutterGroup);
   addBox(0.30, 0.14, 0.34, blackFrameMat, 8.06, 0.94, -1.04, bathClutterGroup);
-  // 변기 부스 입구 옆 쌓인 휴지 2개 (사진 550!)
-  [0.055, 0.165].forEach((hy) => {
-    const tp = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.105, 36), whiteTowelMat);
-    tp.position.set(7.88, 0.87 + hy, -2.84);
+  // 변기 부스 입구 옆 쌓인 속 뚫린 휴지 2개 (사진 550!)
+  const z5TpGeom = createHollowTpRollGeom(0.054, 0.105);
+  [0.0, 0.108].forEach((hy) => {
+    const tp = new THREE.Mesh(z5TpGeom, whiteTowelMat);
+    tp.position.set(7.88, 0.868 + hy, -2.84);
     bathClutterGroup.add(tp);
   });
   // 바닥 종이 쇼핑백 2개 (사진 545·546·549!)
@@ -505,8 +510,12 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
   const wBin = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.17, 36), whitePorcelainMat);
   wBin.position.set(8.10, 0.085, -4.34);
   bathGroup.add(wBin);
-  const bBin = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.095, 0.25, 40), blackFrameMat);
-  bBin.position.set(7.98, 0.125, -3.22);
+  const z5BinPts = [
+    new THREE.Vector2(0.001, 0), new THREE.Vector2(0.092, 0), new THREE.Vector2(0.110, 0.25),
+    new THREE.Vector2(0.102, 0.25), new THREE.Vector2(0.086, 0.012), new THREE.Vector2(0.001, 0.012)
+  ];
+  const bBin = new THREE.Mesh(new THREE.LatheGeometry(z5BinPts, 44), blackFrameMat);
+  bBin.position.set(7.98, 0.002, -3.22);
   bathGroup.add(bBin);
   colliders.push({ minX: 7.50, maxX: X_E + 0.1, minZ: -4.12, maxZ: -3.44 });
 

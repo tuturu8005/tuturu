@@ -1,5 +1,6 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { createSmoothRoundedBox } from "./furniture-core.js";
+import { createDrapedClothMesh } from "./props-lab-clutter.js";
 
 export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colliders, callbacks) {
   const bedGroup = new THREE.Group();
@@ -512,14 +513,13 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
   // 의자 위 수납 박스
   const boxPlasticMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.62, roughness: 0.25 });
   addBox(0.32, 0.14, 0.24, boxPlasticMat, 0.58, 0.55, -3.48, bedClutterGroup, true, true);
-  // 스툴 위 흰색 겉옷 + 바닥 흰색 호텔 슬리퍼 한 켤레
-  for (let i = 0; i < 3; i++) {
-    const fold = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.18, 12, 28), duvetMat);
-    fold.rotation.set(0.2 * i, 0.6 * i, Math.PI / 2 - 0.15);
-    fold.position.set(1.88 + (i - 1) * 0.05, 0.52 + i * 0.035, -4.12);
-    fold.castShadow = true;
-    bedClutterGroup.add(fold);
-  }
+  // ★ v7 Part 2 유기적 주름 흰색 겉옷(소시지 캡슐 삭제!) + 바닥 흰색 호텔 슬리퍼 한 켤레 ★
+  const whiteClothBase = createDrapedClothMesh(0.34, 0.30, 0.085, duvetMat, 8.2);
+  whiteClothBase.position.set(1.88, 0.51, -4.14);
+  const whiteClothTop = createDrapedClothMesh(0.24, 0.22, 0.055, duvetMat, 11.5);
+  whiteClothTop.position.set(1.91, 0.565, -4.10);
+  whiteClothTop.rotation.y = 0.45;
+  bedClutterGroup.add(whiteClothBase, whiteClothTop);
   [-0.08, 0.08].forEach((ox, idx) => {
     const slip = addRounded(0.095, 0.025, 0.24, 0.012, duvetMat, 1.98 + ox, 0.014, -3.82 + idx * 0.04, bedClutterGroup, false, true);
     slip.rotation.y = idx === 0 ? 0.35 : -0.15;
