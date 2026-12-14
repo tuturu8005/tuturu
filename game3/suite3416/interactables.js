@@ -49,21 +49,33 @@ function createSfx() {
 const CURTAIN_CHANNELS = [
   { code: "1",    dots: [1],          desc: "CH 1 · 메인룸 겉커튼 (샴페인 베이지 암막)" },
   { code: "2",    dots: [2],          desc: "CH 2 · 메인룸 속커튼 (반투명 흰색 쉬어)" },
-  { code: "3",    dots: [3],          desc: "CH 3 · 침실 겉커튼 (ZONE 2 · 다음 단계)" },
-  { code: "4",    dots: [4],          desc: "CH 4 · 침실 속커튼 (ZONE 2 · 다음 단계)" },
+  { code: "3",    dots: [3],          desc: "CH 3 · 침실 겉커튼 (샴페인 베이지 암막)" },
+  { code: "4",    dots: [4],          desc: "CH 4 · 침실 속커튼 (반투명 흰색 쉬어)" },
   { code: "12",   dots: [1, 2],       desc: "CH 1+2 · 메인룸 이중 커튼 전체" },
-  { code: "34",   dots: [3, 4],       desc: "CH 3+4 · 침실 이중 커튼 전체 (ZONE 2)" },
+  { code: "34",   dots: [3, 4],       desc: "CH 3+4 · 침실 이중 커튼 전체" },
   { code: "1234", dots: [1, 2, 3, 4], desc: "CH 1+2+3+4 · 3416호 전체 커튼 동시 제어" }
 ];
 
-export function createInteractionManager({ camera, shell, core, lights, showToast }) {
+export function createInteractionManager({ camera, shell, core, zone2, lights, showToast }) {
   const sfx = createSfx();
   const raycaster = new THREE.Raycaster();
   const centerNDC = new THREE.Vector2(0, 0);
   const targets = [];
   let hovered = null;
 
-  const lightState = { topBtn: true, bottomBtn: true, slitLight: true, swLamp: true };
+  // 메인룸 스위치 상태
+  const lightState = { topBtn: true, bottomBtn: true, swLamp: true };
+
+  // 침실 1+6 터치 전화기 6개 서브 버튼 상태 (DOOR는 평소 소등! ROOM은 침실 우물천장 ③ + 메인룸 5cm 천장 틈빛 동시 연동!)
+  const phoneState = {
+    door: false,
+    room: true,
+    bedside: true,
+    lamp: true,
+    reading: true,
+    night: true
+  };
+
   let chIdx = 0;
   const rbyState = { rpc: false, upc: true, hotspot: false, alarm: false };
 
@@ -77,17 +89,16 @@ export function createInteractionManager({ camera, shell, core, lights, showToas
   }
 
   function applyLighting() {
+    // 1. 메인룸 조명
     const mainOn = lightState.bottomBtn;
     shell.coveEmissiveMat.emissiveIntensity = mainOn ? 1.55 : 0.0;
     shell.cofferUpperMat.emissiveIntensity = mainOn ? 0.24 : 0.0;
     shell.downlightBulbMat.emissiveIntensity = mainOn ? 1.15 : 0.0;
-    if (shell.reflectOverlayMat) {
-      shell.reflectOverlayMat.opacity = mainOn ? 0.58 : 0.08;
-    }
+    if (shell.reflectOverlayMat) shell.reflectOverlayMat.opacity = mainOn ? 0.58 : 0.08;
     lights.coffer1.intensity = mainOn ? 1.55 : 0.0;
     lights.coffer2.intensity = mainOn ? 1.65 : 0.0;
     if (lights.keyShadow) {
-      lights.keyShadow.intensity = mainOn ? 0.95 : (lightState.topBtn ? 0.42 : 0.14);
+      lights.keyShadow.intensity = mainOn ? 0.95 : (lightState.topBtn || phoneState.room ? 0.45 : 0.14);
     }
 
     const topOn = lightState.topBtn;
@@ -97,31 +108,91 @@ export function createInteractionManager({ camera, shell, core, lights, showToas
     lights.chandelier.intensity = topOn ? 1.20 : 0.0;
     lights.alcoveSpot.intensity = topOn ? 0.85 : 0.0;
 
-    const slitOn = lightState.slitLight;
-    shell.slitEmissiveMat.emissiveIntensity = slitOn ? 1.7 : 0.0;
-    lights.slitGlow.intensity = slitOn ? 0.55 : 0.0;
+    // 2. ★ 침실 ROOM 버튼 연동: 메인룸 대리석 위 5cm 천장 틈빛 + 침실 우물천장 ③ 동시 제어!
+    const roomOn = phoneState.room;
+    shell.slitEmissiveMat.emissiveIntensity = roomOn ? 1.7 : 0.0;
+    lights.slitGlow.intensity = roomOn ? 0.55 : 0.0;
 
+    // 3. ★ 침실 DOOR 버튼 연동: ZONE 3 현관 복도 벽거울 최상단 노란 라이트!
+    const doorOn = phoneState.door;
+    if (shell.foyerDoorLightMat) shell.foyerDoorLightMat.emissiveIntensity = doorOn ? 1.8 : 0.0;
+    if (shell.foyerMirrorLight) shell.foyerMirrorLight.intensity = doorOn ? 1.15 : 0.0;
+
+    // 4. 남서 플로어 램프
     const lampOn = lightState.swLamp;
     core.lampShadeMat.emissiveIntensity = lampOn ? 0.95 : 0.0;
     lights.swLamp.intensity = lampOn ? 0.85 : 0.0;
 
-    const winFactor = 0.08 + shell.curtainSystem.blackoutOpen * (0.45 + shell.curtainSystem.sheerOpen * 0.47);
-    lights.windowBlue1.intensity = 1.05 * winFactor;
-    lights.windowBlue2.intensity = 1.25 * winFactor;
+    // 5. ZONE 2 침실 조명 회로 (1+6 터치 전화기)
+    if (zone2) {
+      zone2.bedCoveMat.emissiveIntensity = roomOn ? 1.45 : 0.0;
+      zone2.bedCofferUpperMat.emissiveIntensity = roomOn ? 0.22 : 0.0;
+      zone2.bedDownlightMat.emissiveIntensity = roomOn ? 1.1 : 0.0;
+      zone2.lights.bedRoomLight.intensity = roomOn ? 1.45 : 0.0;
 
-    const warmSum = (mainOn ? 0.50 : 0) + (topOn ? 0.24 : 0) + (slitOn ? 0.08 : 0) + (lampOn ? 0.12 : 0);
-    lights.hemi.intensity = 0.26 + warmSum * 0.54 + winFactor * 0.22;
+      zone2.headboardGlowMat.emissiveIntensity = phoneState.bedside ? 1.2 : 0.0;
+      zone2.bedLampMat.emissiveIntensity = phoneState.bedside ? 0.95 : 0.0;
+      zone2.lights.bedSideLight.intensity = phoneState.bedside ? 0.85 : 0.0;
+
+      zone2.nwLampShadeMat.emissiveIntensity = phoneState.lamp ? 0.95 : 0.0;
+      zone2.lights.bedNwLampLight.intensity = phoneState.lamp ? 0.85 : 0.0;
+
+      zone2.readingBulbMat.emissiveIntensity = phoneState.reading ? 1.2 : 0.0;
+      zone2.lights.bedReadingLight.intensity = phoneState.reading ? 0.55 : 0.0;
+
+      zone2.lights.bedNightLight.intensity = phoneState.night ? 0.28 : 0.0;
+    }
+
+    // 6. 이중 전동 커튼 투과 블루아워 창빛 (메인룸 CH 1·2 / 침실 CH 3·4 독립 계산!)
+    const cs = shell.curtainSystem;
+    const mainWinFactor = 0.08 + cs.mainBlackoutOpen * (0.45 + cs.mainSheerOpen * 0.47);
+    const bedWinFactor = 0.08 + cs.bedBlackoutOpen * (0.45 + cs.bedSheerOpen * 0.47);
+    lights.windowBlue1.intensity = 1.05 * mainWinFactor;
+    lights.windowBlue2.intensity = 1.25 * mainWinFactor;
+    if (zone2) zone2.lights.windowBlue3.intensity = 1.15 * bedWinFactor;
+
+    const warmSum = (mainOn ? 0.45 : 0) + (topOn ? 0.20 : 0) + (roomOn ? 0.20 : 0) + (lampOn ? 0.08 : 0) + (phoneState.bedside ? 0.07 : 0);
+    lights.hemi.intensity = 0.26 + warmSum * 0.54 + Math.max(mainWinFactor, bedWinFactor) * 0.22;
 
     syncLightModalUI();
+    syncPhoneModalUI();
   }
 
   function syncLightModalUI() {
-    [["sw-top", lightState.topBtn], ["sw-bottom", lightState.bottomBtn], ["sw-slit", lightState.slitLight], ["sw-lamp", lightState.swLamp]].forEach(([id, isOn]) => {
+    [
+      ["sw-top", lightState.topBtn],
+      ["sw-bottom", lightState.bottomBtn],
+      ["sw-slit", phoneState.room],
+      ["sw-lamp", lightState.swLamp]
+    ].forEach(([id, isOn]) => {
       const el = document.getElementById(id);
       if (!el) return;
       el.classList.toggle("on", isOn);
       el.textContent = isOn ? "ON" : "OFF";
     });
+  }
+
+  // ★ 1+6 터치 전화기 반전 LED 로직 동기화 ★
+  // MASTER LIGHT: 6개 서브 조명이 전부 OFF일 때만 MASTER 테두리 LED 점등! (하나라도 켜지면 MASTER 테두리는 소등!)
+  function syncPhoneModalUI() {
+    const subKeys = ["door", "room", "bedside", "lamp", "reading", "night"];
+    const anyOn = subKeys.some((k) => phoneState[k]);
+    const masterBtn = document.getElementById("ph-master");
+    if (masterBtn) {
+      masterBtn.classList.toggle("lit", !anyOn);
+      const sm = masterBtn.querySelector("small");
+      if (sm) sm.textContent = !anyOn ? "ALL OFF · LED ON" : "TAP TO ALL OFF";
+    }
+    subKeys.forEach((k) => {
+      const el = document.getElementById(`ph-${k}`);
+      if (el) el.classList.toggle("lit", phoneState[k]);
+    });
+    const st = document.getElementById("phone-status-line");
+    if (st) {
+      st.textContent = !anyOn
+        ? "[MASTER LED ON] 침실 전체 소등 상태 · 누르면 6개 전체 점등"
+        : `[ONLINE] ROOM(5cm틈빛): ${phoneState.room ? "ON" : "OFF"} · DOOR(현관거울등): ${phoneState.door ? "ON" : "OFF"}`;
+    }
   }
 
   function toggleTopLight() {
@@ -152,9 +223,8 @@ export function createInteractionManager({ camera, shell, core, lights, showToas
     if (descEl) descEl.textContent = cur.desc;
     const stEl = document.getElementById("curtain-status-line");
     if (stEl) {
-      const bo = Math.round(shell.curtainSystem.blackoutOpen * 100);
-      const sh = Math.round(shell.curtainSystem.sheerOpen * 100);
-      stEl.textContent = `메인 겉커튼: ${bo}% 열림 · 속커튼: ${sh}% 열림`;
+      const cs = shell.curtainSystem;
+      stEl.textContent = `메인(1·2): ${Math.round(cs.mainBlackoutOpen * 100)}%/${Math.round(cs.mainSheerOpen * 100)}% · 침실(3·4): ${Math.round(cs.bedBlackoutOpen * 100)}%/${Math.round(cs.bedSheerOpen * 100)}%`;
     }
   }
 
@@ -162,27 +232,24 @@ export function createInteractionManager({ camera, shell, core, lights, showToas
     const cur = CURTAIN_CHANNELS[chIdx];
     const cs = shell.curtainSystem;
     if (cmd === "stop") {
-      cs.blackoutTarget = cs.blackoutOpen;
-      cs.sheerTarget = cs.sheerOpen;
+      cs.mainBlackoutTarget = cs.mainBlackoutOpen;
+      cs.mainSheerTarget = cs.mainSheerOpen;
+      cs.bedBlackoutTarget = cs.bedBlackoutOpen;
+      cs.bedSheerTarget = cs.bedSheerOpen;
       sfx.play("click");
       showToast("🪟 전동 커튼 정지");
       return;
     }
     const targetVal = cmd === "open" ? 1.0 : 0.0;
-    const affects1 = cur.dots.includes(1);
-    const affects2 = cur.dots.includes(2);
-    if (!affects1 && !affects2) {
-      sfx.play("click");
-      showToast(`🪟 ${cur.code}번 채널은 침실(ZONE 2 · 다음 단계) 전용 커튼입니다.`);
-      return;
-    }
-    if (affects1) cs.blackoutTarget = targetVal;
-    if (affects2) cs.sheerTarget = targetVal;
+    if (cur.dots.includes(1)) cs.mainBlackoutTarget = targetVal;
+    if (cur.dots.includes(2)) cs.mainSheerTarget = targetVal;
+    if (cur.dots.includes(3)) cs.bedBlackoutTarget = targetVal;
+    if (cur.dots.includes(4)) cs.bedSheerTarget = targetVal;
     sfx.play("motor");
     showToast(
       cmd === "open"
         ? `🪟 [${cur.code}] 커튼 열기 작동 중...`
-        : `🪟 [${cur.code}] 커튼 닫기 작동 중... (겉커튼은 중앙에 미세한 푸른 틈 유지)`
+        : `🪟 [${cur.code}] 커튼 닫기 작동 중... (겉커튼은 중앙에 푸른 틈 유지)`
     );
   }
 
@@ -201,17 +268,71 @@ export function createInteractionManager({ camera, shell, core, lights, showToas
     const swBot = document.getElementById("sw-bottom");
     if (swBot) swBot.onclick = () => { const r = toggleBottomLight(); sfx.play(r.sfx); showToast(r.toast); };
     const swSlit = document.getElementById("sw-slit");
-    if (swSlit) swSlit.onclick = () => { lightState.slitLight = !lightState.slitLight; applyLighting(); sfx.play("click"); showToast(lightState.slitLight ? "✨ 대리석 위 천장 5cm 숨겨진 틈빛 ON" : "🌑 천장 5cm 틈빛 OFF"); };
+    if (swSlit) swSlit.onclick = () => {
+      phoneState.room = !phoneState.room;
+      applyLighting();
+      sfx.play("click");
+      showToast(phoneState.room ? "✨ ROOM ON: 침실 우물천장 ③ & 메인룸 천장 5cm 틈빛 동시 점등" : "🌑 ROOM OFF: 침실 우물천장 ③ & 천장 5cm 틈빛 소등");
+    };
     const swLamp = document.getElementById("sw-lamp");
     if (swLamp) swLamp.onclick = () => { lightState.swLamp = !lightState.swLamp; applyLighting(); sfx.play("click"); showToast(lightState.swLamp ? "💡 남서 크리스탈 램프 ON" : "🌑 남서 크리스탈 램프 OFF"); };
 
     const btnAllOn = document.getElementById("btn-lights-all-on");
-    if (btnAllOn) btnAllOn.onclick = () => { lightState.topBtn = lightState.bottomBtn = lightState.slitLight = lightState.swLamp = true; applyLighting(); sfx.play("click"); showToast("💡 모든 메인룸 웜화이트 조명 점등"); };
+    if (btnAllOn) btnAllOn.onclick = () => {
+      lightState.topBtn = lightState.bottomBtn = lightState.swLamp = true;
+      phoneState.room = phoneState.bedside = phoneState.lamp = phoneState.reading = phoneState.night = true;
+      applyLighting(); sfx.play("click"); showToast("💡 메인룸 & 침실 모든 웜화이트 조명 점등");
+    };
     const btnMood = document.getElementById("btn-lights-mood");
-    if (btnMood) btnMood.onclick = () => { lightState.bottomBtn = false; lightState.topBtn = false; lightState.slitLight = true; lightState.swLamp = true; applyLighting(); sfx.play("click"); showToast("🕯️ 무드 모드: 천장 5cm 틈빛 & 크리스탈 램프만 점등"); };
+    if (btnMood) btnMood.onclick = () => {
+      lightState.bottomBtn = false; lightState.topBtn = false; lightState.swLamp = true;
+      phoneState.room = true; phoneState.bedside = true; phoneState.lamp = true; phoneState.reading = false; phoneState.night = true;
+      applyLighting(); sfx.play("click"); showToast("🕯️ 무드 모드: 천장 5cm 틈빛 · 헤드보드 · 플로어 램프만 점등");
+    };
     const btnDark = document.getElementById("btn-lights-dark");
-    if (btnDark) btnDark.onclick = () => { lightState.topBtn = lightState.bottomBtn = lightState.slitLight = lightState.swLamp = false; applyLighting(); sfx.play("click"); showToast("🌑 전체 소등: 16:56 블루아워 창밖 빛만 남습니다."); };
+    if (btnDark) btnDark.onclick = () => {
+      lightState.topBtn = lightState.bottomBtn = lightState.swLamp = false;
+      phoneState.door = phoneState.room = phoneState.bedside = phoneState.lamp = phoneState.reading = phoneState.night = false;
+      applyLighting(); sfx.play("click"); showToast("🌑 전체 소등: 16:56 블루아워 창밖 빛만 남습니다.");
+    };
 
+    // ★ 침실 1+6 터치 전화기 버튼 바인딩 ★
+    const phMaster = document.getElementById("ph-master");
+    if (phMaster) {
+      phMaster.onclick = () => {
+        const subKeys = ["door", "room", "bedside", "lamp", "reading", "night"];
+        const anyOn = subKeys.some((k) => phoneState[k]);
+        const nextVal = !anyOn; // 전부 꺼져있었으면 전체 점등(MASTER LED 꺼짐), 켜져있었으면 전체 소등(MASTER LED 켜짐)!
+        subKeys.forEach((k) => { phoneState[k] = nextVal; });
+        applyLighting();
+        sfx.play("beep");
+        showToast(nextVal
+          ? "☎️ MASTER LIGHT: 침실 6개 전체 점등 (MASTER 테두리 LED 소등 · 아래 6개 점등)"
+          : "☎️ MASTER LIGHT: 침실 전체 소등 (MASTER 테두리 LED 점등)");
+      };
+    }
+
+    const phoneMsgs = {
+      door:    ["🚪 DOOR ON: 현관 복도(ZONE 3) 벽거울 최상단 노란 라이트 점등!", "🚪 DOOR OFF: 현관 벽거울 라이트 소등"],
+      room:    ["✨ ROOM ON: 침실 우물천장 ③ + 메인룸 대리석 위 5cm 틈빛 동시 점등!", "🌑 ROOM OFF: 침실 우물천장 ③ + 5cm 틈빛 소등"],
+      bedside: ["🛏️ BEDSIDE ON: 헤드보드 간접등 & 머리맡 스탠드 점등", "🌑 BEDSIDE OFF"],
+      lamp:    ["💡 LAMP ON: 북서 코너 크리스탈 플로어 램프 점등", "🌑 LAMP OFF"],
+      reading: ["📖 READING ON: 헤드보드 벽부 독서등 점등", "🌑 READING OFF"],
+      night:   ["🌙 NIGHT ON: 침실 은은한 하단 무드등 점등", "🌑 NIGHT OFF"]
+    };
+    Object.keys(phoneMsgs).forEach((k) => {
+      const el = document.getElementById(`ph-${k}`);
+      if (el) {
+        el.onclick = () => {
+          phoneState[k] = !phoneState[k];
+          applyLighting();
+          sfx.play("click");
+          showToast(phoneState[k] ? phoneMsgs[k][0] : phoneMsgs[k][1]);
+        };
+      }
+    });
+
+    // RB-Y1 상단 패널 버튼
     const consoleEl = document.getElementById("rby1-console");
     document.querySelectorAll(".metal-btn").forEach((btn) => {
       btn.onclick = () => {
@@ -281,30 +402,36 @@ export function createInteractionManager({ camera, shell, core, lights, showToas
   }
 
   function updateAnimations(dt, elapsed, props) {
+    // 포켓 도어 ①·② 슬라이딩 & 동적 충돌체 실시간 갱신
     shell.pocketDoors.forEach((d) => {
       const diff = d.targetRatio - d.openRatio;
       if (Math.abs(diff) > 0.002) {
         d.openRatio += diff * Math.min(1, dt * 6.5);
-        d.group.position.x = d.baseX + d.slideDir * d.maxTravel * d.openRatio;
+        d.syncCollider();
       }
     });
 
+    // 메인룸(1·2) + 침실(3·4) 이중 전동 커튼 부드러운 구동
     const cs = shell.curtainSystem;
     let curtMoved = false;
-    if (Math.abs(cs.blackoutTarget - cs.blackoutOpen) > 0.002) {
-      cs.blackoutOpen += Math.sign(cs.blackoutTarget - cs.blackoutOpen) * Math.min(Math.abs(cs.blackoutTarget - cs.blackoutOpen), dt * 0.48);
-      curtMoved = true;
-    }
-    if (Math.abs(cs.sheerTarget - cs.sheerOpen) > 0.002) {
-      cs.sheerOpen += Math.sign(cs.sheerTarget - cs.sheerOpen) * Math.min(Math.abs(cs.sheerTarget - cs.sheerOpen), dt * 0.55);
-      curtMoved = true;
-    }
+    const stepCurt = (curKey, tgtKey, spd) => {
+      const diff = cs[tgtKey] - cs[curKey];
+      if (Math.abs(diff) > 0.002) {
+        cs[curKey] += Math.sign(diff) * Math.min(Math.abs(diff), dt * spd);
+        curtMoved = true;
+      }
+    };
+    stepCurt("mainBlackoutOpen", "mainBlackoutTarget", 0.48);
+    stepCurt("mainSheerOpen", "mainSheerTarget", 0.55);
+    stepCurt("bedBlackoutOpen", "bedBlackoutTarget", 0.48);
+    stepCurt("bedSheerOpen", "bedSheerTarget", 0.55);
     if (curtMoved) {
       cs.applyCurtainMeshes();
       applyLighting();
       syncCurtainUI();
     }
 
+    // 대리석 하부장 문 & 서랍
     core.cabinetDoors.forEach((cd) => {
       const diff = cd.targetAngle - cd.openAngle;
       if (Math.abs(diff) > 0.005) {
@@ -321,12 +448,26 @@ export function createInteractionManager({ camera, shell, core, lights, showToas
       }
     }
 
-    if (props && props.camRecLed) {
-      props.camRecLed.visible = Math.sin(elapsed * 3.8) > -0.2;
+    // ZONE 2 침실 붙박이 옷장 & 욕실 반투명 유리 양문
+    if (zone2) {
+      zone2.closetDoors.forEach((d) => {
+        const diff = d.target - d.angle;
+        if (Math.abs(diff) > 0.005) {
+          d.angle += diff * Math.min(1, dt * 7.0);
+          d.pivot.rotation.y = d.angle;
+        }
+      });
+      zone2.bathDoors.forEach((d) => {
+        const diff = d.target - d.angle;
+        if (Math.abs(diff) > 0.005) {
+          d.angle += diff * Math.min(1, dt * 6.5);
+          d.pivot.rotation.y = d.angle;
+        }
+      });
     }
-    if (props && props.rby1Head) {
-      props.rby1Head.rotation.y = Math.sin(elapsed * 0.45) * 0.08;
-    }
+
+    if (props && props.camRecLed) props.camRecLed.visible = Math.sin(elapsed * 3.8) > -0.2;
+    if (props && props.rby1Head) props.rby1Head.rotation.y = Math.sin(elapsed * 0.45) * 0.08;
   }
 
   return { register, bindUI, toggleTopLight, toggleBottomLight, updateRaycast, triggerHovered, updateAnimations, sfx };

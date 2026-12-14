@@ -1,7 +1,7 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 
 // 고세그먼트 부드러운 곡면 쿠션/가구 빌더 (v3: 저폴리곤 각진 면 완전 제거!)
-function createSmoothRoundedBox(w, h, d, radius = 0.045, bevelSegs = 6, curveSegs = 8) {
+export function createSmoothRoundedBox(w, h, d, radius = 0.045, bevelSegs = 6, curveSegs = 8) {
   const r = Math.min(radius, w * 0.42, h * 0.42, d * 0.42);
   const shape = new THREE.Shape();
   const hw = w / 2 - r;
@@ -334,23 +334,22 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
   });
   colliders.push({ minX: 1.64, maxX: 3.88, minZ: 0.34, maxZ: 0.98 });
 
-  // v3 실측 90° 교정 블랙 데스크: 돌출 기둥 앞에서 동쪽(방 안쪽)으로 뻗어 나오는 동서 방향 (w=1.38 × d=0.72)!
-  // 위치: x=1.24 (0.55..1.93), z=3.58 (3.22..3.94) — 1000014553.jpg 실측 완벽 일치!
-  addContactShadow(1.24, 3.58, 1.56, 0.88);
-  addRounded(1.38, 0.055, 0.72, 0.012, blackGlossMat, 1.24, 0.735, 3.58);
-  // 양끝 크롬 사각 프레임 다리 + 서쪽 서랍장
-  addBox(0.045, 0.035, 0.68, chromeMat, 0.59, 0.025, 3.58);
-  addBox(0.045, 0.035, 0.68, chromeMat, 1.89, 0.025, 3.58);
-  [[0.59, 3.26], [0.59, 3.90], [1.89, 3.26], [1.89, 3.90]].forEach(([lx, lz]) => {
+  // v4 실측 원복 블랙 데스크: 돌출 기둥(x=0..0.46)에 나란히 남북 방향 밀착 (w=0.74 × d=1.42)!
+  // 위치: x=0.88 (0.51..1.25), z=3.70 (2.99..4.41) — 남단 서랍장 · 북단 우분투 모니터 · 동쪽 사무용 의자!
+  addContactShadow(0.88, 3.70, 0.90, 1.60);
+  addRounded(0.74, 0.055, 1.42, 0.012, blackGlossMat, 0.88, 0.735, 3.70);
+  addBox(0.70, 0.035, 0.045, chromeMat, 0.88, 0.025, 3.03);
+  addBox(0.70, 0.035, 0.045, chromeMat, 0.88, 0.025, 4.37);
+  [[0.55, 3.03], [1.21, 3.03], [0.55, 4.37], [1.21, 4.37]].forEach(([lx, lz]) => {
     addBox(0.042, 0.71, 0.042, chromeMat, lx, 0.355, lz);
   });
-  addBox(0.38, 0.54, 0.64, darkWoodMat, 0.80, 0.33, 3.58);
-  colliders.push({ minX: 0.52, maxX: 1.96, minZ: 3.18, maxZ: 3.98 });
+  addBox(0.64, 0.54, 0.36, darkWoodMat, 0.88, 0.33, 4.16);
+  colliders.push({ minX: 0.50, maxX: 1.26, minZ: 2.97, maxZ: 4.43 });
 
-  // 블랙 메쉬 사무용 의자 (데스크 북동쪽/작업 위치, x=1.74, z=2.92 — 모니터 바라봄)
+  // 블랙 메쉬 사무용 의자 (데스크 동쪽 앞, x=1.68, z=3.54 — 서쪽 데스크/모니터 바라봄)
   const offChairG = new THREE.Group();
-  offChairG.position.set(1.74, 0, 2.94);
-  offChairG.rotation.y = Math.PI * 0.14;
+  offChairG.position.set(1.68, 0, 3.54);
+  offChairG.rotation.y = -Math.PI * 0.55;
   coreGroup.add(offChairG);
   const meshBlkMat = new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.74, metalness: 0.05, envMapIntensity: 0.25 });
   for (let i = 0; i < 5; i++) {
@@ -368,7 +367,7 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
   addRounded(0.26, 0.13, 0.05, 0.022, meshBlkMat, 0, 1.09, -0.21, offChairG);
   addRounded(0.055, 0.038, 0.26, 0.015, meshBlkMat, -0.27, 0.65, 0, offChairG);
   addRounded(0.055, 0.038, 0.26, 0.015, meshBlkMat, 0.27, 0.65, 0, offChairG);
-  colliders.push({ minX: 1.46, maxX: 2.02, minZ: 2.66, maxZ: 3.16 });
+  colliders.push({ minX: 1.40, maxX: 1.96, minZ: 3.26, maxZ: 3.82 });
 
   // 흰색 튤립 회전 바스툴
   const stoolG = new THREE.Group();

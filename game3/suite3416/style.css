@@ -119,3 +119,68 @@ html, body, #app { width: 100%; height: 100%; overflow: hidden; background: #0b0
   #joy-base { width: 92px; height: 92px; }
   .rby1-deck { grid-template-columns: 1fr; }
 }
+
+
+/* ================= 침실 협탁 1+6 터치 전화기 모달 ================= */
+.phone-shell {
+  width: min(370px, 94vw);
+  background: linear-gradient(180deg, #1d2129 0%, #101319 100%);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 18px;
+  padding: 18px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.74);
+}
+.phone-touch-pad {
+  background: #0a0d12;
+  border: 1.5px solid #293242;
+  border-radius: 14px;
+  padding: 12px;
+  margin-bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ph-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 11px 6px;
+  border-radius: 10px;
+  background: #141922;
+  border: 2px solid #2b3545;
+  color: #64748b;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.ph-btn strong { font-size: 11.5px; letter-spacing: 0.08em; }
+.ph-btn small { font-size: 9.5px; opacity: 0.85; }
+.ph-btn.lit {
+  border-color: #fbbf24;
+  color: #fef3c7;
+  background: rgba(245, 158, 11, 0.14);
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.42), inset 0 0 8px rgba(251, 191, 36, 0.18);
+}
+.ph-master-btn { padding: 13px 10px; }
+.ph-master-btn.lit {
+  border-color: #38bdf8;
+  color: #e0f2fe;
+  background: rgba(56, 189, 248, 0.16);
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.48), inset 0 0 8px rgba(56, 189, 248, 0.22);
+}
+.ph-grid-6 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.phone-status {
+  background: #090d12;
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 10.5px;
+  font-family: monospace;
+  color: #fde68a;
+  text-align: center;
+}

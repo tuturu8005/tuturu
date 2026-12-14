@@ -15,7 +15,7 @@ export function computeResponsiveFov(aspect, isWideMode = false) {
 export function createPlayerControls({ camera, canvas, colliders, isModalOpen, onInteract, onShortcut }) {
   const EYE_HEIGHT = 1.60;
   const MOVE_SPEED = 2.35;
-  const PLAYER_RADIUS = 0.24;
+  const PLAYER_RADIUS = 0.21;
 
   const START_POS = { x: 4.65, z: 4.95, yaw: Math.PI * 0.44, pitch: -0.04 };
   const state = { x: START_POS.x, z: START_POS.z, yaw: START_POS.yaw, pitch: START_POS.pitch, bobPhase: 0 };
@@ -41,6 +41,7 @@ export function createPlayerControls({ camera, canvas, colliders, isModalOpen, o
   function collidesAt(nx, nz) {
     for (let i = 0; i < colliders.length; i++) {
       const b = colliders[i];
+      if (b.disabled) continue;
       const cx = Math.max(b.minX, Math.min(nx, b.maxX));
       const cz = Math.max(b.minZ, Math.min(nz, b.maxZ));
       const dx = nx - cx;
@@ -146,6 +147,7 @@ export function createPlayerControls({ camera, canvas, colliders, isModalOpen, o
   });
 
   const posReadout = document.getElementById("pos-readout");
+  const zoneLabel = document.getElementById("zone-sub-label");
   function update(dt) {
     if (!isModalOpen()) {
       let forward = 0, strafe = 0;
@@ -170,6 +172,7 @@ export function createPlayerControls({ camera, canvas, colliders, isModalOpen, o
     }
     syncCamera();
     if (posReadout) posReadout.textContent = `X: ${state.x.toFixed(1)} · Z: ${state.z.toFixed(1)}`;
+    if (zoneLabel) zoneLabel.textContent = state.z < -0.11 ? "ZONE 2 · 침실" : "ZONE 1 · 메인룸";
   }
 
   return { update, resetToEntrance, state };

@@ -1,6 +1,6 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 
-function createPleatedCurtainGeometry(width, height, folds = 8, depth = 0.036) {
+export function createPleatedCurtainGeometry(width, height, folds = 8, depth = 0.036) {
   const segX = folds * 4;
   const geom = new THREE.PlaneGeometry(width, height, segX, 4);
   const pos = geom.attributes.position;
@@ -28,7 +28,6 @@ export function buildRoomShell(scene, tex, registerInteractable, colliders) {
   const H = 2.75;
   const H_COFF = 2.94;
 
-  // 실사 웜 토프-브라운 덩굴 카펫 (대리석처럼 하얗게 뜨지 않도록 roughness 0.94 + envMapIntensity 0.22)
   const carpetMat = new THREE.MeshStandardMaterial({
     map: tex.carpetMap,
     bumpMap: tex.carpetBump,
@@ -90,7 +89,7 @@ export function buildRoomShell(scene, tex, registerInteractable, colliders) {
   }
 
   // =========================================================================
-  // 1. 바닥 (실사 덩굴 카펫) & 걸레받이
+  // 1. 메인룸 바닥 (실사 덩굴 카펫) & 걸레받이
   // =========================================================================
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, L), carpetMat);
   floor.rotation.x = -Math.PI / 2;
@@ -107,7 +106,7 @@ export function buildRoomShell(scene, tex, registerInteractable, colliders) {
   addBox(0.02, 0.09, 0.50, darkTrimMat, W - 0.01, 0.045, 0.25);
 
   // =========================================================================
-  // 2. 천장 & 듀얼 우물천장 ①·② + 대리석 위 5cm 숨겨진 틈빛
+  // 2. 메인룸 천장 & 듀얼 우물천장 ①·② + 대리석 위 5cm 숨겨진 틈빛 (침실 ROOM 연동!)
   // =========================================================================
   const coffer1 = { x1: 0.72, x2: 4.88, z1: 0.62, z2: 3.84 };
   const coffer2 = { x1: 0.72, x2: 4.88, z1: 4.32, z2: 7.92 };
@@ -259,38 +258,41 @@ export function buildRoomShell(scene, tex, registerInteractable, colliders) {
   }
 
   // =========================================================================
-  // 4. 남쪽 벽 & 북쪽 아일랜드 가벽 + 실사 LOTTE/RLWRLD 배너 + 포켓 도어 ①·②
+  // 4. 남쪽 벽 & 북쪽 아일랜드 가벽 + 포켓 슬라이딩 도어 ①·② (v4: 실제 통과 가능!)
   // =========================================================================
   addBox(W, H, 0.14, wallMat, W / 2, H / 2, L + 0.07);
 
   const DOOR_H = 2.28;
-  addBox(0.35, H, 0.18, wallMat, 0.175, H / 2, -0.09);
+  // 북쪽 아일랜드 가벽 (Z: -0.22 .. 0.00)
+  addBox(0.35, H, 0.22, wallMat, 0.175, H / 2, -0.11);
   addBox(2.70, H, 0.22, wallMat, 2.70, H / 2, -0.11);
-  addBox(0.45, H, 0.18, wallMat, 5.275, H / 2, -0.09);
-  addBox(1.00, H - DOOR_H, 0.18, wallMat, 0.85, DOOR_H + (H - DOOR_H) / 2, -0.09);
-  addBox(1.00, H - DOOR_H, 0.18, wallMat, 4.55, DOOR_H + (H - DOOR_H) / 2, -0.09);
+  addBox(0.45, H, 0.22, wallMat, 5.275, H / 2, -0.11);
+  addBox(1.00, H - DOOR_H, 0.22, wallMat, 0.85, DOOR_H + (H - DOOR_H) / 2, -0.11);
+  addBox(1.00, H - DOOR_H, 0.22, wallMat, 4.55, DOOR_H + (H - DOOR_H) / 2, -0.11);
 
+  // 메인룸 쪽 LOTTE / RLWRLD 배너
   const bannerMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(1.38, 0.76),
     new THREE.MeshStandardMaterial({ map: tex.bannerMap, roughness: 0.76, metalness: 0.0 })
   );
-  bannerMesh.position.set(2.70, 1.80, 0.012);
+  bannerMesh.position.set(2.70, 1.80, 0.006);
   bannerMesh.receiveShadow = true;
   shellGroup.add(bannerMesh);
 
   const buildDoorFrame = (xCenter) => {
-    addBox(0.06, DOOR_H, 0.20, walnutMat, xCenter - 0.50, DOOR_H / 2, -0.08);
-    addBox(0.06, DOOR_H, 0.20, walnutMat, xCenter + 0.50, DOOR_H / 2, -0.08);
-    addBox(1.08, 0.06, 0.20, walnutMat, xCenter, DOOR_H + 0.02, -0.08);
+    addBox(0.055, DOOR_H, 0.24, walnutMat, xCenter - 0.50, DOOR_H / 2, -0.11);
+    addBox(0.055, DOOR_H, 0.24, walnutMat, xCenter + 0.50, DOOR_H / 2, -0.11);
+    addBox(1.08, 0.055, 0.24, walnutMat, xCenter, DOOR_H + 0.02, -0.11);
   };
   buildDoorFrame(0.85);
   buildDoorFrame(4.55);
 
+  // v4: 동적 충돌체가 연동되는 포켓 슬라이딩 문 ①·② (열면 침실로 직접 통과!)
   const pocketDoors = [];
   function createPocketDoor(id, label, xCenter, slideDir) {
-    const leafW = 0.98;
+    const leafW = 0.96;
     const doorG = new THREE.Group();
-    doorG.position.set(xCenter, DOOR_H / 2, -0.09);
+    doorG.position.set(xCenter, DOOR_H / 2, -0.11);
     shellGroup.add(doorG);
 
     const leaf = new THREE.Mesh(new THREE.BoxGeometry(leafW, DOOR_H - 0.02, 0.045), walnutMat);
@@ -306,25 +308,56 @@ export function buildRoomShell(scene, tex, registerInteractable, colliders) {
     hBack.position.z = -0.024;
     doorG.add(hBack);
 
-    const maxTravel = leafW - 0.135; // 매립 손잡이 ~13.5cm 돌출 엄수
-    const state = { id, label, group: doorG, baseX: xCenter, slideDir, maxTravel, openRatio: 0.50, targetRatio: 0.50 };
-    doorG.position.x = xCenter + slideDir * maxTravel * state.openRatio;
+    const maxTravel = leafW - 0.135; // 매립 손잡이 ~13.5cm 돌출 엄수!
+    // 동적 충돌 박스: 문이 움직일 때마다 minX/maxX가 실시간으로 갱신됨
+    const colBox = { minX: 0, maxX: 0, minZ: -0.18, maxZ: -0.04, disabled: false };
+    colliders.push(colBox);
+
+    const state = {
+      id,
+      label,
+      group: doorG,
+      baseX: xCenter,
+      leafW,
+      slideDir,
+      maxTravel,
+      openRatio: 0.88, // 초기 입장 시 침실이 자연스럽게 보이고 바로 통과 가능한 개방 상태 (손잡이 한계 인근)
+      targetRatio: 0.88,
+      colBox,
+      syncCollider() {
+        const curX = this.baseX + this.slideDir * this.maxTravel * this.openRatio;
+        this.group.position.x = curX;
+        // 벽 안으로 들어간 문짝 부분을 잘라내고 실제 통로(xCenter±0.48) 안에 남아있는 문짝만 충돌체로 유지!
+        const openLeft = this.baseX - 0.48;
+        const openRight = this.baseX + 0.48;
+        const leafL = Math.max(openLeft, curX - this.leafW / 2);
+        const leafR = Math.min(openRight, curX + this.leafW / 2);
+        // 손잡이 한계(openRatio >= 0.72)까지 열렸으면 플레이어가 편하게 통과하도록 충돌 살짝 여유 부여
+        if (this.openRatio >= 0.72 || leafR - leafL < 0.18) {
+          this.colBox.disabled = true;
+        } else {
+          this.colBox.disabled = false;
+          this.colBox.minX = leafL;
+          this.colBox.maxX = leafR;
+        }
+      }
+    };
+    state.syncCollider();
     pocketDoors.push(state);
 
     registerInteractable(leaf, {
       id,
       getPrompt: () => {
-        if (state.targetRatio > 0.85) return `${label} 닫기 (손잡이 한계까지 열림)`;
-        if (state.targetRatio < 0.15) return `${label} 열기 (매립 손잡이 한계까지)`;
-        return `${label} 끝까지 열기 (손잡이 한계 ~13.5cm)`;
+        if (state.targetRatio > 0.75) return `${label} 닫기`;
+        return `${label} 열기 (매립 손잡이 한계까지)`;
       },
       onInteract: () => {
-        state.targetRatio = state.targetRatio < 0.85 ? 1.0 : 0.0;
+        state.targetRatio = state.targetRatio > 0.75 ? 0.0 : 1.0;
         return {
           sfx: "slide",
           toast: state.targetRatio > 0.5
-            ? `🚪 ${label}: 매립 손잡이가 드러나는 한계(~13.5cm)까지 열었습니다.`
-            : `🚪 ${label}: 완전히 닫았습니다.`
+            ? `🚪 ${label}: 매립 손잡이 한계(~13.5cm)까지 개방! 침실로 통과할 수 있습니다.`
+            : `🚪 ${label}: 닫았습니다.`
         };
       }
     });
@@ -332,27 +365,8 @@ export function buildRoomShell(scene, tex, registerInteractable, colliders) {
   createPocketDoor("pocket_door_1", "포켓 슬라이딩 문 ① (북서·침실)", 0.85, +1);
   createPocketDoor("pocket_door_2", "포켓 슬라이딩 문 ② (북동·침실)", 4.55, -1);
 
-  // 북쪽 문 너머 침실(ZONE 2) 미리보기 쉘
-  const bedPreview = new THREE.Group();
-  shellGroup.add(bedPreview);
-  const bedFloor = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 2.4), carpetMat);
-  bedFloor.rotation.x = -Math.PI / 2;
-  bedFloor.position.set(2.75, 0, -1.2);
-  bedPreview.add(bedFloor);
-  const dimWallMat = new THREE.MeshStandardMaterial({ color: 0x5c6678, roughness: 0.9 });
-  addBox(5.5, H, 0.12, dimWallMat, 2.75, H / 2, -2.4, bedPreview, false, false);
-  addBox(0.12, H, 2.4, dimWallMat, 0, H / 2, -1.2, bedPreview, false, false);
-  addBox(0.12, H, 2.4, dimWallMat, 5.5, H / 2, -1.2, bedPreview, false, false);
-  const bedCeil = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 2.4), dimWallMat);
-  bedCeil.rotation.x = Math.PI / 2;
-  bedCeil.position.set(2.75, H, -1.2);
-  bedPreview.add(bedCeil);
-  const bedBlueLight = new THREE.PointLight(0x6fa8dc, 0.55, 4.5);
-  bedBlueLight.position.set(1.2, 1.8, -1.3);
-  bedPreview.add(bedBlueLight);
-
   // =========================================================================
-  // 5. 동쪽 벽 — 대리석 알코브 + 현관 복도(ZONE 3) 실사 바닥 엿보기
+  // 5. 동쪽 벽 — 대리석 알코브 + 현관 복도(ZONE 3) 엿보기 (침실 DOOR 스위치 거울등 연동!)
   // =========================================================================
   addBox(0.16, H, 0.50, wallMat, W + 0.08, H / 2, 0.25);
   const ALC_H = 2.34;
@@ -403,7 +417,19 @@ export function buildRoomShell(scene, tex, registerInteractable, colliders) {
   addBox(2.10, 0.08, 1.45, ceilingMat, W + 1.05, H, 5.00, foyerPeek, false, false);
   const foyerEndDoor = addBox(0.10, 2.22, 1.02, new THREE.MeshStandardMaterial({ color: 0x1d1613, roughness: 0.5, metalness: 0.10 }), W + 2.02, 1.11, 5.00, foyerPeek, false, false);
   addBox(0.12, 0.18, 0.24, chromeMat, W + 1.98, 1.56, 5.00, foyerPeek, false, false);
-  const foyerDimLight = new THREE.PointLight(0xffcf88, 0.52, 3.8);
+
+  // 현관 남벽 벽거울 최상단 DOOR 라이트 (침실 전화기 DOOR 버튼 연동 — 평소 소등!)
+  const foyerDoorLightMat = new THREE.MeshStandardMaterial({
+    color: 0xffeec4,
+    emissive: 0xffc668,
+    emissiveIntensity: 0.0
+  });
+  addBox(0.95, 0.04, 0.04, foyerDoorLightMat, W + 1.05, 2.15, 5.65, foyerPeek, false, false);
+  const foyerMirrorLight = new THREE.PointLight(0xffcb78, 0.0, 4.2);
+  foyerMirrorLight.position.set(W + 1.05, 2.05, 5.45);
+  foyerPeek.add(foyerMirrorLight);
+
+  const foyerDimLight = new THREE.PointLight(0xffcf88, 0.45, 3.6);
   foyerDimLight.position.set(W + 1.0, 2.35, 5.0);
   foyerPeek.add(foyerDimLight);
 
@@ -419,7 +445,7 @@ export function buildRoomShell(scene, tex, registerInteractable, colliders) {
   addBox(0.16, H, 3.00, wallMat, W + 0.08, H / 2, 7.10);
 
   // =========================================================================
-  // 6. 서쪽 외벽 (v3 실측 교정: 창틀 0.66m · 돌출 기둥 0.46×1.20m · 액자 0.42×0.42m · UV 연동 커튼)
+  // 6. 서쪽 외벽 (통창 ①·② + 돌출 기둥·실사 액자 + 3D 주름 이중 커튼)
   // =========================================================================
   const SILL_H = 0.66;
   const PELMET_Y = 2.38;
@@ -427,11 +453,9 @@ export function buildRoomShell(scene, tex, registerInteractable, colliders) {
   addBox(0.18, H, 0.32, wallMat, -0.09, H / 2, 0.16, shellGroup, false, true);
   addBox(0.18, H, 1.15, wallMat, -0.09, H / 2, 8.025, shellGroup, false, true);
 
-  // 돌출 구조 기둥 (실측 교정: 깊이 0.46m × 폭 1.20m, castShadow=false로 벽면 톱니 그림자 방지!)
   addBox(0.46, H, 1.20, wallMat, 0.23, H / 2, 3.60, shellGroup, false, true);
   addBox(0.48, 0.09, 1.22, darkTrimMat, 0.23, 0.045, 3.60, shellGroup, false, true);
 
-  // 실사 돌출 기둥 액자 (0.42×0.42m 정교한 비율)
   addBox(0.028, 0.44, 0.44, darkTrimMat, 0.474, 1.60, 3.60, shellGroup, false, true);
   const artFace = new THREE.Mesh(
     new THREE.PlaneGeometry(0.38, 0.38),
@@ -462,37 +486,66 @@ export function buildRoomShell(scene, tex, registerInteractable, colliders) {
     blending: THREE.AdditiveBlending
   });
 
-  // 커튼 텍스처는 열림/닫힘 비율에 따라 repeat.x를 연동해 찌그러짐 방지
-  const blackoutTexLive = tex.curtainBeigeMap.clone();
-  blackoutTexLive.needsUpdate = true;
-  const sheerTexLive = tex.curtainSheerMap.clone();
-  sheerTexLive.needsUpdate = true;
+  const blackoutTexMain = tex.curtainBeigeMap.clone();
+  blackoutTexMain.needsUpdate = true;
+  const sheerTexMain = tex.curtainSheerMap.clone();
+  sheerTexMain.needsUpdate = true;
 
-  const beigeCurtainMat = new THREE.MeshStandardMaterial({
-    map: blackoutTexLive,
-    color: 0xf5e8d6,
-    roughness: 0.88,
+  const blackoutTexBed = tex.curtainBeigeMap.clone();
+  blackoutTexBed.needsUpdate = true;
+  const sheerTexBed = tex.curtainSheerMap.clone();
+  sheerTexBed.needsUpdate = true;
+
+  const makeCurtainMat = (mapTex, isBlackout) => new THREE.MeshStandardMaterial({
+    map: mapTex,
+    color: isBlackout ? 0xf5e8d6 : 0xf8fbff,
+    roughness: isBlackout ? 0.88 : 0.92,
     metalness: 0.0,
-    envMapIntensity: 0.22,
+    envMapIntensity: isBlackout ? 0.22 : 0.15,
+    transparent: !isBlackout,
+    opacity: isBlackout ? 1.0 : 0.52,
     side: THREE.DoubleSide
   });
 
-  const sheerCurtainMat = new THREE.MeshStandardMaterial({
-    map: sheerTexLive,
-    color: 0xf8fbff,
-    roughness: 0.92,
-    metalness: 0.0,
-    transparent: true,
-    opacity: 0.52,
-    side: THREE.DoubleSide
-  });
+  const beigeCurtainMainMat = makeCurtainMat(blackoutTexMain, true);
+  const sheerCurtainMainMat = makeCurtainMat(sheerTexMain, false);
+  const beigeCurtainBedMat = makeCurtainMat(blackoutTexBed, true);
+  const sheerCurtainBedMat = makeCurtainMat(sheerTexBed, false);
 
+  // v4: 메인룸(CH 1·2) + 침실(CH 3·4) 통합 이중 커튼 시스템!
   const curtainSystem = {
-    blackoutOpen: 1.0,
-    sheerOpen: 1.0,
-    blackoutTarget: 1.0,
-    sheerTarget: 1.0,
-    panels: []
+    mainBlackoutOpen: 1.0,
+    mainSheerOpen: 1.0,
+    mainBlackoutTarget: 1.0,
+    mainSheerTarget: 1.0,
+    bedBlackoutOpen: 1.0,
+    bedSheerOpen: 1.0,
+    bedBlackoutTarget: 1.0,
+    bedSheerTarget: 1.0,
+    panels: [],
+    registerWindowCurtains(zone, z1, z2, parentGroup = shellGroup) {
+      const zw = z2 - z1;
+      const curtH = PELMET_Y - 0.03;
+      const halfW = zw / 2;
+      const pleatedGeom = createPleatedCurtainGeometry(halfW, curtH, 7, 0.034);
+      const sheerGeom = createPleatedCurtainGeometry(halfW, curtH, 6, 0.018);
+
+      const bMat = zone === "bed" ? beigeCurtainBedMat : beigeCurtainMainMat;
+      const sMat = zone === "bed" ? sheerCurtainBedMat : sheerCurtainMainMat;
+
+      const makePair = (xPos, geom, mat, isBlackout) => {
+        const leftMesh = new THREE.Mesh(geom, mat);
+        const rightMesh = new THREE.Mesh(geom, mat);
+        leftMesh.receiveShadow = true;
+        rightMesh.receiveShadow = true;
+        leftMesh.position.set(xPos, curtH / 2 + 0.01, z1 + halfW / 2);
+        rightMesh.position.set(xPos, curtH / 2 + 0.01, z2 - halfW / 2);
+        parentGroup.add(leftMesh, rightMesh);
+        curtainSystem.panels.push({ zone, isBlackout, z1, z2, halfW, leftMesh, rightMesh });
+      };
+      makePair(0.02, sheerGeom, sMat, false);
+      makePair(0.11, pleatedGeom, bMat, true);
+    }
   };
 
   const buildWindow = (z1, z2) => {
@@ -517,37 +570,27 @@ export function buildRoomShell(scene, tex, registerInteractable, colliders) {
     refl.position.set(-0.072, SILL_H + winH / 2, zc);
     shellGroup.add(refl);
 
-    const curtH = PELMET_Y - 0.03;
-    const halfW = zw / 2;
-    const pleatedGeom = createPleatedCurtainGeometry(halfW, curtH, 7, 0.034);
-    const sheerGeom = createPleatedCurtainGeometry(halfW, curtH, 6, 0.018);
-
-    const makePair = (xPos, geom, mat, isBlackout) => {
-      const leftMesh = new THREE.Mesh(geom, mat);
-      const rightMesh = new THREE.Mesh(geom, mat);
-      leftMesh.receiveShadow = true;
-      rightMesh.receiveShadow = true;
-      leftMesh.position.set(xPos, curtH / 2 + 0.01, z1 + halfW / 2);
-      rightMesh.position.set(xPos, curtH / 2 + 0.01, z2 - halfW / 2);
-      shellGroup.add(leftMesh, rightMesh);
-      curtainSystem.panels.push({ isBlackout, z1, z2, halfW, leftMesh, rightMesh });
-    };
-    makePair(0.02, sheerGeom, sheerCurtainMat, false);
-    makePair(0.11, pleatedGeom, beigeCurtainMat, true);
+    curtainSystem.registerWindowCurtains("main", z1, z2, shellGroup);
   };
 
-  buildWindow(0.32, 3.00); // 통창 ① (2.68m)
-  buildWindow(4.20, 7.45); // 통창 ② (3.25m)
+  buildWindow(0.32, 3.00);
+  buildWindow(4.20, 7.45);
 
   function applyCurtainMeshes() {
-    // 열릴 때 minScale=0.22 유지 + 주름 진폭(scale.x) & UV repeat.x 연동 -> 세로 막대 찌그러짐 완전 제거!
-    const boScale = (1.0 - 0.01) - curtainSystem.blackoutOpen * (0.99 - 0.22);
-    const shScale = 1.0 - curtainSystem.sheerOpen * (1.0 - 0.19);
-    blackoutTexLive.repeat.set(Math.max(0.45, 1.55 * boScale), 1);
-    sheerTexLive.repeat.set(Math.max(0.65, 3.0 * shScale), 1);
+    const mBo = 0.99 - curtainSystem.mainBlackoutOpen * (0.99 - 0.22);
+    const mSh = 1.0 - curtainSystem.mainSheerOpen * (1.0 - 0.19);
+    blackoutTexMain.repeat.set(Math.max(0.45, 1.55 * mBo), 1);
+    sheerTexMain.repeat.set(Math.max(0.65, 3.0 * mSh), 1);
+
+    const bBo = 0.99 - curtainSystem.bedBlackoutOpen * (0.99 - 0.22);
+    const bSh = 1.0 - curtainSystem.bedSheerOpen * (1.0 - 0.19);
+    blackoutTexBed.repeat.set(Math.max(0.45, 1.55 * bBo), 1);
+    sheerTexBed.repeat.set(Math.max(0.65, 3.0 * bSh), 1);
 
     curtainSystem.panels.forEach((p) => {
-      const open = p.isBlackout ? curtainSystem.blackoutOpen : curtainSystem.sheerOpen;
+      const open = p.zone === "bed"
+        ? (p.isBlackout ? curtainSystem.bedBlackoutOpen : curtainSystem.bedSheerOpen)
+        : (p.isBlackout ? curtainSystem.mainBlackoutOpen : curtainSystem.mainSheerOpen);
       const gap = p.isBlackout ? 0.013 : 0.002;
       const minScale = p.isBlackout ? 0.22 : 0.19;
       const maxScale = Math.max(0.24, (p.halfW - gap) / p.halfW);
@@ -566,14 +609,13 @@ export function buildRoomShell(scene, tex, registerInteractable, colliders) {
   curtainSystem.applyCurtainMeshes = applyCurtainMeshes;
 
   // =========================================================================
-  // 7. v3 곡면 원통형 16:56 DOUZONE 서울 파노라마 (파란 빈틈 0% · 데칼코마니 0% · DOUZONE 정면)
+  // 7. v4 확장 곡면 원통형 16:56 DOUZONE 서울 파노라마 (통창 ①·②·③ 전체 커버!)
   // =========================================================================
-  const cylR = 8.2;
-  const cylH = 12.2;
-  const thetaStart = THREE.MathUtils.degToRad(188);
-  const thetaLen = THREE.MathUtils.degToRad(164);
-  const skyGeom = new THREE.CylinderGeometry(cylR, cylR, cylH, 48, 1, true, thetaStart, thetaLen);
-  // 내부(BackSide)에서 서쪽(-X)을 바라볼 때 왼쪽(+Z 남쪽)이 u=0, 오른쪽(-Z 북쪽)이 u=1이 되도록 UV X 반전 -> DOUZONE 정방향!
+  const cylR = 11.2;
+  const cylH = 16.5;
+  const thetaStart = THREE.MathUtils.degToRad(182);
+  const thetaLen = THREE.MathUtils.degToRad(176);
+  const skyGeom = new THREE.CylinderGeometry(cylR, cylR, cylH, 56, 1, true, thetaStart, thetaLen);
   const skyUv = skyGeom.attributes.uv;
   for (let i = 0; i < skyUv.count; i++) {
     skyUv.setX(i, 1.0 - skyUv.getX(i));
@@ -584,19 +626,24 @@ export function buildRoomShell(scene, tex, registerInteractable, colliders) {
     skyGeom,
     new THREE.MeshBasicMaterial({ map: tex.seoulSkylineMap, side: THREE.BackSide })
   );
-  skyCyl.position.set(2.6, 2.0, 4.1);
+  skyCyl.position.set(3.2, 2.0, 1.80);
   shellGroup.add(skyCyl);
 
+  // 메인룸 외벽 & 분할된 북쪽 아일랜드 가벽 충돌체 (포켓 문 ①·② 통로는 동적 충돌체로 제어!)
   colliders.push(
-    { minX: -0.5, maxX: 0.16, minZ: -0.5, maxZ: L + 0.5 },
-    { minX: 0.0,  maxX: 0.50, minZ: 2.96, maxZ: 4.24 },
-    { minX: W - 0.12, maxX: W + 1.0, minZ: -0.5, maxZ: L + 0.5 },
-    { minX: -0.5, maxX: W + 0.5, minZ: L - 0.18, maxZ: L + 0.5 },
-    { minX: -0.5, maxX: W + 0.5, minZ: -0.5, maxZ: 0.16 }
+    { minX: -0.5, maxX: 0.16, minZ: -0.2, maxZ: L + 0.5 },      // 서벽 (메인룸)
+    { minX: 0.0,  maxX: 0.50, minZ: 2.96, maxZ: 4.24 },         // 서쪽 돌출 기둥
+    { minX: W - 0.12, maxX: W + 1.0, minZ: -0.2, maxZ: L + 0.5 }, // 동벽 (메인룸)
+    { minX: -0.5, maxX: W + 0.5, minZ: L - 0.18, maxZ: L + 0.5 }, // 남벽
+    // 분할된 북쪽 아일랜드 가벽 (문 ① x=0.38..1.32, 문 ② x=4.08..5.02 개방!)
+    { minX: -0.5, maxX: 0.36, minZ: -0.22, maxZ: 0.06 },
+    { minX: 1.34, maxX: 4.06, minZ: -0.22, maxZ: 0.06 },
+    { minX: 5.04, maxX: W + 0.5, minZ: -0.22, maxZ: 0.06 }
   );
 
   return {
     shellGroup,
+    sharedMats: { carpetMat, wallMat, ceilingMat, walnutMat, darkTrimMat, chromeMat, ventMat, glassMat },
     coveEmissiveMat,
     cofferUpperMat,
     slitEmissiveMat,
@@ -605,6 +652,8 @@ export function buildRoomShell(scene, tex, registerInteractable, colliders) {
     chandBulbMat,
     alcoveSpotMat,
     reflectOverlayMat,
+    foyerDoorLightMat,
+    foyerMirrorLight,
     pocketDoors,
     curtainSystem
   };

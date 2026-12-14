@@ -3,6 +3,7 @@ import { loadTexturesAsync, buildIndoorEnvMap } from "./textures.js";
 import { buildRoomShell } from "./room-shell.js";
 import { buildCoreFurniture } from "./furniture-core.js";
 import { buildPropsLayers } from "./props-lab-clutter.js";
+import { buildZone2Bedroom } from "./zone2-bedroom.js";
 import { createInteractionManager } from "./interactables.js";
 import { createPlayerControls, computeResponsiveFov } from "./player-controls.js";
 
@@ -21,7 +22,7 @@ function showToast(msg, ms = 2700) {
   toastTimer = setTimeout(() => toastBox.classList.add("hidden"), ms);
 }
 
-const MODAL_IDS = ["modal-curtain", "modal-lights", "modal-rby1", "modal-help"];
+const MODAL_IDS = ["modal-curtain", "modal-lights", "modal-rby1", "modal-phone", "modal-help"];
 function isAnyModalOpen() {
   return MODAL_IDS.some((id) => {
     const el = document.getElementById(id);
@@ -60,7 +61,7 @@ const camera = new THREE.PerspectiveCamera(
   computeResponsiveFov(window.innerWidth / window.innerHeight, isWideFov),
   window.innerWidth / window.innerHeight,
   0.07,
-  48
+  55
 );
 
 function updateCameraProjection() {
@@ -71,21 +72,21 @@ function updateCameraProjection() {
   renderer.setSize(window.innerWidth, window.innerHeight, false);
 }
 
-// 2. 2800K 호텔 웜화이트 조명 + 톱니 아티팩트 제거(normalBias) 소프트 그림자 키라이트
+// 2. 2800K 호텔 웜화이트 조명 + ZONE 1 & 2 통합 소프트 그림자 키라이트
 const hemi = new THREE.HemisphereLight(0xffe9c7, 0x3a2e25, 0.80);
 scene.add(hemi);
 
 const keyShadow = new THREE.DirectionalLight(0xffdba8, 0.95);
-keyShadow.position.set(3.5, 2.75, 4.3);
-keyShadow.target.position.set(2.1, 0.0, 4.3);
+keyShadow.position.set(3.6, 2.75, 2.0);
+keyShadow.target.position.set(2.1, 0.0, 2.0);
 keyShadow.castShadow = true;
 keyShadow.shadow.mapSize.set(1024, 1024);
 keyShadow.shadow.camera.near = 0.4;
-keyShadow.shadow.camera.far = 11.5;
-keyShadow.shadow.camera.left = -4.2;
-keyShadow.shadow.camera.right = 4.2;
-keyShadow.shadow.camera.top = 5.2;
-keyShadow.shadow.camera.bottom = -5.2;
+keyShadow.shadow.camera.far = 14.0;
+keyShadow.shadow.camera.left = -7.2;
+keyShadow.shadow.camera.right = 7.2;
+keyShadow.shadow.camera.top = 7.5;
+keyShadow.shadow.camera.bottom = -7.5;
 keyShadow.shadow.bias = -0.0004;
 keyShadow.shadow.normalBias = 0.035;
 keyShadow.shadow.radius = 2.4;
@@ -136,7 +137,7 @@ const lights = {
   windowBlue2
 };
 
-// 3. 비동기 Base64 텍스처 로딩 후 씬 조립 & 렌더 시작
+// 3. 비동기 Base64 텍스처 로딩 후 ZONE 1 + ZONE 2 통합 씬 조립 & 렌더 시작
 async function boot() {
   const tex = await loadTexturesAsync(renderer, (ratio) => {
     if (loadingBar) loadingBar.style.width = `${Math.round(15 + ratio * 70)}%`;
@@ -156,7 +157,11 @@ async function boot() {
     toggleBottomLight: () => interactMgr.toggleBottomLight()
   });
 
-  interactMgr = createInteractionManager({ camera, shell, core, lights, showToast });
+  const zone2 = buildZone2Bedroom(scene, tex, shell, registerInteractable, colliders, {
+    openPhoneModal: () => openModal("modal-phone")
+  });
+
+  interactMgr = createInteractionManager({ camera, shell, core, zone2, lights, showToast });
   pendingInteractables.forEach(([obj, meta]) => interactMgr.register(obj, meta));
   interactMgr.bindUI(props);
 
@@ -165,12 +170,13 @@ async function boot() {
   function togglePropPreset() {
     isPhotoReal = !isPhotoReal;
     props.clutterGroup.visible = isPhotoReal;
+    zone2.bedClutterGroup.visible = isPhotoReal;
     if (btnPreset) {
       btnPreset.textContent = isPhotoReal ? "📸실사" : "🧪깔끔";
       btnPreset.classList.toggle("active-pill", isPhotoReal);
     }
     interactMgr.sfx.play("click");
-    showToast(isPhotoReal ? "📸 [실사 모드] 생활 짐 & 연구 장비 전체 표시" : "🧪 [깔끔 연구실 모드] 생활 짐 정리 완료");
+    showToast(isPhotoReal ? "📸 [실사 모드] 메인룸·침실 생활 짐 전체 표시" : "🧪 [깔끔 연구실 모드] 메인룸·침실 생활 짐 정리 완료");
   }
   if (btnPreset) btnPreset.onclick = togglePropPreset;
 
@@ -233,7 +239,7 @@ async function boot() {
       interactMgr.sfx.play("click");
       loadingOverlay.classList.add("fade-out");
       setTimeout(() => loadingOverlay.classList.add("hidden"), 460);
-      showToast("✨ SUITE 3416 v3 리마스터 입장! (전수 수정 완료)", 3200);
+      showToast("✨ SUITE 3416 v4 입장! 북쪽 포켓 문 ①·②로 침실(ZONE 2)에 들어가 보세요.", 3600);
     };
   }
 

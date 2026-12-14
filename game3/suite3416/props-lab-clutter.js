@@ -210,10 +210,10 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
 
   // 블랙 데스크 ↔ RB-Y1 바닥 밀착 엄빌리컬 케이블
   const cableCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(1.82, 0.68, 3.68),
-    new THREE.Vector3(2.05, 0.014, 3.82),
-    new THREE.Vector3(2.50, 0.012, 4.18),
-    new THREE.Vector3(2.88, 0.014, 4.44),
+    new THREE.Vector3(1.22, 0.68, 3.32),
+    new THREE.Vector3(1.52, 0.014, 3.45),
+    new THREE.Vector3(2.25, 0.012, 3.92),
+    new THREE.Vector3(2.84, 0.014, 4.38),
     new THREE.Vector3(3.10, 0.30, 4.54)
   ]);
   labGroup.add(new THREE.Mesh(new THREE.TubeGeometry(cableCurve, 28, 0.013, 8, false), matteBlackMat));
@@ -271,8 +271,8 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
     return mg;
   }
 
-  // 모니터 ①: 동서 블랙 데스크 동쪽 코너(x=1.54, z=3.44), 북동쪽 의자를 향해 비스듬히 배치
-  const mon1 = buildMonitor(1.54, 0.765, 3.44, Math.PI * 0.90, tex.monitorUbuntuMap);
+  // 모니터 ①: 남북 블랙 데스크 북쪽 끝(x=0.84, z=3.26), 동쪽 사무용 의자 방향으로 배치!
+  const mon1 = buildMonitor(0.84, 0.765, 3.26, Math.PI * 0.50, tex.monitorUbuntuMap);
   registerInteractable(mon1, {
     id: "monitor_ubuntu",
     getPrompt: () => "우분투 ROS2 모니터 ① 로그 확인",
@@ -542,7 +542,7 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
   };
   addBottle(2.56, 0.52, 6.46);
   addBottle(2.78, 0.52, 6.62);
-  addBottle(1.06, 0.765, 3.74); // 블랙 데스크 위
+  addBottle(0.98, 0.765, 3.88); // 블랙 데스크 위
   addBottle(3.68, 0.77, 2.20);  // 긴 작업 테이블 위
 
   const tp = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.054, 0.105, 16), whitePlasticMat);
@@ -556,13 +556,13 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
   addBox(0.26, 0.32, 0.15, cardboardMat, 1.12, 0.16, 7.64, clutterGroup);
 
   // 카펫 바닥에 밀착(y=0.005)된 멀티탭 & 자연스러운 얇은 곡선 케이블 (radius 0.0042!)
-  addBox(0.07, 0.024, 0.24, whitePlasticMat, 0.62, 0.012, 4.10, clutterGroup, false, true);
+  addBox(0.07, 0.024, 0.24, whitePlasticMat, 0.62, 0.012, 4.52, clutterGroup, false, true);
   addBox(0.065, 0.024, 0.26, matteBlackMat, 2.22, 0.012, 2.66, clutterGroup, false, true);
 
   const floorCables = [
     [[1.46, 0.005, 2.20], [1.72, 0.005, 2.48], [2.04, 0.005, 2.58], [2.22, 0.008, 2.66]],
-    [[2.22, 0.008, 2.66], [2.36, 0.005, 2.86], [2.14, 0.005, 3.12], [1.85, 0.005, 3.42]],
-    [[0.62, 0.008, 4.10], [0.95, 0.005, 4.18], [1.38, 0.005, 4.02], [1.62, 0.005, 3.85]]
+    [[2.22, 0.008, 2.66], [2.10, 0.005, 2.86], [1.62, 0.005, 3.05], [1.22, 0.005, 3.18]],
+    [[0.62, 0.008, 4.52], [0.95, 0.005, 4.58], [1.18, 0.005, 4.44], [1.24, 0.005, 4.18]]
   ];
   floorCables.forEach((pts, idx) => {
     const curve = new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
