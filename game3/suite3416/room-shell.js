@@ -345,7 +345,7 @@ export function buildRoomShell(scene, tex, registerInteractable, colliders) {
     state.syncCollider();
     pocketDoors.push(state);
 
-    registerInteractable(leaf, {
+    registerInteractable(doorG, {
       id,
       getPrompt: () => {
         if (state.targetRatio > 0.75) return `${label} 닫기`;

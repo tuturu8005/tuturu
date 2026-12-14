@@ -126,28 +126,11 @@ const lights = {
 
 const _mPos = new THREE.Vector3();
 
-// ★ v11 최강 60fps 최적화: 현재 구역에 가장 가까운 거울 딱 1개만 활성화! ★
-function updateMirrorCulling(px, pz) {
-  let curZone = "zone1";
-  if (px > 8.15) curZone = "zone6";
-  else if (px > 5.20 && pz < 3.40) curZone = "zone5";
-  else if (px > 4.90 && pz >= 3.40) curZone = "zone34";
-  else if (pz < -0.11) curZone = "zone2";
-
-  let bestMirror = null;
-  let bestDist = Infinity;
+// ★ v14 구역 경계 무관 무결점 실시간 거울: 모든 거울 상시 활성(카메라 프러스텀·정면·거리 자동 필터 -> 경계 넘어도 멈춤/깨짐 0%!) ★
+function updateMirrorCulling() {
   for (let i = 0; i < REAL_MIRRORS.length; i++) {
-    const m = REAL_MIRRORS[i];
-    m.userData.mirrorActive = false;
-    if (m.userData.mirrorZone !== curZone) continue;
-    m.getWorldPosition(_mPos);
-    const d = Math.hypot(_mPos.x - px, _mPos.z - pz);
-    if (d < bestDist) {
-      bestDist = d;
-      bestMirror = m;
-    }
+    REAL_MIRRORS[i].userData.mirrorActive = true;
   }
-  if (bestMirror) bestMirror.userData.mirrorActive = true;
 }
 
 // ★ v13 전 구역 상시 가시 유지 (어느 존에서 다른 존을 바라봐도 절대 하늘색으로 뚫리지 않음!) ★
@@ -206,7 +189,7 @@ async function boot() {
   await nextFrame();
   const zone6 = buildZone6Corridor(scene, tex, shell, registerInteractable, colliders);
 
-  interactMgr = createInteractionManager({ camera, shell, core, zone2, zone34, zone5, zone6, lights, showToast });
+  interactMgr = createInteractionManager({ scene, camera, shell, core, zone2, zone34, zone5, zone6, lights, showToast });
   pendingInteractables.forEach(([obj, meta]) => interactMgr.register(obj, meta));
   interactMgr.bindUI(props);
 
@@ -340,7 +323,7 @@ async function boot() {
       interactMgr.sfx.play("click");
       loadingOverlay.classList.add("fade-out");
       setTimeout(() => loadingOverlay.classList.add("hidden"), 460);
-      showToast("✨ SUITE 3416 v13 입장! 존 간 하늘색 0% · 블랙/실버 정밀 RB-Y1 · 복도 좌측 원복 & 우측 유지 · 그랜드 엘베홀(8.0×7.2m) 완비!", 4600);
+      showToast("✨ SUITE 3416 v14 입장! 좌측 복도 4쌍 룸 확장 · 거울 경계 끊김 0% · 벽 가림 상호작용 차단 · 복도 항시 점등 완료!", 4600);
     };
   }
 

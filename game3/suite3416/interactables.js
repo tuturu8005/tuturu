@@ -64,7 +64,7 @@ const CURTAIN_CHANNELS = [
   { code: "1234", dots: [1, 2, 3, 4], desc: "CH 1+2+3+4 · 3416호 전체 커튼 동시 제어" }
 ];
 
-export function createInteractionManager({ camera, shell, core, zone2, zone34, zone5, zone6, lights, showToast }) {
+export function createInteractionManager({ scene, camera, shell, core, zone2, zone34, zone5, zone6, lights, showToast }) {
   const sfx = createSfx();
   const raycaster = new THREE.Raycaster();
   const centerNDC = new THREE.Vector2(0, 0);
@@ -437,11 +437,51 @@ export function createInteractionManager({ camera, shell, core, zone2, zone34, z
     applyLighting();
   }
 
+  let solidRaycastList = null;
+
+  function buildSolidRaycastList() {
+    const list = [];
+    if (!scene) return targets;
+    scene.traverse((obj) => {
+      if (!obj.isMesh) return;
+      if (obj.userData.ignoreRaycast) return;
+      // 상호작용 대상(rbyHit 포함)은 무조건 포함
+      if (obj.userData.interactable) {
+        list.push(obj);
+        return;
+      }
+      // 바닥 그림자(depthWrite:false), 창문 반사막, 투명 히트박스 등 비고체 장식은 가림판에서 제외
+      const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+      if (!mat || mat.visible === false || mat.depthWrite === false) return;
+      list.push(obj);
+    });
+    return list;
+  }
+
+  function isEffectivelyVisible(obj) {
+    let cur = obj;
+    while (cur) {
+      if (!cur.visible) return false;
+      cur = cur.parent;
+    }
+    return true;
+  }
+
+  // ★ v14 벽·문 가림(Occlusion) 정밀 레이캐스트: 벽이나 닫힌 문이 먼저 맞으면 뒤쪽 문/스위치 상호작용 100% 차단! ★
   function updateRaycast() {
+    if (!solidRaycastList) solidRaycastList = buildSolidRaycastList();
     raycaster.setFromCamera(centerNDC, camera);
-    raycaster.far = 3.6;
-    const hits = raycaster.intersectObjects(targets, false);
-    hovered = hits.length > 0 ? hits[0].object.userData.interactable : null;
+    raycaster.far = 3.2;
+    const hits = raycaster.intersectObjects(solidRaycastList, false);
+
+    hovered = null;
+    for (let i = 0; i < hits.length; i++) {
+      const obj = hits[i].object;
+      if (!isEffectivelyVisible(obj)) continue;
+      // 가장 먼저 맞은 보이는 고체 표면이 상호작용 대상일 때만 활성화! (벽/기둥/다른 문이면 즉시 종료!)
+      hovered = obj.userData.interactable || null;
+      break;
+    }
 
     const ch = document.getElementById("crosshair");
     const promptBox = document.getElementById("interact-prompt");

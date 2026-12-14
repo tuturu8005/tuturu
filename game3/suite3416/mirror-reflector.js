@@ -14,27 +14,26 @@ const _textureMatrix = new THREE.Matrix4();
 const _virtualCamera = new THREE.PerspectiveCamera();
 
 export const REAL_MIRRORS = [];
-let _frameCounter = 0;
 
 export function bumpMirrorFrame() {
-  _frameCounter++;
+  // 하위호환 유지 (v14에서는 화면에 보이는 거울을 매 프레임 즉시 갱신해 멈춤/깨짐 0%!)
 }
 
 export function createRealMirror(width, height, options = {}) {
   const {
     color = 0xdce4ea,
-    textureWidth = 256,
-    textureHeight = 256,
+    textureWidth = 320,
+    textureHeight = 320,
     clipBias = 0.003,
     zone = "all",
-    maxDist = 8.0
+    maxDist = 15.0
   } = options;
 
   const geometry = new THREE.PlaneGeometry(width, height);
-  // v11: 경량 UnsignedByteType 256x256 (HalfFloat 512 대비 VRAM/대역폭 8배 절감!)
   const renderTarget = new THREE.WebGLRenderTarget(textureWidth, textureHeight, {
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
+    type: THREE.HalfFloatType,
     depthBuffer: true,
     stencilBuffer: false
   });
@@ -70,15 +69,13 @@ export function createRealMirror(width, height, options = {}) {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.userData.isRealMirror = true;
   mesh.userData.mirrorZone = zone;
-  mesh.userData.mirrorActive = false;
+  mesh.userData.mirrorActive = true;
   mesh.userData.mirrorRenderTarget = renderTarget;
-  mesh.userData.lastRenderedFrame = -99;
 
+  // Three.js는 카메라 프러스텀(화면 안)에 들어온 거울에 대해서만 onBeforeRender를 호출함!
+  // -> 정면 + 거리 내면 구역 경계와 무관하게 매 프레임 즉시 갱신되어 멈춤/깨짐/왜곡 0%!
   mesh.onBeforeRender = function (renderer, scene, camera) {
     if (!mesh.userData.mirrorActive || renderer.userData?.isRenderingMirror) return;
-
-    // 3프레임마다 1회 갱신 (워밍업 첫 1회 즉시 렌더 -> 20Hz 부드러운 반사, 60fps 메인 유지!)
-    if (_frameCounter - mesh.userData.lastRenderedFrame < 3 && mesh.userData.lastRenderedFrame >= 0) return;
 
     _reflectorWorldPosition.setFromMatrixPosition(mesh.matrixWorld);
     _cameraWorldPosition.setFromMatrixPosition(camera.matrixWorld);
@@ -88,9 +85,8 @@ export function createRealMirror(width, height, options = {}) {
     _normal.set(0, 0, 1).applyMatrix4(_rotationMatrix);
 
     _view.subVectors(_reflectorWorldPosition, _cameraWorldPosition);
+    // 거울 뒷면에서는 반사 렌더링 생략
     if (_view.dot(_normal) > 0) return;
-
-    mesh.userData.lastRenderedFrame = _frameCounter;
 
     _view.reflect(_normal).negate();
     _view.add(_reflectorWorldPosition);
@@ -107,7 +103,7 @@ export function createRealMirror(width, height, options = {}) {
     _virtualCamera.up.set(0, 1, 0).applyMatrix4(_rotationMatrix);
     _virtualCamera.up.reflect(_normal);
     _virtualCamera.lookAt(_target);
-    _virtualCamera.far = Math.min(camera.far, 22);
+    _virtualCamera.far = camera.far;
     _virtualCamera.updateMatrixWorld();
     _virtualCamera.projectionMatrix.copy(camera.projectionMatrix);
 

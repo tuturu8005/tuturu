@@ -415,7 +415,7 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
 
   // -Y 회전(-1.35 rad) 시 +Z 문짝이 -X(현관장 내부 중앙 방향)으로 완벽하게 열림!
   const telecomDoor = { pivot: telecomPivot, angle: 0, target: 0, maxAngle: -1.35 };
-  registerInteractable(telecomDoorMesh, {
+  registerInteractable(telecomPivot, {
     id: "foyer_telecom_box",
     getPrompt: () => telecomDoor.target !== 0 ? "현관장 우측 벽 철제 통신·배선함 닫기" : "현관장 우측 벽 대형 철제 통신·배선함 열기",
     onInteract: () => {
@@ -448,7 +448,7 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
 
     const st = { pivot: pv, angle: 0, target: 0, maxAngle: -sign * 1.45 };
     foyerClosetDoors.push(st);
-    registerInteractable(leaf, {
+    registerInteractable(pv, {
       id,
       getPrompt: () => st.target !== 0 ? `${label} 닫기` : `${label} 열기`,
       onInteract: () => {
@@ -486,7 +486,7 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
   fMirG.position.set(7.44, 1.48, Z_DIV - 0.085);
   z34Group.add(fMirG);
   addBox(1.22, 1.72, 0.035, silverFrameMat, 0, 0, 0, fMirG, false, true);
-  const fMirGlass = createRealMirror(1.02, 1.52, { color: 0xdbe3ea, textureWidth: 256, textureHeight: 256, zone: "zone34", maxDist: 6.5 });
+  const fMirGlass = createRealMirror(1.02, 1.52, { color: 0xdbe3ea, textureWidth: 320, textureHeight: 320, zone: "zone34", maxDist: 15.0 });
   fMirGlass.rotation.y = Math.PI;
   fMirGlass.position.z = -0.020;
   fMirG.add(fMirGlass);
@@ -665,7 +665,7 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
   addBox(0.018, 0.045, 0.022, chromeMat, 6.16, 0.64, 6.775, z34Group, false, false);
   addBox(0.018, 0.045, 0.022, chromeMat, 6.26, 0.64, 6.775, z34Group, false, false);
 
-  const gMir = createRealMirror(1.18, 1.38, { color: 0xe2e8ee, textureWidth: 256, textureHeight: 256, zone: "zone34", maxDist: 6.5 });
+  const gMir = createRealMirror(1.18, 1.38, { color: 0xe2e8ee, textureWidth: 320, textureHeight: 320, zone: "zone34", maxDist: 15.0 });
   gMir.rotation.y = Math.PI;
   gMir.position.set(6.21, 1.62, 7.31);
   z34Group.add(gMir);
@@ -708,7 +708,7 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
   const gDoorInit = -1.22;
   gPv.rotation.y = gDoorInit;
   const guestToiletDoor = { pivot: gPv, angle: gDoorInit, target: gDoorInit, maxAngle: -1.38, colBox: gDoorCol };
-  registerInteractable(gDoorGlass, {
+  registerInteractable(gPv, {
     id: "guest_toilet_glass_door",
     getPrompt: () => Math.abs(guestToiletDoor.target) > 0.2 ? "게스트 변기 부스 유리문 닫기" : "게스트 변기 부스 유리문 열기",
     onInteract: () => {
@@ -735,18 +735,20 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
   addBox(0.05, 0.22, 0.085, new THREE.MeshStandardMaterial({ color: 0xd8cfc2, roughness: 0.45 }), 0, 0.04, -0.22, gwCtrl);
   addBox(0.025, 0.11, 0.18, steelMat, 0, 0.06, -0.04, gwCtrl);
   const gEmer = addBox(0.028, 0.085, 0.075, steelMat, 0, 0.06, 0.12, gwCtrl);
-  addBox(0.032, 0.026, 0.036, redAlertMat, -0.008, 0.06, 0.12, gwCtrl, false, false);
+  const gEmerRed = addBox(0.032, 0.026, 0.036, redAlertMat, -0.008, 0.06, 0.12, gwCtrl, false, false);
   [-0.08, 0.09].forEach((tz) => {
     const r = new THREE.Mesh(tpRollGeom, whiteTowelMat);
     r.rotation.x = Math.PI / 2;
     r.position.set(-0.04, -0.08, tz - 0.05);
     gwCtrl.add(r);
   });
-  registerInteractable(gEmer, {
+  const gEmerMeta = {
     id: "guest_emergency_bell",
     getPrompt: () => "게스트 화장실 전화기 · 빨간 비상벨 확인",
     onInteract: () => ({ sfx: "beep", toast: "🚨 [게스트 화장실 비상벨] 프론트 응답 없음 — 현관장 우측 내벽 철제 통신·배선함을 확인해 보세요!" })
-  });
+  };
+  registerInteractable(gEmer, gEmerMeta);
+  registerInteractable(gEmerRed, gEmerMeta);
 
   // 조명
   const foyerHallLight = createVirtualPointLight(0xffcf84, 1.30, 5.2, 1.4);

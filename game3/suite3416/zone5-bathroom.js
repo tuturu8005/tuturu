@@ -181,7 +181,7 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
   mainMirG.position.set(8.31, 1.66, -1.84);
   bathGroup.add(mainMirG);
   addBox(0.045, 1.14, 2.08, blackFrameMat, 0, 0, 0, mainMirG, false, true);
-  const mainGlass = createRealMirror(1.94, 1.00, { color: 0xe2e8ee, textureWidth: 256, textureHeight: 256, zone: "zone5", maxDist: 7.0 });
+  const mainGlass = createRealMirror(1.94, 1.00, { color: 0xe2e8ee, textureWidth: 320, textureHeight: 320, zone: "zone5", maxDist: 15.0 });
   mainGlass.rotation.y = -Math.PI / 2;
   mainGlass.position.set(-0.025, 0, 0);
   mainMirG.add(mainGlass);
@@ -196,7 +196,7 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
   subMirG.position.set(8.31, 1.64, -0.37);
   bathGroup.add(subMirG);
   addBox(0.045, 1.10, 0.72, blackFrameMat, 0, 0, 0, subMirG, false, true);
-  const subGlass = createRealMirror(0.58, 0.96, { color: 0xe2e8ee, textureWidth: 256, textureHeight: 256, zone: "zone5", maxDist: 6.5 });
+  const subGlass = createRealMirror(0.58, 0.96, { color: 0xe2e8ee, textureWidth: 320, textureHeight: 320, zone: "zone5", maxDist: 15.0 });
   subGlass.rotation.y = -Math.PI / 2;
   subGlass.position.set(-0.025, 0, 0);
   subMirG.add(subGlass);
@@ -318,7 +318,7 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
     maxAngle: -1.42, // 부스 안쪽(+Z)으로 활짝 열림!
     colBox: showerDoorCol
   };
-  registerInteractable(shGlass, {
+  registerInteractable(shPv, {
     id: "bath_shower_door",
     getPrompt: () => Math.abs(showerDoor.target) > 0.2 ? "샤워·욕조 부스 유리문 닫기" : "샤워·욕조 부스 유리문 열기",
     onInteract: () => {
@@ -494,7 +494,7 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
     maxAngle: 1.42, // 안쪽(-Z)으로 개방!
     colBox: toiletDoorCol
   };
-  registerInteractable(toGlass, {
+  registerInteractable(toPv, {
     id: "bath_toilet_door",
     getPrompt: () => Math.abs(toiletDoor.target) > 0.2 ? "메인 변기 부스 유리문 닫기" : "메인 변기 부스 유리문 열기",
     onInteract: () => {
@@ -531,7 +531,7 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
   addBox(0.18, 0.11, 0.025, steelMat, -0.04, 0.06, 0, tWallG);
   // 빨간 비상벨 버튼
   const emerBtn = addBox(0.075, 0.085, 0.028, steelMat, 0.12, 0.06, 0, tWallG);
-  addBox(0.036, 0.026, 0.032, redAlertMat, 0.12, 0.06, 0.008, tWallG, false, false);
+  const emerRed = addBox(0.036, 0.026, 0.032, redAlertMat, 0.12, 0.06, 0.008, tWallG, false, false);
   // 2구 크롬 휴지걸이
   [-0.08, 0.09].forEach((tx) => {
     const r = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.10, 32), whiteTowelMat);
@@ -540,14 +540,16 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
     tWallG.add(r);
   });
 
-  registerInteractable(emerBtn, {
+  const bathEmerMeta = {
     id: "bath_emergency_bell",
     getPrompt: () => "변기 부스 전화기 · 빨간 비상벨 조사",
     onInteract: () => ({
       sfx: "beep",
       toast: "🚨 [비상벨 & 욕실 전화기] 통화 연결음 없음 — 누군가 외부 회선(ZONE 3 배선함)을 차단한 듯합니다."
     })
-  });
+  };
+  registerInteractable(emerBtn, bathEmerMeta);
+  registerInteractable(emerRed, bathEmerMeta);
 
   // ★ 천장 사각 점검구(점검 해치) & 환풍기 ★ (사진 552! 단서/침입 슬롯!)
   const hatchMesh = addBox(0.62, 0.018, 0.62, ceilMat, 7.28, H - 0.01, -3.88, bathGroup, false, false);

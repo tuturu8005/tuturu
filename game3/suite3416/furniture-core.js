@@ -429,7 +429,7 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
 
     // 전면판 + 금속 바 손잡이
     const front = addBox(0.026, heightY - 0.008, widthZ - 0.008, sbBodyMat, 0, 0, 0, dg, true, true);
-    addBox(0.016, 0.014, Math.min(0.14, widthZ * 0.30), sbBrassMat, -0.020, 0, 0, dg, false, false);
+    const frontHandle = addBox(0.016, 0.014, Math.min(0.14, widthZ * 0.30), sbBrassMat, -0.020, 0, 0, dg, false, false);
 
     // 실제 속이 빈 3D 서랍 박스 (바닥·좌우 측판·뒷판)
     const boxD = 0.46;
@@ -445,7 +445,7 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
     const st = { id, group: dg, x: closedX, targetX: closedX, isOpen: false };
     drawerStates.push(st);
 
-    registerInteractable(front, {
+    const drawerMeta = {
       id,
       getPrompt: () => st.isOpen ? `${label} 닫기` : `${label} 당겨 열기`,
       onInteract: () => {
@@ -453,7 +453,9 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
         st.targetX = st.isOpen ? closedX - 0.36 : closedX;
         return { sfx: "slide", toast: st.isOpen ? toastOpen : `🗂️ ${label}을(를) 닫았습니다.` };
       }
-    });
+    };
+    registerInteractable(front, drawerMeta);
+    registerInteractable(frontHandle, drawerMeta);
     return { dg, st };
   }
 
@@ -565,7 +567,7 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
 
   const fridgeState = { id: "sb_fridge_door", pivot: fridgePivot, openAngle: 0, targetAngle: 0, maxAngle: +1.52 };
   cabinetDoors.push(fridgeState);
-  registerInteractable(fridgeDoorMesh, {
+  registerInteractable(fridgePivot, {
     id: "sb_fridge_door",
     getPrompt: () => fridgeState.targetAngle !== 0 ? "2열 빌트인 미니 냉장고 닫기" : "2열 빌트인 미니 냉장고 열기 (우측 경첩·바깥 개방)",
     onInteract: () => {

@@ -281,7 +281,7 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
     hnd.position.set(-0.024, -0.05, sign * 0.50);
     pv.add(hnd);
 
-    registerInteractable(leaf, {
+    registerInteractable(pv, {
       id,
       getPrompt: () => `${label} 확인 (킹 침대에 가로막힘)`,
       onInteract: () => ({
