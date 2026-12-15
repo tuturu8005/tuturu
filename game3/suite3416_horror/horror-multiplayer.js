@@ -2,13 +2,14 @@ import {
   rtdb, ref, set, update, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect
 } from "./firebase-horror.js";
 
-export function createHorrorMultiplayer({ onPlayersChanged, onStateChanged, onHitReceived, onPingReceived, onPingMs }) {
+export function createHorrorMultiplayer({ onPlayersChanged, onStateChanged, onElevatorChanged, onHitReceived, onPingReceived, onPingMs }) {
   let roomCode = "";
   let myId = "";
   let myNick = "";
   let unsubs = [];
   let myPlayerRef = null;
   let roomStateRef = null;
+  let elevStateRef = null;
   let eventsRef = null;
   let lastSendAt = 0;
   let timeOffset = 0;
@@ -38,6 +39,7 @@ export function createHorrorMultiplayer({ onPlayersChanged, onStateChanged, onHi
     const playersRef = ref(rtdb, `${base}/players`);
     myPlayerRef = ref(rtdb, `${base}/players/${myId}`);
     roomStateRef = ref(rtdb, `${base}/state`);
+    elevStateRef = ref(rtdb, `${base}/elevator`);
     eventsRef = ref(rtdb, `${base}/events`);
 
     unsubs.push(onValue(ref(rtdb, ".info/serverTimeOffset"), (s) => {
@@ -76,9 +78,13 @@ export function createHorrorMultiplayer({ onPlayersChanged, onStateChanged, onHi
       if (snap.exists()) {
         roomState = { ...roomState, ...snap.val() };
       } else {
-        roomState = { phase: "LOBBY", hostId: getHostId(), seekerId: "", phaseEndsAt: 0, winner: "", round: 0 };
+        roomState = { phase: "LOBBY", hostId: getHostId(), seekerId: "", phaseEndsAt: 0, winner: "", round: 0, roundSeed: 0 };
       }
       if (onStateChanged) onStateChanged(roomState);
+    }));
+
+    unsubs.push(onValue(elevStateRef, (snap) => {
+      if (snap.exists() && onElevatorChanged) onElevatorChanged(snap.val());
     }));
 
     const joinedAt = Date.now();
@@ -145,6 +151,11 @@ export function createHorrorMultiplayer({ onPlayersChanged, onStateChanged, onHi
     set(roomStateRef, { ...roomState, ...nextState, updatedAt: Date.now() + timeOffset }).catch(() => {});
   }
 
+  function setElevatorState(nextElev) {
+    if (!elevStateRef) return;
+    set(elevStateRef, { ...nextElev, updatedAt: Date.now() + timeOffset }).catch(() => {});
+  }
+
   function sendEvent(ev) {
     if (!eventsRef) return;
     const id = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -170,6 +181,7 @@ export function createHorrorMultiplayer({ onPlayersChanged, onStateChanged, onHi
     leaveRoom,
     sendMyState,
     setRoomState,
+    setElevatorState,
     sendEvent,
     getPlayers: () => players,
     getState: () => roomState,

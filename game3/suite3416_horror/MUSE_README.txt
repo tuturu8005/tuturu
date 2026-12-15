@@ -1,37 +1,33 @@
 ====================================================================
-[AI 뮤즈(Tuturu) / 크리스티나 업로드 & game3 4번 버튼 연결 안내]
-《3416: 프로토콜 카멜레온 — MECHA CHAMELEON × HORROR RB-Y1》 v1.0
+[AI 뮤즈(Tuturu) / 크리스티나 업로드 안내 — suite3416_horror v2 (순수 UTF-8)]
+《3416: 프로토콜 카멜레온 v2 — 대혼돈 셔플 · 실시간 공용 엘베 · 하드코어 술래》
 ====================================================================
 
-1. 폴더 업로드 위치 (기존 game3/suite3416/ 절대 건드리지 않음!)
-   - 이 ZIP 안의 `suite3416_horror/` 폴더 전체(8개 순수 UTF-8 텍스트 파일, 바이너리 0개)를
-     저장소(`tuturu8005/tuturu`)의 `game3/suite3416_horror/` 경로에 신규 업로드해 주세요.
-   - `suite3416_horror/`는 옆 폴더 `../suite3416/`의 3D 맵·텍스처 모듈을 ES Module 상대경로로
-     직접 재사용하므로 중복 2.5MB 파일 없이 초경량(~45KB)으로 즉시 동작합니다.
+1. 업로드 위치 (기존 game3/suite3416_horror/ 덮어쓰기 · game3/index.html 4번 버튼 유지!)
+   - 이 ZIP 안의 `suite3416_horror/` 폴더 전체(11개 순수 UTF-8 텍스트 파일, 바이너리 0개)를
+     저장소(`tuturu8005/tuturu`)의 `game3/suite3416_horror/` 경로에 그대로 덮어쓰기 업로드해 주세요.
+   - 기존 `game3/suite3416/`(3번 둘러보기) 및 `game3/index.html`은 건드리지 않습니다.
 
-2. `game3/index.html` 4번 메뉴 버튼 추가
-   - 기존 1(로또) · 2(소개팅) · 3(3416 둘러보기: `./suite3416/index.html`)은 그대로 유지하고,
-     4번 버튼 링크를 `./suite3416_horror/index.html`로 추가해 주세요.
-   - 버튼 추천 라벨: `4. 🦎 3416 호러 카멜레온 (멀티/AI)`
+2. v2 3대 핵심 추가 구현 내역
+   - [신규 1 · 매판 완전 랜덤 오브젝트 대혼돈 셔플 (`horror-props-chaos.js`)]
+     · 매 라운드 새 `roundSeed`(멀티 전원 동일 시드 동기화!)로 기존 방 소품(clutter) 28% 랜덤 제거·회전·위치 흔들기
+     · 34F(스위트 1~5 + 77m 복도 + 3418 화물실 + 34F 엘베홀) 48개 + 1F(엘베홀 + 73m 그랜드 로비) 34개 =
+       총 82개 랜덤 변신 소품 더미(10종 전부, 군집·크기·각도 랜덤) 매판 새롭게 배치!
+   - [신규 2 · 34F ↔ 1F 실시간 공유 엘리베이터 (`horror-elevator.js`, `horror-multiplayer.js`)]
+     · ZONE 7(1F 그랜드 로비)까지 암전 공포 무대로 통합 확장!
+     · 싱가포르 RTDB(`rooms/chameleon_3416/<코드>/elevator`)로 모든 플레이어가 **단 1대의 실제 엘리베이터 카**를 공유
+     · 외부 호출(`[E]`), 내부 층 선택(`1F/34F`), 급할 때 문 쾅 닫기(`▶|◀ 닫기` / `C`) 지원
+     · 문이 열릴 때 안에 타고 있던 술래·생존자가 정면으로 마주치거나, 둘이 같이 갇혀 6.2초 내려가는 공포/코믹 연출!
+     · 솔로 생존 모드에서도 AI 공포 RB-Y1이 실제로 엘리베이터를 호출·탑승해 1F/34F를 오가며 추적!
+   - [신규 3 · 하드코어 술래 난이도 전면 리밸런스 (`main-horror.js`)]
+     · v1에서 너무 쉬웠던 술래(스캔 9.5m 월핵·헛스윙 -6HP 무경직)를 진짜 어려운 프롭헌트 난이도로 전면 상향:
+       - 헛스윙 페널티: **`-15 HP` + `1.8초 서보 과열 경직(이속 35%·공격 불가)`**
+       - 헛스윙으로 HP 0 도달 시: **`4.0초 강제 재부팅(시야 차단 + 이동 불가)`** 후 HP 60 복구
+       - 공격 판정 축소: 사거리 `2.35m → 1.95m`, 전방 각도 `138° → 102°`, 쿨타임 `1.15s → 1.45s`
+       - 적외선 스캔(`R`) 대폭 너프: 쿨타임 `13s → 24s`, 반경 `9.5m → 6.5m`, **정확한 개수/월핵 제거 + 미끼 소품 1~2개 가짜 글리치(False-Positive)** 포함!
+       - 생존자 자동 핑 주기: `24s → 36s` 완화 (같은 층 16.5m 이내만 감지)
 
-3. 신규 Firebase Realtime Database 연결 내역 (`firebase-horror.js`)
-   - 프로젝트 ID: `suite3416-horror` (기존 낚시 서버와 완전 분리)
-   - 리전: `asia-southeast1` (싱가포르)
-   - 경로: `rooms/chameleon_3416/<방코드>/{players, state, events}`
-   - `onDisconnect().remove()` 유령 캐릭터 자동 제거 + 55ms(18~20Hz) 예측 보간 동기화
-
-4. 플레이 모드 (3종 전부 즉시 플레이 가능!)
-   - 🌐 실시간 멀티 방 (방 코드 기본 `3416`, 2명 이상 방장 시작 · 잡히면 감염 미니 RB-Y1 합류!)
-   - 🦎 솔로 생존 (AI 공포 RB-Y1이 3416호·34층 복도·3418 화물실 순찰·추격!)
-   - 🤖 솔로 술래 (내가 공포 RB-Y1이 되어 AI 카멜레온 4명 사냥!)
-
-5. 파일 목록 (8개, 모두 순수 UTF-8 텍스트)
-   - suite3416_horror/index.html
-   - suite3416_horror/style.css
-   - suite3416_horror/firebase-horror.js
-   - suite3416_horror/horror-audio.js
-   - suite3416_horror/horror-entities.js
-   - suite3416_horror/horror-ai.js
-   - suite3416_horror/horror-multiplayer.js
-   - suite3416_horror/main-horror.js
-   - suite3416_horror/MUSE_README.txt
+3. 파일 목록 (11개, 모두 순수 UTF-8 텍스트)
+   - suite3416_horror/index.html, style.css, firebase-horror.js, horror-audio.js,
+     horror-entities.js, horror-props-chaos.js, horror-elevator.js, horror-ai.js,
+     horror-multiplayer.js, main-horror.js, MUSE_README.txt

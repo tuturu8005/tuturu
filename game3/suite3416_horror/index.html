@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>3416: 프로토콜 카멜레온 — MECHA CHAMELEON × HORROR RB-Y1</title>
+  <title>3416: 프로토콜 카멜레온 v2 — MECHA CHAMELEON × HORROR RB-Y1</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
@@ -27,9 +27,9 @@
     <!-- 메인 로비 / 모드 선택 / 멀티 대기실 오버레이 -->
     <div id="lobby-overlay" class="overlay hidden">
       <div class="card lobby-card">
-        <div class="kicker">LOTTE 34F BLACKOUT · SINGAPORE RTDB LIVE</div>
+        <div class="kicker">34F ↔ 1F REAL-TIME ELEVATOR · CHAOS PROP SHUFFLE · RTDB LIVE</div>
         <h2>🦎 메챠카멜레온 × 🤖 공포 RB-Y1</h2>
-        <p class="desc">정전된 3416호와 34층 복도에서 소품으로 변신해 살아남거나,<br/>피 묻은 공포 개조 <b>RB-Y1</b>이 되어 가짜 물건을 사냥하세요.</p>
+        <p class="desc">매판 <b>82개 오브젝트 완전 랜덤 셔플</b> + <b>실시간 공용 엘리베이터(34F↔1F)</b>!<br/>하드코어 공포 <b>RB-Y1</b>(헛스윙 경직·과열)의 눈을 피해 살아남으세요.</p>
 
         <div class="form-row">
           <input id="inp-nick" type="text" maxlength="12" placeholder="닉네임 (예: 도헌)" />
@@ -57,7 +57,7 @@
 
         <div class="lobby-foot">
           <a href="../index.html" class="back-link">← 게임3 메인 메뉴로</a>
-          <span>PC: WASD · 마우스 · 1~0 변신 · F 잠금 · E 문 · R 스캔</span>
+          <span>PC: WASD · 1~0 변신 · F 잠금 · E 문/엘베 · C 엘베닫기 · R 스캔</span>
         </div>
       </div>
     </div>
@@ -69,6 +69,16 @@
         <h2>👁️ 적외선 광학 센서 예열 중</h2>
         <p id="blindfold-sec" class="blind-sec">25초 후 사냥 개시...</p>
         <p class="desc">생존자들이 3416호와 34층 복도에 소품으로 위장하고 있습니다.</p>
+      </div>
+    </div>
+
+    <!-- 술래 과열 강제 재부팅 블라인드 (헛스윙 HP 0 페널티!) -->
+    <div id="reboot-overlay" class="overlay blindfold hidden">
+      <div class="card blind-card">
+        <div class="kicker">SERVO OVERHEAT — CRITICAL FAILURE</div>
+        <h2>⚡ 시스템 강제 재부팅</h2>
+        <p id="reboot-sec" class="blind-sec">서보 과열 재부팅 중... 4.0s</p>
+        <p class="desc">무리한 헛스윙으로 서보가 과열되었습니다! 시야가 잠시 차단됩니다.</p>
       </div>
     </div>
 
@@ -103,6 +113,16 @@
         <button id="btn-mute" class="pill" title="소리 켜기/끄기">🔊</button>
       </div>
     </header>
+
+    <!-- 실시간 공용 엘리베이터 상태 바 & 탑승 중 즉시 제어 -->
+    <div id="elev-status-bar" class="elev-status-bar">
+      <span id="elev-status-text">🛗 공용 엘베 34F 대기</span>
+      <div id="elev-cabin-controls" class="elev-cab-btns hidden">
+        <button id="btn-elev-go" class="ebtn go">▼ 1F 이동</button>
+        <button id="btn-elev-close" class="ebtn close">▶|◀ 닫기</button>
+        <button id="btn-elev-open" class="ebtn open">◀|▶ 열기</button>
+      </div>
+    </div>
 
     <!-- 중앙 조준점 & 토스트 -->
     <div id="crosshair">+</div>

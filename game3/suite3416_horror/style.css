@@ -137,3 +137,22 @@ h2 { font-size: 20px; color: #fff1f2; margin-bottom: 8px; }
 .prop-btn span { font-size: 18px; }
 .prop-btn small { font-size: 10px; font-weight: 700; }
 .prop-btn.on { background: #450a0a; border-color: #ef4444; color: #fecaca; }
+
+/* ★ v2 실시간 공용 엘리베이터 상단 바 & 탑승 즉시 제어 ★ */
+.elev-status-bar {
+  position: fixed; top: 58px; left: 50%; transform: translateX(-50%); z-index: 26;
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;
+  padding: 5px 12px; border-radius: 999px;
+  background: rgba(15, 8, 10, 0.86); border: 1px solid rgba(251, 191, 36, 0.55);
+  color: #fde68a; font-size: 11.5px; font-weight: 800; pointer-events: auto;
+  max-width: 94vw;
+}
+.elev-cab-btns { display: flex; gap: 5px; }
+.ebtn {
+  padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; cursor: pointer;
+  border: 1px solid rgba(255,255,255,0.22); background: #261417; color: #fff;
+}
+.ebtn.go { background: #b91c1c; border-color: #f87171; }
+.ebtn.close { background: #78350f; border-color: #fbbf24; color: #fde68a; }
+.ebtn.open { background: #0c4a6e; border-color: #38bdf8; color: #bae6fd; }
+.toast { top: 96px; }
