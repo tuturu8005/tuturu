@@ -438,14 +438,18 @@ export function createInteractionManager({ scene, camera, shell, core, zone2, zo
     if (btnElevOpen) {
       btnElevOpen.onclick = () => {
         sfx.play("chime");
+        const m = document.getElementById("modal-elevator");
+        if (m) m.classList.add("hidden");
         if (onDoorOpen) onDoorOpen();
-        showToast("◀|▶ 엘리베이터 문을 엽니다 (6.5초 후 자동 닫힘).");
+        showToast("◀|▶ 엘리베이터 문을 엽니다 (7초 후 자동 닫힘).");
       };
     }
     const btnElevClose = document.getElementById("btn-elev-close");
     if (btnElevClose) {
       btnElevClose.onclick = () => {
         sfx.play("click");
+        const m = document.getElementById("modal-elevator");
+        if (m) m.classList.add("hidden");
         if (onDoorClose) onDoorClose();
         showToast("▶|◀ 엘리베이터 문을 닫습니다.");
       };
@@ -691,8 +695,8 @@ export function createInteractionManager({ scene, camera, shell, core, zone2, zo
       }
 
       const diff = ed.target - ed.open;
-      if (Math.abs(diff) > 0.002) {
-        ed.open += diff * Math.min(1, dt * 3.6);
+      if (Math.abs(diff) > 0.001) {
+        ed.open = Math.abs(diff) < 0.008 ? ed.target : ed.open + diff * Math.min(1, dt * 5.0);
         const vis = Math.max(0.06, 1.0 - ed.open);
         const curW = ed.leafW * vis;
         ed.lMesh.scale.x = vis;

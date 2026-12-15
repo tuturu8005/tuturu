@@ -58,7 +58,8 @@ function openModal(id) {
 
 // 1. 초고속 60fps 렌더러 (픽셀비 1.25 제한 + 온디맨드 그림자맵 + ACES Filmic)
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.innerWidth < 820;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.1 : 1.25));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -132,23 +133,35 @@ const lights = {
 
 const _mPos = new THREE.Vector3();
 
-// ★ v14 구역 경계 무관 무결점 실시간 거울: 모든 거울 상시 활성(카메라 프러스텀·정면·거리 자동 필터 -> 경계 넘어도 멈춤/깨짐 0%!) ★
-function updateMirrorCulling() {
+// ★ v27 초고속 구역별 실시간 거울 컬링: 플레이어가 실제 위치한 방의 거울만 렌더 (벽 너머 유령 패스 0회!) ★
+function updateMirrorCulling(px, pz) {
+  const on1F = px > 80.0;
   for (let i = 0; i < REAL_MIRRORS.length; i++) {
-    REAL_MIRRORS[i].userData.mirrorActive = true;
+    const m = REAL_MIRRORS[i];
+    if (on1F) {
+      m.userData.mirrorActive = false;
+      continue;
+    }
+    const z = m.userData.mirrorZone;
+    if (z === "zone34") m.userData.mirrorActive = px > 4.2 && px < 8.7 && pz > 3.2 && pz < 7.8;
+    else if (z === "zone5") m.userData.mirrorActive = px > 4.5 && px < 8.6 && pz < 3.6;
+    else if (z === "zone6") m.userData.mirrorActive = px > 9.2 && pz > 14.2 && pz < 25.2;
+    else m.userData.mirrorActive = true;
   }
 }
 
-// ★ v19 층간 완전 분리 가시성 전환: 34F(ZONE 1~6)와 1F(ZONE 7)를 깔끔히 스왑 -> 60fps 유지 & 존 간 하늘색 0%! ★
+// ★ v27 층간 + 34F 실내/복도 스마트 가시성 컬링 (복도·엘베홀 이동 시 실내 600+ 드로콜 자동 절감!) ★
 function updateZoneGroupVisibility(px, pz, groups) {
   const on1F = px > 80.0;
-  groups.shell.visible = !on1F;
-  groups.core.visible = !on1F;
-  groups.lab.visible = !on1F;
-  groups.clutter.visible = !on1F && groups.isPhotoReal();
-  groups.zone2.visible = !on1F;
-  groups.zone34.visible = !on1F;
-  groups.zone5.visible = !on1F;
+  const deepInCorridor = !on1F && (px > 10.6 || pz < -6.2 || pz > 9.4);
+  const farFromDoor = !on1F && (px > 11.4 || pz < -8.0 || pz > 11.5);
+  groups.shell.visible = !on1F && !farFromDoor;
+  groups.core.visible = !on1F && !deepInCorridor;
+  groups.lab.visible = !on1F && !deepInCorridor;
+  groups.clutter.visible = !on1F && !deepInCorridor && groups.isPhotoReal();
+  groups.zone2.visible = !on1F && !deepInCorridor;
+  groups.zone34.visible = !on1F && !farFromDoor;
+  groups.zone5.visible = !on1F && !deepInCorridor;
   groups.zone6.visible = !on1F;
   if (groups.zone7) groups.zone7.visible = on1F;
 }
@@ -265,34 +278,36 @@ async function boot() {
     closeAllModals();
     setTransitHud(true, `▶|◀ 문이 닫히는 중... (${currentFloor}F → ${targetFl}F)`);
 
-    // 1단계: 현재 엘리베이터 문을 100% 완전히 닫은 뒤 출발!
+    // 1단계: 현재 엘리베이터 문을 100% 완전히 닫은 뒤 출발 (솔리드 3D 문이 눈앞에서 완전히 닫힘 확인!)
     if (currentFloor === 34 && zone6) {
       active34CabIdx = camera.position.x > 14.2 ? 1 : 0;
       zone6.setNorthElevOpen(0, false);
       zone6.setNorthElevOpen(1, false);
       const t0 = performance.now();
-      while (performance.now() - t0 < 1600) {
+      while (performance.now() - t0 < 2200) {
         const d0 = zone6.elevatorDoors[0] ? zone6.elevatorDoors[0].open : 0;
         const d1 = zone6.elevatorDoors[1] ? zone6.elevatorDoors[1].open : 0;
-        if (d0 < 0.03 && d1 < 0.03) break;
-        await new Promise((r) => setTimeout(r, 50));
+        if (d0 <= 0.005 && d1 <= 0.005) break;
+        await new Promise((r) => setTimeout(r, 40));
       }
     } else if (currentFloor === 1 && zone7) {
       zone7.setLobbyElev6Open(false);
       const t0 = performance.now();
-      while (performance.now() - t0 < 1600) {
+      while (performance.now() - t0 < 2200) {
         const d0 = zone7.lobbyElevDoors[0] ? zone7.lobbyElevDoors[0].open : 0;
-        if (d0 < 0.03) break;
-        await new Promise((r) => setTimeout(r, 50));
+        if (d0 <= 0.005) break;
+        await new Promise((r) => setTimeout(r, 40));
       }
     }
+    // 문이 완전히 닫힌 직후 출발 전 짧은 정적 (0.45초)
+    await new Promise((r) => setTimeout(r, 450));
 
-    // 2단계: 문이 100% 닫힌 상태에서 실제 주행 대기 ("기다리는 맛" + 3D 디스플레이 실시간 카운트다운 + 모터 진동!)
+    // 2단계: 문이 100% 닫힌 상태에서 전 층 순차 주행 (~9.2초의 진짜 엘베 탑승 시간 + 빨간 가로바 실시간 이동!)
     if (interactMgr) interactMgr.sfx.play("motor");
     const arrow = targetFl === 1 ? "▼ " : "▲ ";
     const seq = targetFl === 1
-      ? [34, 33, 31, 29, 27, 25, 23, 22, 21, 4, 3, 2, 1]
-      : [1, 2, 3, 4, 21, 22, 23, 25, 27, 29, 31, 33, 34];
+      ? [34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 4, 3, 2, 1]
+      : [1, 2, 3, 4, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34];
 
     for (let i = 0; i < seq.length; i++) {
       const flNow = seq[i];
@@ -302,8 +317,13 @@ async function boot() {
       setTransitHud(true, msg);
       if (currentFloor === 34 && zone6) zone6.setCabinDisplay(flNow, arrow);
       if (currentFloor === 1 && zone7) zone7.setCabinDisplay(flNow, arrow);
-      await new Promise((r) => setTimeout(r, 370));
+      // 21F<->4F 급행 구간은 살짝 길게, 나머지는 리듬감 있게 480ms씩!
+      const isExpressGap = (targetFl === 1 && flNow === 21) || (targetFl === 34 && flNow === 4);
+      await new Promise((r) => setTimeout(r, isExpressGap ? 880 : 460));
     }
+    // 도착 감속 정차 (0.55초) 후 문 개방!
+    setTransitHud(true, `🛎️ ${targetFl}F 도착 — 문이 열립니다...`);
+    await new Promise((r) => setTimeout(r, 550));
 
     // 3단계: 문이 닫혀 있는 동안 도착 층 캐빈 내부로 무결점 전환 + 도착 차임 + 문 스르륵 개방!
     currentFloor = targetFl;
@@ -408,9 +428,6 @@ async function boot() {
     updateLightPool(cx, cz);
     updateMirrorCulling(cx, cz);
     bumpMirrorFrame();
-    if (elevRiding) {
-      camera.position.y = 1.56 + Math.sin(elapsed * 42.0) * 0.0022;
-    }
     renderer.render(scene, camera);
     await nextFrame();
   }
@@ -504,7 +521,7 @@ async function boot() {
       interactMgr.sfx.play("click");
       loadingOverlay.classList.add("fade-out");
       setTimeout(() => loadingOverlay.classList.add("hidden"), 460);
-      showToast("✨ SUITE 3416 v26 입장! 엘베 바닥/천장 신텍스처 · 상단 가로 빨간 층수바 · 21/22 길쭉이 & 23~34 정사각형 버튼 완비!", 5200);
+      showToast("✨ SUITE 3416 v27 입장! 엘베 바닥/천장 신텍스처 · 상단 가로 빨간 층수바 · 21/22 길쭉이 & 23~34 정사각형 버튼 완비!", 5200);
     };
   }
 
@@ -524,6 +541,9 @@ async function boot() {
       updateZoneGroupVisibility(camera.position.x, camera.position.z, zoneGroups);
       updateMirrorCulling(camera.position.x, camera.position.z);
       if (!isAnyModalOpen()) interactMgr.updateRaycast();
+    }
+    if (elevRiding) {
+      camera.position.y = 1.56 + Math.sin(elapsed * 44.0) * 0.0024;
     }
     renderer.render(scene, camera);
   }

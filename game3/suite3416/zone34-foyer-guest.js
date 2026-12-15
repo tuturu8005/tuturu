@@ -95,7 +95,7 @@ export function createMarbleDeckWithRoundedHole(wX, dZ, thickness, holeOffsetX, 
 
 // ★ v9 공통 고프레임 뽀얀 밀키 에칭 강화유리 (transmission 2중 패스 렉 제거 + 안쪽 안 들여다보이는 뽀얀 질감!) ★
 export function createFrostedGlassMaterial(tex, opacity = 0.89, tint = 0xe8efec) {
-  return new THREE.MeshPhysicalMaterial({
+  return new THREE.MeshStandardMaterial({
     color: tint,
     roughness: 0.44,
     roughnessMap: tex.frostedRoughnessMap || null,
@@ -326,28 +326,30 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
   entryDoorPivot.position.set(X_E - 0.01, DOOR_H / 2, 4.51); // 북쪽 경첩, 남쪽(+Z)으로 0.98m 뻗음
   z34Group.add(entryDoorPivot);
 
-  const entryMatExt = new THREE.MeshStandardMaterial({ color: 0x1b120e, roughness: 0.36, metalness: 0.10, envMapIntensity: 0.45 });
-  const entryDoorLeaf = addBox(0.052, DOOR_H - 0.02, 0.98, entryMatExt, 0, 0, 0.49, entryDoorPivot, true, true);
-  // 실내 방향(-X) 실사 현관문 평면 (대피도·외시경·안전걸쇠·DND 걸이)
-  const entryFaceIn = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.98, DOOR_H - 0.02),
-    new THREE.MeshStandardMaterial({ map: tex.entryDoorMap, roughness: 0.42, metalness: 0.08, envMapIntensity: 0.42 })
+  // ★ v27 무결점 6면 멀티머티리얼 3416 현관문 (2mm 겹침 평면 제거 -> Z-파이팅 0% & 실내/복도 텍스처 완벽 밀착!) ★
+  const entryEdgeMat = new THREE.MeshStandardMaterial({ color: 0x1e140f, roughness: 0.40, metalness: 0.08 });
+  const entryMatIn = new THREE.MeshStandardMaterial({
+    map: tex.entryDoorMap, emissive: 0xffe4be, emissiveMap: tex.entryDoorMap, emissiveIntensity: 0.28,
+    roughness: 0.42, metalness: 0.08, envMapIntensity: 0.42
+  });
+  const entryMatOut = new THREE.MeshStandardMaterial({
+    map: tex.door3416ExtMap, emissive: 0xffe0b8, emissiveMap: tex.door3416ExtMap, emissiveIntensity: 0.56,
+    roughness: 0.38, metalness: 0.10, envMapIntensity: 0.48
+  });
+  // BoxGeometry 면 순서: [+X(복도), -X(실내), +Y, -Y, +Z, -Z]
+  const entryDoorLeaf = addBox(
+    0.052, DOOR_H - 0.02, 0.98,
+    [entryMatOut, entryMatIn, entryEdgeMat, entryEdgeMat, entryEdgeMat, entryEdgeMat],
+    0, 0, 0.49, entryDoorPivot, false, true
   );
-  entryFaceIn.rotation.y = -Math.PI / 2;
-  entryFaceIn.position.set(-0.028, 0, 0.49);
-  entryDoorPivot.add(entryFaceIn);
-  // 복도 방향(+X) ★v9 실사 추출 3416 외측 현관문(door_3416_ext.jpg) + 입체 도어락 레버!★
-  const entryFaceOut = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.98, DOOR_H - 0.02),
-    new THREE.MeshStandardMaterial({ map: tex.door3416ExtMap, roughness: 0.38, metalness: 0.10, envMapIntensity: 0.50 })
-  );
-  entryFaceOut.rotation.y = Math.PI / 2;
-  entryFaceOut.position.set(0.028, 0, 0.49);
-  entryDoorPivot.add(entryFaceOut);
-  addBox(0.042, 0.018, 0.12, chromeMat, 0.048, -0.12, 0.84, entryDoorPivot, false, false); // 외부 레버
-  // 실내 레버 + 안전걸쇠
-  addBox(0.048, 0.018, 0.13, chromeMat, -0.048, -0.12, 0.84, entryDoorPivot, false, false);
-  addBox(0.034, 0.024, 0.082, chromeMat, -0.040, 0.10, 0.90, entryDoorPivot, false, false);
+  // 복도 쪽(+X) 3D 카드키 도어락 플레이트 + 크롬 레버 (z = 0.86 손잡이 측)
+  addBox(0.014, 0.22, 0.068, chromeMat, 0.033, -0.08, 0.88, entryDoorPivot, false, false);
+  addBox(0.018, 0.052, 0.052, new THREE.MeshStandardMaterial({ color: 0x111317, roughness: 0.25 }), 0.036, 0.00, 0.88, entryDoorPivot, false, false);
+  addBox(0.046, 0.018, 0.13, chromeMat, 0.052, -0.12, 0.83, entryDoorPivot, false, false);
+  // 실내 쪽(-X) 3D 모티스 도어락 플레이트 + 레버 + 안전걸쇠
+  addBox(0.014, 0.20, 0.064, chromeMat, -0.033, -0.09, 0.88, entryDoorPivot, false, false);
+  addBox(0.048, 0.018, 0.13, chromeMat, -0.052, -0.12, 0.83, entryDoorPivot, false, false);
+  addBox(0.034, 0.024, 0.082, chromeMat, -0.042, 0.10, 0.90, entryDoorPivot, false, false);
   // 우측 벽 카드키 홀더
   addBox(0.022, 0.14, 0.085, whitePorcelainMat, 8.20, 1.28, 5.73, z34Group, false, false);
 

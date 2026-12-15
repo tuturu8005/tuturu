@@ -15,8 +15,9 @@ const _virtualCamera = new THREE.PerspectiveCamera();
 
 export const REAL_MIRRORS = [];
 
+let _mirrorTick = 0;
 export function bumpMirrorFrame() {
-  // 하위호환 유지 (v14에서는 화면에 보이는 거울을 매 프레임 즉시 갱신해 멈춤/깨짐 0%!)
+  _mirrorTick++;
 }
 
 export function createRealMirror(width, height, options = {}) {
@@ -30,10 +31,12 @@ export function createRealMirror(width, height, options = {}) {
   } = options;
 
   const geometry = new THREE.PlaneGeometry(width, height);
-  const renderTarget = new THREE.WebGLRenderTarget(textureWidth, textureHeight, {
+  const rw = Math.min(textureWidth, 256);
+  const rh = Math.min(textureHeight, 256);
+  const renderTarget = new THREE.WebGLRenderTarget(rw, rh, {
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
-    type: THREE.HalfFloatType,
+    type: THREE.UnsignedByteType,
     depthBuffer: true,
     stencilBuffer: false
   });
@@ -74,8 +77,12 @@ export function createRealMirror(width, height, options = {}) {
 
   // Three.js는 카메라 프러스텀(화면 안)에 들어온 거울에 대해서만 onBeforeRender를 호출함!
   // -> 정면 + 거리 내면 구역 경계와 무관하게 매 프레임 즉시 갱신되어 멈춤/깨짐/왜곡 0%!
+  mesh.userData.mirrorRenderedOnce = false;
   mesh.onBeforeRender = function (renderer, scene, camera) {
     if (!mesh.userData.mirrorActive || renderer.userData?.isRenderingMirror) return;
+    // ★ v27 최적화: 첫 렌더 후에는 2프레임당 1회(30Hz) 반사 갱신 -> 메인 60fps 유지 & 거울 GPU 부하 50% 절감! ★
+    if (mesh.userData.mirrorRenderedOnce && (_mirrorTick & 1) !== 0) return;
+    mesh.userData.mirrorRenderedOnce = true;
 
     _reflectorWorldPosition.setFromMatrixPosition(mesh.matrixWorld);
     _cameraWorldPosition.setFromMatrixPosition(camera.matrixWorld);

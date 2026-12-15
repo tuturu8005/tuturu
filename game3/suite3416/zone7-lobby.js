@@ -219,10 +219,7 @@ function make1FGroundDuskHorizonTex() {
 const ELEV_RED_FLOORS = ["B1", "1", "2", "3", "4", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "36", "37", "38"];
 
 // ★ v25 엘베 앞 벽 맨 위 가로 빨간색 층수 표시바 (B1 1 2 3 4 21 22 23 24 ... 34 36 37 38 전부 빨간색!) ★
-function makeOverheadRedFloorBarTex(activeFloor = 34, dirArrow = "") {
-  const c = document.createElement("canvas");
-  c.width = 1024;
-  c.height = 96;
+function drawOverheadRedFloorBar(c, activeFloor = 34, dirArrow = "") {
   const ctx = c.getContext("2d");
   // 다크 브론즈/블랙 트랜섬 인디케이터 바
   const bg = ctx.createLinearGradient(0, 0, 0, 96);
@@ -281,16 +278,21 @@ function makeOverheadRedFloorBarTex(activeFloor = 34, dirArrow = "") {
   });
   ctx.shadowBlur = 0;
 
+}
+
+function makeOverheadRedFloorBarTex(activeFloor = 34, dirArrow = "") {
+  const c = document.createElement("canvas");
+  c.width = 1024;
+  c.height = 96;
+  drawOverheadRedFloorBar(c, activeFloor, dirArrow);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.userData = { canvas: c };
   return t;
 }
 
 // ★ v25 좌·우 동일 조작 버튼 패널 (38·37·36 가로 길쭉이 / 23~34 순서대로 1:1 정사각형 2열 / 22·21·4·3·2·1·B1 가로 길쭉이 / 하단 정사각형 열기·닫기!) ★
-function makeInteriorButtonPanelTex(floorNum = 34) {
-  const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 960;
+function drawInteriorButtonPanel(c, floorNum = 34) {
   const ctx = c.getContext("2d");
   const grad = ctx.createLinearGradient(0, 0, 256, c.height);
   grad.addColorStop(0, "#473726");
@@ -396,8 +398,16 @@ function makeInteriorButtonPanelTex(floorNum = 34) {
     ctx.fillText(sub, bx + sqSize / 2, y + 46);
   });
 
+}
+
+function makeInteriorButtonPanelTex(floorNum = 34) {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 960;
+  drawInteriorButtonPanel(c, floorNum);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.userData = { canvas: c };
   return t;
 }
 
@@ -440,8 +450,8 @@ export function buildLotteElevatorCabin(parent, tex, options = {}) {
   });
   const stainedGlassMat = new THREE.MeshBasicMaterial({ map: tex.elevCeilMap, side: THREE.DoubleSide });
   const warmCoveMat = new THREE.MeshBasicMaterial({ color: 0xfff0c8 });
-  const mirrorBackMat = new THREE.MeshPhysicalMaterial({
-    color: 0xcbd5e1, emissive: 0x2a3444, emissiveIntensity: 0.35, roughness: 0.04, metalness: 0.96, clearcoat: 1.0
+  const mirrorBackMat = new THREE.MeshStandardMaterial({
+    color: 0xcbd5e1, emissive: 0x2a3444, emissiveIntensity: 0.35, roughness: 0.06, metalness: 0.95
   });
   const darkBaseMat = new THREE.MeshStandardMaterial({ color: 0x161210, roughness: 0.4 });
 
@@ -540,17 +550,18 @@ export function buildLotteElevatorCabin(parent, tex, options = {}) {
   frontRightPanel.position.set(-width / 2 + retW / 2, 1.34, depth / 2 - 0.074);
   g.add(frontRightPanel);
 
-  // 실시간 3D 상단 가로 빨간색 층수바 & 좌·우 버튼 패널 동기 갱신 함수!
+  // ★ v27 무할당(Zero-GC) 인플레이스 3D 상단 가로 빨간색 층수바 & 좌·우 버튼 패널 동기 갱신! ★
   g.userData.setCabinDisplay = (flNum, arrowStr = "") => {
-    const nextBar = makeOverheadRedFloorBarTex(flNum, arrowStr);
-    if (overheadFaceMat.map) overheadFaceMat.map.dispose();
-    overheadFaceMat.map = nextBar;
-    overheadFaceMat.needsUpdate = true;
-
-    const nextPan = makeInteriorButtonPanelTex(flNum);
-    if (sharedPanelFaceMat.map) sharedPanelFaceMat.map.dispose();
-    sharedPanelFaceMat.map = nextPan;
-    sharedPanelFaceMat.needsUpdate = true;
+    const barTex = overheadFaceMat.map;
+    if (barTex && barTex.userData && barTex.userData.canvas) {
+      drawOverheadRedFloorBar(barTex.userData.canvas, flNum, arrowStr);
+      barTex.needsUpdate = true;
+    }
+    const panTex = sharedPanelFaceMat.map;
+    if (panTex && panTex.userData && panTex.userData.canvas) {
+      drawInteriorButtonPanel(panTex.userData.canvas, flNum);
+      panTex.needsUpdate = true;
+    }
   };
 
   if (registerInteractable && onOpenPanel) {
@@ -567,18 +578,19 @@ export function buildLotteElevatorCabin(parent, tex, options = {}) {
     registerInteractable(frontLeftPanel, panelMeta);
     registerInteractable(frontRightPanel, panelMeta);
 
-    // ★ 좌/우 조작반 하단 물리 3D [◀|▶ 열기] & [▶|◀ 닫기] 전용 히트 버튼! ★
-    const btnHitMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.0, depthWrite: false });
+    // ★ v27 좌/우 조작반 하단 물리 3D 돌출 [◀|▶ 열기] & [▶|◀ 닫기] 버튼 (y=0.945 정확 정렬, 1.4cm 돌출 -> 34F/1F 100% 클릭!) ★
+    const openCapMat = new THREE.MeshStandardMaterial({ color: 0x0c4a6e, emissive: 0x38bdf8, emissiveIntensity: 0.35, roughness: 0.3, metalness: 0.6 });
+    const closeCapMat = new THREE.MeshStandardMaterial({ color: 0x451a03, emissive: 0xfbbf24, emissiveIntensity: 0.35, roughness: 0.3, metalness: 0.6 });
     [
-      { px: width / 2 - retW / 2, py: 0.90, tag: "l" },
-      { px: -width / 2 + retW / 2, py: 0.90, tag: "r" }
+      { px: width / 2 - retW / 2, py: 0.945, tag: "l" },
+      { px: -width / 2 + retW / 2, py: 0.945, tag: "r" }
     ].forEach(({ px, py, tag }) => {
-      const openBtn3D = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.075, 0.030), btnHitMat);
-      openBtn3D.position.set(px + 0.065, py, depth / 2 - 0.080); // 카메라 기준 왼쪽(◀|▶ 열기)
+      const openBtn3D = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.082, 0.022), openCapMat);
+      openBtn3D.position.set(px + 0.056, py, depth / 2 - 0.095); // 카메라 기준 왼쪽(◀|▶ 열기)
       g.add(openBtn3D);
 
-      const closeBtn3D = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.075, 0.030), btnHitMat);
-      closeBtn3D.position.set(px - 0.065, py, depth / 2 - 0.080); // 카메라 기준 오른쪽(▶|◀ 닫기)
+      const closeBtn3D = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.082, 0.022), closeCapMat);
+      closeBtn3D.position.set(px - 0.056, py, depth / 2 - 0.095); // 카메라 기준 오른쪽(▶|◀ 닫기)
       g.add(closeBtn3D);
 
       if (onDoorOpen) {
@@ -587,7 +599,7 @@ export function buildLotteElevatorCabin(parent, tex, options = {}) {
           getPrompt: () => "◀|▶ 엘리베이터 문 열기 (OPEN)",
           onInteract: () => {
             onDoorOpen(currentFloor);
-            return { sfx: "chime", toast: "◀|▶ 엘리베이터 문을 엽니다." };
+            return { sfx: "chime", toast: "◀|▶ 엘리베이터 문을 엽니다 (7초 후 자동 닫힘)." };
           }
         });
       }
@@ -668,9 +680,9 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
   lobbyFloorTex.wrapS = lobbyFloorTex.wrapT = THREE.RepeatWrapping;
   lobbyFloorTex.repeat.set(1, 1);
   lobbyFloorTex.needsUpdate = true;
-  const lobbyMarbleMat = new THREE.MeshPhysicalMaterial({
+  const lobbyMarbleMat = new THREE.MeshStandardMaterial({
     map: lobbyFloorTex, emissive: 0xffebd0, emissiveMap: lobbyFloorTex, emissiveIntensity: 0.76,
-    roughness: 0.09, metalness: 0.04, clearcoat: 0.96, clearcoatRoughness: 0.05, envMapIntensity: 1.28
+    roughness: 0.14, metalness: 0.06, envMapIntensity: 1.22
   });
   const ochreBandMat = new THREE.MeshStandardMaterial({
     color: 0xb08b4f, emissive: 0x7c5e2d, emissiveIntensity: 0.54, roughness: 0.16,
@@ -694,8 +706,8 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
   const vaultTexMat = new THREE.MeshBasicMaterial({ map: tex.lobbyVaultMap, side: THREE.DoubleSide });
   const coveGlowMat = new THREE.MeshBasicMaterial({ color: 0xfff2d2 });
   const cyanExitMat = new THREE.MeshBasicMaterial({ color: 0x4de6ff });
-  const glassLobbyMat = new THREE.MeshPhysicalMaterial({
-    color: 0xdbeeff, roughness: 0.04, metalness: 0.10, clearcoat: 1.0, transparent: true, opacity: 0.28, side: THREE.DoubleSide
+  const glassLobbyMat = new THREE.MeshStandardMaterial({
+    color: 0xdbeeff, roughness: 0.08, metalness: 0.12, transparent: true, opacity: 0.28, side: THREE.DoubleSide
   });
   const darkWoodMat = new THREE.MeshStandardMaterial({
     color: 0x1d1714, emissive: 0x1a1410, emissiveIntensity: 0.36, roughness: 0.34
@@ -1595,7 +1607,10 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
     setCabinDisplay(flNum, arrowStr = "") { if (z7Group.userData.cabin1F6) z7Group.userData.cabin1F6.userData.setCabinDisplay(flNum, arrowStr); },
     setLobbyElev6Open(openFlag) {
       lobbyElev6Open = openFlag;
-      if (lobbyElevDoors[0]) lobbyElevDoors[0].target = openFlag ? 0.88 : 0.0;
+      if (lobbyElevDoors[0]) {
+        lobbyElevDoors[0].target = openFlag ? 0.88 : 0.0;
+        lobbyElevDoors[0].autoCloseAt = openFlag ? performance.now() + 7000 : 0;
+      }
       lobbyCallLedMats.forEach((m) => m.color.setHex(openFlag ? 0x38bdf8 : 0xfde68a));
     }
   };

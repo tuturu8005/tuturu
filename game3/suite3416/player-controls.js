@@ -177,7 +177,7 @@ export function createPlayerControls({ camera, canvas, colliders, isModalOpen, o
         zoneLabel.textContent = state.x < 122.0 ? "ZONE 7 · 1F 엘리베이터 홀" : "ZONE 7 · 1F 그랜드 로비";
       } else if (state.x > 8.35) {
         if (state.x > 10.58) {
-          zoneLabel.textContent = state.z < 15.0 ? "ZONE 6 · 직원 비상계단실" : (state.z > 45.0 ? "ZONE 6 · 남측 화물·서비스 홀" : "ZONE 6 · 34F 엘리베이터 홀");
+          zoneLabel.textContent = state.z < 15.0 ? "ZONE 6 · 34F 화물·비상 엘베 홀" : "ZONE 6 · 34F 엘리베이터 홀";
         } else {
           zoneLabel.textContent = "ZONE 6 · 34층 복도";
         }
