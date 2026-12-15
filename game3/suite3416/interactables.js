@@ -670,7 +670,11 @@ export function createInteractionManager({ scene, camera, shell, core, zone2, zo
     });
     // ZONE 7 1층 로비 메인 회전문 부드러운 회전
     if (zone7 && zone7.revWings && zone7.z7Group.visible) {
-      zone7.revWings.rotation.y += dt * 0.32;
+      if (Array.isArray(zone7.revWings)) {
+        zone7.revWings.forEach((rw) => { rw.rotation.y += dt * 0.32; });
+      } else {
+        zone7.revWings.rotation.y += dt * 0.32;
+      }
     }
     // ZONE 6 북·남 서비스 양문 & 화물/비상 엘리베이터 애니메이션
     if (zone6 && zone6.serviceDoors) {

@@ -78,7 +78,7 @@ const camera = new THREE.PerspectiveCamera(
   computeResponsiveFov(window.innerWidth / window.innerHeight, isWideFov),
   window.innerWidth / window.innerHeight,
   0.14,
-  115
+  125
 );
 
 function updateCameraProjection() {
@@ -155,9 +155,9 @@ function updateZoneGroupVisibility(px, pz, groups) {
 
 // 3. 4단계 여유 로딩 + GPU 텍스처 업로드 + 셰이더 1회 프리컴파일 + 워밍업
 async function boot() {
-  setLoadStatus(5, "1/4 · 실사 텍스처 32종 디코딩 중...");
+  setLoadStatus(5, "1/4 · 실사 텍스처 35종 디코딩 중...");
   const tex = await loadTexturesAsync(renderer, (ratio) => {
-    setLoadStatus(5 + ratio * 28, `1/4 · 실사 텍스처 32종 디코딩 중 (${Math.round(ratio * 100)}%)...`);
+    setLoadStatus(5 + ratio * 28, `1/4 · 실사 텍스처 35종 디코딩 중 (${Math.round(ratio * 100)}%)...`);
   });
 
   const colliders = [];
@@ -417,7 +417,7 @@ async function boot() {
       interactMgr.sfx.play("click");
       loadingOverlay.classList.add("fade-out");
       setTimeout(() => loadingOverlay.classList.add("hidden"), 460);
-      showToast("✨ SUITE 3416 v19 입장! 실사 미쓰비시 엘리베이터 탑승(34F↔1F) · 1F 8기 엘베홀(폭포/트리) · 360° 그랜드 로비 개방!", 4800);
+      showToast("✨ SUITE 3416 v20 입장! 실사 정면 좌/우 버튼 엘리베이터 · 1F 지상 야외 차도 · 73m 그랜드 로비 & 아케이드 전면 리마스터 완료!", 5000);
     };
   }
 
