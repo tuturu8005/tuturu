@@ -305,6 +305,144 @@
     </div>
   </div>
 
+
+  <!-- 8.5 레이스 방 목록 브라우저 (빌리지 서킷 · 스피드전 / 아이템전) -->
+  <div id="race-browser-layer" class="ui-layer quiz-screen race-screen">
+    <div class="quiz-shell">
+      <div class="quiz-header race-header">
+        <button id="btn-race-back-lobby" class="q-back-btn">← 마이룸</button>
+        <h2>🏁 빌리지 서킷 레이스</h2>
+        <div class="q-header-spacer"></div>
+      </div>
+
+      <div class="create-room-bar">
+        <input type="text" id="input-race-room-title" placeholder="방 제목 (비우면 자동 생성)" maxlength="22" autocomplete="off">
+        <div class="create-room-actions">
+          <select id="select-race-mode">
+            <option value="speed" selected>🏎️ 스피드전 (F1 정통)</option>
+            <option value="item">🎁 아이템전 (5종 아이템)</option>
+          </select>
+          <button id="btn-race-create-room">+ 방 만들기</button>
+        </div>
+      </div>
+
+      <div class="room-list-wrap">
+        <div class="room-list-label">열려 있는 레이스 방 (혼자서도 AI 봇과 바로 시작 가능 · 최대 6명)</div>
+        <div id="race-room-list" class="room-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8.6 레이스 대기방 -->
+  <div id="race-waiting-layer" class="ui-layer quiz-screen race-screen">
+    <div class="quiz-shell">
+      <div class="quiz-header race-header">
+        <button id="btn-race-wait-leave" class="q-back-btn">← 나가기</button>
+        <div class="wait-title-group">
+          <h2 id="race-wait-title">레이스 대기방</h2>
+          <p id="race-wait-info">스피드전 · 빌리지 서킷 3바퀴 · 1/6명</p>
+        </div>
+        <div class="q-header-spacer"></div>
+      </div>
+
+      <div id="race-wait-slots" class="wait-slots-grid race-slots-grid"></div>
+
+      <div class="wait-footer">
+        <div class="wait-mode-tags">
+          <span>🏘️ 빌리지 서킷 (3바퀴)</span>
+          <span id="race-wait-rule-tag">🏎️ F1 정통 주행 (코너 감속 · 슬립스트림)</span>
+        </div>
+        <div class="wait-btn-row">
+          <button id="btn-race-wait-start" class="btn-wait-primary">혼자 시작하기! (AI 봇 3대 참가)</button>
+          <button id="btn-race-wait-ready" class="btn-wait-ready" style="display: none;">준비 완료 (READY)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8.7 3D 빌리지 서킷 인게임 레이스 HUD -->
+  <div id="race-stage-layer" class="ui-layer pointer-none">
+    <!-- 슬립스트림 / 터보 화면 가장자리 속도감 비네트 -->
+    <div id="race-slip-vignette"></div>
+
+    <!-- 상단 바 -->
+    <div class="race-topbar pointer-auto">
+      <div class="sgb-badge-group">
+        <span id="race-lap-pill" class="sgb-pill sgb-pill-round">🏁 LAP 1/3</span>
+        <span id="race-rank-pill" class="sgb-pill sgb-pill-score">🥇 1/4위</span>
+        <span id="race-timer-pill" class="sgb-pill race-pill-timer">⏱ 00:00.0</span>
+        <span id="race-mode-pill" class="sgb-pill race-pill-mode">🏎️ 스피드전</span>
+      </div>
+      <div class="sgb-tool-group">
+        <button id="race-btn-sfx" class="sgb-tool-btn active">🔊 소리</button>
+        <button id="race-btn-leave" class="sgb-tool-btn sgb-leave-btn">나가기</button>
+      </div>
+    </div>
+
+    <!-- 우측 상단 미니맵 -->
+    <div class="race-minimap-wrap">
+      <canvas id="race-minimap" width="112" height="112"></canvas>
+    </div>
+
+    <!-- 중앙 F1 5연속 레드라이트 스타트 신호등 -->
+    <div id="race-lights-overlay" style="display: none;">
+      <div class="race-lights-bar">
+        <span id="race-light-0" class="race-light-dot"></span>
+        <span id="race-light-1" class="race-light-dot"></span>
+        <span id="race-light-2" class="race-light-dot"></span>
+        <span id="race-light-3" class="race-light-dot"></span>
+        <span id="race-light-4" class="race-light-dot"></span>
+      </div>
+      <div id="race-lights-text" class="race-lights-text">ENGINE START</div>
+    </div>
+
+    <!-- 슬립스트림 / 역주행 / 이벤트 토스트 -->
+    <div id="race-slipstream-badge" style="display: none;">💨 SLIPSTREAM!</div>
+    <div id="race-wrongway-banner" style="display: none;">⚠️ 역주행 중! 방향을 돌리세요</div>
+    <div id="race-toast" style="display: none;"></div>
+
+    <!-- 하단 좌측 조향 -->
+    <div id="race-controls-left" class="pointer-auto">
+      <button id="race-btn-left" class="ctrl-btn">◀</button>
+      <button id="race-btn-right" class="ctrl-btn">▶</button>
+    </div>
+
+    <!-- 하단 중앙 속도계 -->
+    <div id="race-speedometer">
+      <div id="race-speed-kart" class="speed-kart-name">고물 연습카트</div>
+      <div id="race-speed-num" class="speed-num">000</div>
+      <div class="speed-unit">km/h</div>
+      <div class="speed-bar-bg"><div id="race-speed-bar" class="speed-bar-fill"></div></div>
+    </div>
+
+    <!-- 하단 우측 브레이크 / 악셀 + (아이템전 전용) 아이템 사용 버튼 -->
+    <div id="race-controls-right" class="pointer-auto">
+      <button id="race-btn-item" class="race-item-btn" style="display: none;">
+        <span id="race-item-icon">🎁</span>
+        <span id="race-item-label">비어있음</span>
+      </button>
+      <div class="race-pedals-row">
+        <button id="race-btn-brake" class="ctrl-btn brake-btn">브레이크</button>
+        <button id="race-btn-accel" class="ctrl-btn accel-btn">악셀</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8.8 레이스 최종 결과 & 코인 정산 화면 -->
+  <div id="race-result-layer" class="ui-layer quiz-screen race-screen">
+    <div class="quiz-shell result-shell">
+      <div class="result-header race-result-header">
+        <h2 id="race-result-title">🏁 레이스 결과 발표</h2>
+        <div id="race-result-coins" class="result-coin-pill">+0 코인 획득!</div>
+      </div>
+      <div id="race-result-list" class="result-list"></div>
+      <div class="result-actions">
+        <button id="btn-race-result-again" class="btn-wait-primary">대기방으로 (한 판 더!)</button>
+        <button id="btn-race-result-lobby" class="btn-result-lobby">마이룸으로 돌아가기</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 9. 상점 모달 -->
   <div id="shop-modal" class="ui-layer modal-backdrop">
     <div class="modal-window">

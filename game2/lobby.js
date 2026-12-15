@@ -9,7 +9,7 @@ import {
   buildKartModel,
   animateLimbs
 } from './models.js';
-import { getKartById } from './kartData.js';
+import { getKartById, stepKartPhysics } from './kartData.js';
 
 // 0번 슬롯을 중앙 앞쪽에 두어 세로 화면에서도 첫 카트가 바로 보이도록 배치
 const PARKING_SLOTS = [
@@ -53,12 +53,10 @@ export function createLobbyWorld(renderer) {
     const aspect = w / h;
     studioCamera.aspect = aspect;
     if (aspect < 1) {
-      // 모바일 세로: 하단 커스텀 패널 위로 캐릭터가 중앙 상단에 오도록 구도 조정
       studioCamera.fov = 48;
       studioCamera.position.set(0, 14, 46);
       studioCamera.lookAt(0, 4, 0);
     } else {
-      // PC 가로: 오른쪽 패널을 피해 왼쪽에 캐릭터 배치
       studioCamera.fov = 42;
       studioCamera.position.set(8, 15, 36);
       studioCamera.lookAt(5, 10, 0);
@@ -227,8 +225,19 @@ export function createLobbyWorld(renderer) {
   let activeKart = null;
 
   const playerState = {
-    x: 0, z: 22, angle: 0, mode: 'avatar', speed: 0, steer: 0, moving: false
+    x: 0, z: 22, angle: 0, mode: 'avatar', speed: 0, steer: 0, moving: false,
+    bodyRoll: 0, bodyPitch: 0, scrubIntensity: 0
   };
+
+  function getLobbySurface(x, z) {
+    // 돌바닥 마당
+    if (Math.abs(x) <= 87 && z >= -49 && z <= 73) return 'asphalt';
+    // 외곽 아스팔트 미니 트랙 (안쪽 잔디 제외)
+    const inOuter = Math.abs(x) <= 170 && z >= -110 && z <= 150;
+    const inInnerLawn = Math.abs(x) <= 115 && z >= -64 && z <= 96;
+    if (inOuter && !inInnerLawn) return 'asphalt';
+    return 'grass';
+  }
 
   function createSeatedRider(avatarCfg) {
     const rider = buildAvatarModel(avatarCfg);
@@ -259,6 +268,7 @@ export function createLobbyWorld(renderer) {
 
     playerState.x = 0; playerState.z = 22; playerState.angle = 0;
     playerState.mode = 'avatar'; playerState.speed = 0; playerState.steer = 0; playerState.moving = false;
+    playerState.bodyRoll = 0; playerState.bodyPitch = 0; playerState.scrubIntensity = 0;
     activeKart = null;
 
     lobbyKarts.forEach(k => plazaScene.remove(k.mesh));
@@ -292,7 +302,7 @@ export function createLobbyWorld(renderer) {
       const slot = getParkingSlot(idx);
       k.x = slot.x; k.z = slot.z; k.angle = slot.angle;
       k.mesh.position.set(k.x, 0, k.z);
-      k.mesh.rotation.y = k.angle;
+      k.mesh.rotation.set(0, k.angle, 0);
     });
   }
 
@@ -311,6 +321,7 @@ export function createLobbyWorld(renderer) {
     playerState.mode = 'kart';
     playerState.x = kartEntry.x; playerState.z = kartEntry.z; playerState.angle = kartEntry.angle;
     playerState.speed = 0; playerState.steer = 0;
+    playerState.bodyRoll = 0; playerState.bodyPitch = 0; playerState.scrubIntensity = 0;
     if (myAvatarObj) myAvatarObj.visible = false;
     activeKart.rider.visible = true;
     return activeKart;
@@ -319,6 +330,8 @@ export function createLobbyWorld(renderer) {
   function dismountKart() {
     if (!activeKart) return;
     activeKart.rider.visible = false;
+    activeKart.mesh.rotation.x = 0;
+    activeKart.mesh.rotation.z = 0;
     activeKart.mesh.userData.frontWheels.forEach(w => { w.rotation.y = 0; });
     activeKart.mesh.userData.steerWheel.rotation.z = 0;
 
@@ -328,6 +341,7 @@ export function createLobbyWorld(renderer) {
     playerState.z = Math.max(-50, Math.min(136, exitZ));
     playerState.mode = 'avatar';
     playerState.speed = 0; playerState.steer = 0; playerState.moving = false;
+    playerState.bodyRoll = 0; playerState.bodyPitch = 0; playerState.scrubIntensity = 0;
     if (myAvatarObj) {
       myAvatarObj.position.set(playerState.x, 0, playerState.z);
       myAvatarObj.visible = true;
@@ -335,12 +349,12 @@ export function createLobbyWorld(renderer) {
     activeKart = null;
   }
 
-  // 울타리 & 다른 주차 카트 간단 충돌 처리
   function applyLobbyCollisions(radius) {
+    const prevX = playerState.x;
+    const prevZ = playerState.z;
     playerState.x = Math.max(-158, Math.min(158, playerState.x));
     playerState.z = Math.max(-50, Math.min(138, playerState.z));
 
-    // 좌우 울타리(x = ±90, z = -44 ~ 58) 관통 방지
     if (playerState.z > -45 && playerState.z < 60) {
       if (playerState.x > 82 - radius && playerState.x < 98 + radius) {
         playerState.x = playerState.x < 90 ? 82 - radius : 98 + radius;
@@ -350,7 +364,10 @@ export function createLobbyWorld(renderer) {
       }
     }
 
-    // 주차된 다른 카트와 겹침 방지
+    if (playerState.mode === 'kart' && (playerState.x !== prevX || playerState.z !== prevZ)) {
+      playerState.speed *= 0.72;
+    }
+
     for (const k of lobbyKarts) {
       if (k === activeKart) continue;
       const dx = playerState.x - k.x;
@@ -361,6 +378,7 @@ export function createLobbyWorld(renderer) {
         const push = (minDist - dist) / dist;
         playerState.x += dx * push;
         playerState.z += dz * push;
+        if (playerState.mode === 'kart') playerState.speed *= 0.78;
       }
     }
   }
@@ -370,9 +388,9 @@ export function createLobbyWorld(renderer) {
   const puffBaseMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65 });
   let exhaustTimer = 0;
 
-  function spawnExhaust(x, z, angle, isScrap) {
+  function spawnExhaust(x, z, angle, colorHex = null) {
     const mat = puffBaseMat.clone();
-    if (isScrap) mat.color.set('#a8a29e');
+    if (colorHex) mat.color.set(colorHex);
     const mesh = new THREE.Mesh(puffGeo, mat);
     mesh.position.set(
       x - Math.sin(angle) * 14 + (Math.random() - 0.5) * 2.5,
@@ -410,38 +428,31 @@ export function createLobbyWorld(renderer) {
 
     } else if (playerState.mode === 'kart' && activeKart) {
       const spec = activeKart.kartData;
-      const steerInput = (input.left ? 1 : 0) - (input.right ? 1 : 0);
-      playerState.steer += (steerInput - playerState.steer) * Math.min(1, 0.2 * step);
+      const surface = getLobbySurface(playerState.x, playerState.z);
 
-      if (input.accel) playerState.speed += spec.accel * step;
-      else if (input.brake) playerState.speed -= spec.brake * step;
-
-      playerState.speed *= Math.pow(0.968, step);
-      if (playerState.speed > spec.maxSpeed) playerState.speed = spec.maxSpeed;
-      if (playerState.speed < -spec.maxSpeed * 0.42) playerState.speed = -spec.maxSpeed * 0.42;
-      if (Math.abs(playerState.speed) < 0.01 && !input.accel && !input.brake) playerState.speed = 0;
-
-      const speedRatio = Math.min(Math.abs(playerState.speed) / Math.max(1, spec.maxSpeed), 1);
-      const turnPower = (spec.turnRate * 0.65 + speedRatio * spec.turnRate * 0.55) * step;
-      playerState.angle += playerState.steer * turnPower * (playerState.speed < -0.12 ? -1 : 1);
-
-      playerState.x += Math.sin(playerState.angle) * playerState.speed * step;
-      playerState.z += Math.cos(playerState.angle) * playerState.speed * step;
+      // 레이스와 완전히 동일한 F1 코너 감속 · 그립 물리 적용
+      stepKartPhysics(playerState, spec, input, dt, { surface });
 
       applyLobbyCollisions(10);
       activeKart.x = playerState.x; activeKart.z = playerState.z; activeKart.angle = playerState.angle;
       activeKart.mesh.position.set(activeKart.x, 0, activeKart.z);
+      activeKart.mesh.rotation.order = 'YXZ';
       activeKart.mesh.rotation.y = activeKart.angle;
+      activeKart.mesh.rotation.z = playerState.bodyRoll;
+      activeKart.mesh.rotation.x = playerState.bodyPitch;
 
       activeKart.mesh.userData.frontWheels.forEach(w => { w.rotation.y = playerState.steer * 0.45; });
       activeKart.mesh.userData.steerWheel.rotation.z = playerState.steer * 0.6;
       activeKart.rider.userData.head.rotation.y = playerState.steer * 0.32;
 
-      if (input.accel) {
+      if (input.accel || playerState.scrubIntensity > 0.38) {
         exhaustTimer += dt;
         if (exhaustTimer > 0.08) {
           exhaustTimer = 0;
-          spawnExhaust(activeKart.x, activeKart.z, activeKart.angle, spec.visualTier === 'scrap');
+          const col = surface === 'grass' ? '#84cc16'
+            : (playerState.scrubIntensity > 0.42 ? '#cbd5e1'
+            : (spec.visualTier === 'scrap' ? '#a8a29e' : '#ffffff'));
+          spawnExhaust(activeKart.x, activeKart.z, activeKart.angle, col);
         }
       }
       callbacks.onSpeedUpdate(Math.round(Math.abs(playerState.speed) * 55), Math.round(spec.maxSpeed * 55));
@@ -458,7 +469,6 @@ export function createLobbyWorld(renderer) {
       }
     }
 
-    // 카메라 추적 (탑승 시 카트 전체가 화면 하단 1/3에 잘림 없이 위치 + 세미 탑뷰)
     let targetCamX, targetCamY, targetCamZ, lookX, lookY, lookZ;
     if (playerState.mode === 'avatar') {
       targetCamX = playerState.x;
@@ -468,7 +478,7 @@ export function createLobbyWorld(renderer) {
       lookY = 9;
       lookZ = playerState.z - 6;
     } else {
-      const backDist = 52 + Math.abs(playerState.speed) * 2.0;
+      const backDist = 52 + Math.abs(playerState.speed) * 2.2;
       targetCamX = playerState.x - Math.sin(playerState.angle) * backDist;
       targetCamY = 40;
       targetCamZ = playerState.z - Math.cos(playerState.angle) * backDist;

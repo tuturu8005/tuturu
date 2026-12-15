@@ -1254,3 +1254,298 @@ body.sgb-kb-open .sgb-chat-log { max-height: 28px; }
   .wait-slots-grid { grid-template-columns: repeat(2, 1fr); }
   .wait-btn-row { flex-direction: column; }
 }
+
+
+/* =========================================================
+   10. 3D 빌리지 서킷 레이스 UI & F1 HUD
+   ========================================================= */
+.race-screen {
+  background: linear-gradient(160deg, #0f172a 0%, #7f1d1d 55%, #0f172a 100%);
+}
+.race-header {
+  background: linear-gradient(90deg, #dc2626, #ea580c);
+}
+.race-result-header {
+  background: linear-gradient(90deg, #dc2626, #f59e0b);
+}
+#select-race-mode {
+  padding: 10px 8px;
+  border-radius: 9px;
+  border: 2px solid #94a3b8;
+  font-size: 13px;
+  font-weight: 800;
+  background: #fff;
+}
+#btn-race-create-room {
+  flex: 1;
+  padding: 10px 14px;
+  border-radius: 9px;
+  border: 2px solid #7f1d1d;
+  background: linear-gradient(180deg, #f87171, #dc2626);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.race-slots-grid {
+  grid-template-columns: repeat(3, 1fr);
+}
+.race-slot-kart {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #2563eb;
+  background: #dbeafe;
+  padding: 2px 7px;
+  border-radius: 999px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.res-bot-tag {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 900;
+  background: #475569;
+  color: #fff;
+  margin-right: 4px;
+}
+.res-kart-sub {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+  margin-top: 1px;
+}
+
+#race-stage-layer {
+  z-index: 65;
+  background: transparent;
+  display: none;
+}
+#race-stage-layer.active { display: block; }
+
+#race-slip-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+  box-shadow: inset 0 0 80px rgba(56, 189, 248, 0.72), inset 0 0 28px rgba(250, 204, 21, 0.45);
+}
+
+.race-topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  padding: 8px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: linear-gradient(180deg, rgba(5, 8, 20, 0.85) 0%, rgba(5, 8, 20, 0) 100%);
+}
+.race-pill-timer {
+  background: rgba(15, 23, 42, 0.9);
+  color: #e2e8f0;
+  border: 1.5px solid #64748b;
+  font-variant-numeric: tabular-nums;
+}
+.race-pill-mode {
+  background: rgba(15, 23, 42, 0.9);
+  color: #f9a8d4;
+  border: 1.5px solid #ec4899;
+}
+
+.race-minimap-wrap {
+  position: fixed;
+  top: 52px;
+  right: 10px;
+  z-index: 20;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2.5px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+#race-minimap {
+  display: block;
+  width: 108px;
+  height: 108px;
+}
+
+/* F1 5연속 레드라이트 스타트 */
+#race-lights-overlay {
+  position: fixed;
+  top: 24%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.race-lights-bar {
+  display: flex;
+  gap: 10px;
+  padding: 10px 16px;
+  background: #0f172a;
+  border: 3px solid #94a3b8;
+  border-radius: 16px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7);
+}
+.race-light-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #334155;
+  border: 2px solid #1e293b;
+  transition: background 0.1s ease, box-shadow 0.1s ease;
+}
+.race-light-dot.lit {
+  background: #ef4444;
+  box-shadow: 0 0 16px #ef4444, 0 0 28px rgba(239, 68, 68, 0.9);
+}
+.race-lights-text {
+  background: rgba(15, 23, 42, 0.88);
+  color: #fde047;
+  border: 2px solid #facc15;
+  padding: 4px 16px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 1px;
+}
+
+#race-slipstream-badge {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  pointer-events: none;
+  background: linear-gradient(90deg, #0284c7, #38bdf8);
+  color: #ffffff;
+  border: 2px solid #bae6fd;
+  padding: 4px 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 900;
+  font-style: italic;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.85);
+}
+#race-wrongway-banner {
+  position: fixed;
+  top: 34%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 28;
+  pointer-events: none;
+  background: rgba(185, 28, 28, 0.92);
+  color: #ffffff;
+  border: 3px solid #fde047;
+  padding: 8px 18px;
+  border-radius: 14px;
+  font-size: 16px;
+  font-weight: 900;
+  white-space: nowrap;
+  animation: blinker 0.7s ease-in-out infinite;
+}
+#race-toast {
+  position: fixed;
+  top: 102px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 27;
+  pointer-events: none;
+  background: rgba(15, 23, 42, 0.9);
+  color: #fde047;
+  border: 2px solid #facc15;
+  padding: 6px 16px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+#race-controls-left {
+  position: fixed;
+  bottom: 20px;
+  left: 16px;
+  z-index: 22;
+  display: flex;
+  gap: 10px;
+}
+#race-controls-right {
+  position: fixed;
+  bottom: 20px;
+  right: 16px;
+  z-index: 22;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+.race-pedals-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+.race-item-btn {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 3px solid #cbd5e1;
+  background: rgba(15, 23, 42, 0.76);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+}
+.race-item-btn.ready {
+  border-color: #fde047;
+  background: linear-gradient(180deg, #f59e0b, #d97706);
+  box-shadow: 0 0 20px rgba(250, 204, 21, 0.8), 0 6px 14px rgba(0, 0, 0, 0.5);
+}
+.race-item-btn:active { transform: scale(0.92); }
+#race-item-icon { font-size: 26px; line-height: 1; }
+#race-item-label { font-size: 10px; font-weight: 900; }
+
+#race-speedometer {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  pointer-events: none;
+  background: rgba(15, 23, 42, 0.84);
+  border: 2.5px solid #38bdf8;
+  border-radius: 14px;
+  padding: 5px 12px;
+  text-align: center;
+  min-width: 104px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+}
+
+@media (max-aspect-ratio: 1 / 1) {
+  .race-slots-grid { grid-template-columns: repeat(2, 1fr); }
+  #race-minimap { width: 92px; height: 92px; }
+  .race-minimap-wrap { top: 82px; }
+  #race-speedometer { bottom: 102px; }
+  #race-controls-left { bottom: 18px; left: 10px; gap: 8px; }
+  #race-controls-right { bottom: 18px; right: 10px; gap: 8px; }
+}

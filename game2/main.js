@@ -9,6 +9,7 @@ import {
 import { KART_CATALOG, getKartById, DEFAULT_KART_ID } from './kartData.js';
 import { createLobbyWorld } from './lobby.js';
 import { createQuizController } from './quiz.js';
+import { createRaceController } from './racing.js';
 
 // =========================================================
 // 1. 렌더러 & 3D 로비 / 상식 퀴즈 스튜디오 컨트롤러 초기화
@@ -117,6 +118,24 @@ const quiz = createQuizController({
   }
 });
 
+// 3D 빌리지 서킷 레이싱 컨트롤러 연결
+const race = createRaceController({
+  renderer,
+  getNickname: () => myNickname,
+  getProfile: () => userProfile,
+  onProfileUpdated: updated => {
+    userProfile = updated;
+    updateMoneyUI();
+  },
+  onExitToLobby: () => {
+    currentScreen = 'game';
+    switchBaseLayer('game');
+    updateMoneyUI();
+    resetAllInputs();
+    nearKartCache = null;
+  }
+});
+
 // =========================================================
 // 3. 화면 전환 & 뒤로가기 방어
 // =========================================================
@@ -149,7 +168,7 @@ function switchBaseLayer(name) {
 }
 
 function isProtectedScreen() {
-  return currentScreen === 'game' || currentScreen === 'avatar' || currentScreen === 'quiz';
+  return currentScreen === 'game' || currentScreen === 'avatar' || currentScreen === 'quiz' || currentScreen === 'race';
 }
 
 function showExitPopup() {
@@ -176,6 +195,9 @@ document.getElementById('btn-exit-yes').addEventListener('click', async () => {
 
   if (currentScreen === 'quiz') {
     await quiz.leaveRoom(true).catch(() => {});
+  }
+  if (currentScreen === 'race') {
+    await race.leaveRoom(true).catch(() => {});
   }
 
   if (cameFromLobby) {
@@ -479,13 +501,13 @@ document.getElementById('btn-dock-quiz').addEventListener('click', () => {
   quiz.openBrowser();
 });
 
-// 2) 레이스 아이콘
+// 2) 3D 빌리지 서킷 레이스 방 목록 진입
 document.getElementById('btn-dock-race').addEventListener('click', () => {
-  const eq = getKartById(userProfile.equippedKart);
-  document.getElementById('mode-modal-title').textContent = '🏁 멀티플레이 레이스';
-  document.getElementById('mode-modal-desc').textContent =
-    `레이싱 서킷은 상식 퀴즈 스튜디오 완성 후 확장 예정입니다! 현재 대표 카트는 [${eq.name}] 입니다.`;
-  openModal('mode');
+  closeModals();
+  resetAllInputs();
+  currentScreen = 'race';
+  switchBaseLayer('none');
+  race.openBrowser();
 });
 
 // 3) 상점 아이콘
@@ -726,6 +748,11 @@ function mainLoop(nowMs) {
     return;
   }
 
+  if (currentScreen === 'race') {
+    race.tick(dt, timeSec);
+    return;
+  }
+
   if (currentScreen === 'game') {
     const { moveX, moveZ } = getMoveInputVector();
     const inputState = activeModal
@@ -770,6 +797,7 @@ function onResize() {
   if (!w || !h) return;
   world.handleResize(w, h);
   quiz.handleResize(w, h);
+  race.handleResize(w, h);
 }
 window.addEventListener('resize', onResize);
 window.addEventListener('orientationchange', () => setTimeout(onResize, 200));
