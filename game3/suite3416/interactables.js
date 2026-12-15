@@ -452,7 +452,7 @@ export function createInteractionManager({ scene, camera, shell, core, zone2, zo
     }
 
     // ★ v19 롯데호텔 서울 미쓰비시 엘리베이터 층수 버튼 모달 바인딩 ★
-    document.querySelectorAll(".elev-fl-btn").forEach((btn) => {
+    document.querySelectorAll(".elev-fl-btn[data-floor]").forEach((btn) => {
       btn.onclick = () => {
         const fl = btn.dataset.floor;
         if (fl === "1" || fl === "34") {

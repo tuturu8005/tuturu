@@ -1,5 +1,5 @@
 ====================================================================
-[AI 뮤즈(Tuturu) 업로드 안내 — SUITE 3416 MASTER EDITION v25 (순수 UTF-8)]
+[AI 뮤즈(Tuturu) 업로드 안내 — SUITE 3416 MASTER EDITION v26 (순수 UTF-8)]
 ====================================================================
 
 1. 업로드 위치 (기존 game3/suite3416/ 덮어쓰기)
@@ -7,7 +7,7 @@
      저장소(`tuturu8005/tuturu`)의 `game3/suite3416/` 경로에 그대로 덮어쓰기 업로드해 주세요.
    - 기존 `game3/` 메인창 3번 버튼(`./suite3416/index.html`) 및 1번·2번 버튼은 건드리지 않습니다.
 
-2. v25 전면 개선 내역 (v24 에스컬레이터·자동문·실제 주행 시퀀스 전부 포함!)
+2. v26 전면 개선 내역 (v24 에스컬레이터·자동문·실제 주행 시퀀스 전부 포함!)
    - [교체 1 · 엘리베이터 바닥 & 천장 텍스처 전면 재제작 (`assets-data.js`, `textures.js`)]
      · 바닥(`elev_floor_real.jpg`): 원근 왜곡·세로 늘어짐 0%의 1:1 대칭 인레이드 롯데 대리석 바닥 (768×768)
      · 천장(`elev_ceil_real.jpg`): 선명한 백라이트 블루·아쿠아·골드 스테인드글라스 다이아몬드 격자 (1024×256) + 코브 UV 비율 정밀 보정
@@ -30,3 +30,9 @@
      props-lab-clutter.js, zone2-bedroom.js, zone34-foyer-guest.js,
      zone5-bathroom.js, zone6-corridor.js, zone7-lobby.js,
      interactables.js, player-controls.js, MUSE_README.txt
+
+
+[v26 긴급 핫픽스]
+- zone7-lobby.js: makeBlueFloorSignTex() 내부에 오삽입되어 2/4 로딩을 멈추던 미정의 변수(botY/hRow) 코드 완전 제거
+- interactables.js: 모달 열기/닫기 버튼 클릭이 층수 버튼 루프에 덮어씌워지던 버그 수정 (.elev-fl-btn[data-floor])
+- main.js: boot() 전역 예외 표시 안전장치 추가

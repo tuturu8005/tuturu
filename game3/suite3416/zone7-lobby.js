@@ -96,25 +96,6 @@ function makeBlueFloorSignTex(isHighRise = true) {
       ctx.fillText(t, 64, 24 + i * 25.5);
     });
   }
-  // 최하단 ◀|▶ (열기) & ▶|◀ (닫기) 버튼 행!
-  const doorBtnY = botY + 5 * (hRow + 5) + 4;
-  ctx.fillStyle = "#1c1917";
-  ctx.fillRect(24, doorBtnY, 94, 34);
-  ctx.strokeStyle = "#38bdf8";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(24, doorBtnY, 94, 34);
-  ctx.fillStyle = "#7dd3fc";
-  ctx.font = "800 15px sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("◀|▶ 열기", 71, doorBtnY + 17);
-
-  ctx.fillStyle = "#1c1917";
-  ctx.fillRect(138, doorBtnY, 94, 34);
-  ctx.strokeStyle = "#fbbf24";
-  ctx.strokeRect(138, doorBtnY, 94, 34);
-  ctx.fillStyle = "#fde68a";
-  ctx.fillText("▶|◀ 닫기", 185, doorBtnY + 17);
-
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;

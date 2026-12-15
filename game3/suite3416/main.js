@@ -504,7 +504,7 @@ async function boot() {
       interactMgr.sfx.play("click");
       loadingOverlay.classList.add("fade-out");
       setTimeout(() => loadingOverlay.classList.add("hidden"), 460);
-      showToast("✨ SUITE 3416 v25 입장! 엘베 바닥/천장 신텍스처 · 상단 가로 빨간 층수바 · 21/22 길쭉이 & 23~34 정사각형 버튼 완비!", 5200);
+      showToast("✨ SUITE 3416 v26 입장! 엘베 바닥/천장 신텍스처 · 상단 가로 빨간 층수바 · 21/22 길쭉이 & 23~34 정사각형 버튼 완비!", 5200);
     };
   }
 
@@ -530,4 +530,7 @@ async function boot() {
   animate();
 }
 
-boot();
+boot().catch((err) => {
+  console.error("[SUITE 3416 BOOT ERROR]", err);
+  setLoadStatus(100, `❌ 로딩 오류: ${err && err.message ? err.message : err}`);
+});
