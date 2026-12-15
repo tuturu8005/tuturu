@@ -3,52 +3,51 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>3416: 프로토콜 카멜레온 v2 — MECHA CHAMELEON × HORROR RB-Y1</title>
+  <title>메카 카멜레온</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
   <div id="app">
     <canvas id="horror-canvas"></canvas>
 
-    <!-- 심장박동 붉은 공포 비네트 & 피격 점프스케어 플래시 -->
+    <!-- 3D 머리 위 실시간 닉네임 레이어 -->
+    <div id="name-labels" aria-hidden="true"></div>
+
+    <!-- 심장박동 비네트 & 피격 플래시 -->
     <div id="heartbeat-vignette" aria-hidden="true"></div>
     <div id="blood-flash" aria-hidden="true"></div>
 
-    <!-- 로딩 오버레이 -->
+    <!-- 로딩 화면 -->
     <div id="loading-screen" class="overlay">
       <div class="card load-card">
-        <div class="kicker">GAME 3 · MODE 4 · PROTOCOL CHAMELEON</div>
-        <h1>3416 HORROR</h1>
-        <p id="load-sub" class="sub">[0%] 3416호 암전 공포 무대 준비 중...</p>
+        <h1>메카 카멜레온</h1>
+        <p id="load-sub" class="sub">[0%] 준비 중...</p>
         <div class="bar-wrap"><div id="load-bar"></div></div>
       </div>
     </div>
 
-    <!-- 메인 로비 / 모드 선택 / 멀티 대기실 오버레이 -->
+    <!-- 로비 / 대기실 -->
     <div id="lobby-overlay" class="overlay hidden">
       <div class="card lobby-card">
-        <div class="kicker">34F ↔ 1F REAL-TIME ELEVATOR · CHAOS PROP SHUFFLE · RTDB LIVE</div>
-        <h2>🦎 메챠카멜레온 × 🤖 공포 RB-Y1</h2>
-        <p class="desc">매판 <b>82개 오브젝트 완전 랜덤 셔플</b> + <b>실시간 공용 엘리베이터(34F↔1F)</b>!<br/>하드코어 공포 <b>RB-Y1</b>(헛스윙 경직·과열)의 눈을 피해 살아남으세요.</p>
+        <h2>메카 카멜레온</h2>
 
         <div class="form-row">
-          <input id="inp-nick" type="text" maxlength="12" placeholder="닉네임 (예: 도헌)" />
+          <input id="inp-nick" type="text" maxlength="12" placeholder="닉네임" />
           <input id="inp-room" type="text" maxlength="10" value="3416" placeholder="방 코드" />
         </div>
 
         <div class="mode-btns">
-          <button id="btn-multi-join" class="btn crimson">🌐 실시간 멀티 방 입장 (싱가포르 RTDB)</button>
+          <button id="btn-multi-join" class="btn crimson">🌐 실시간 멀티 방 입장</button>
           <div class="solo-row">
-            <button id="btn-solo-hider" class="btn ghost">🦎 솔로 생존 (AI 술래)</button>
-            <button id="btn-solo-seeker" class="btn ghost">🤖 솔로 술래 (내가 RB-Y1)</button>
+            <button id="btn-solo-hider" class="btn ghost">🦎 솔로 생존</button>
+            <button id="btn-solo-seeker" class="btn ghost">🤖 솔로 술래</button>
           </div>
         </div>
 
-        <!-- 멀티 방 대기실 패널 -->
         <div id="multi-lobby-panel" class="mp-panel hidden">
           <div class="mp-head">
             <span id="multi-room-code-badge" class="code-pill">방 코드: 3416</span>
-            <button id="btn-multi-leave" class="mini-x">방 나가기</button>
+            <button id="btn-multi-leave" class="mini-x">나가기</button>
           </div>
           <div id="multi-player-list" class="mp-list"></div>
           <div id="multi-wait-note" class="mp-note">접속 대기 중...</div>
@@ -56,36 +55,23 @@
         </div>
 
         <div class="lobby-foot">
-          <a href="../index.html" class="back-link">← 게임3 메인 메뉴로</a>
-          <span>PC: WASD · 1~0 변신 · F 잠금 · E 문/엘베 · C 엘베닫기 · R 스캔</span>
+          <a href="../index.html" class="back-link">← 메뉴로</a>
+          <span>1분 준비·기억 + 5분 찾기(6분) · P 칠하기 · F 고정 · Tab 관전 · E 문/엘베</span>
         </div>
       </div>
     </div>
 
-    <!-- 술래 25초 숨기 대기 블라인드 오버레이 -->
-    <div id="blindfold-overlay" class="overlay blindfold hidden">
-      <div class="card blind-card">
-        <div class="kicker">HORROR RB-Y1 SYSTEM BOOTING...</div>
-        <h2>👁️ 적외선 광학 센서 예열 중</h2>
-        <p id="blindfold-sec" class="blind-sec">25초 후 사냥 개시...</p>
-        <p class="desc">생존자들이 3416호와 34층 복도에 소품으로 위장하고 있습니다.</p>
-      </div>
-    </div>
-
-    <!-- 술래 과열 강제 재부팅 블라인드 (헛스윙 HP 0 페널티!) -->
+    <!-- 과열 재부팅 오버레이 -->
     <div id="reboot-overlay" class="overlay blindfold hidden">
       <div class="card blind-card">
-        <div class="kicker">SERVO OVERHEAT — CRITICAL FAILURE</div>
-        <h2>⚡ 시스템 강제 재부팅</h2>
-        <p id="reboot-sec" class="blind-sec">서보 과열 재부팅 중... 4.0s</p>
-        <p class="desc">무리한 헛스윙으로 서보가 과열되었습니다! 시야가 잠시 차단됩니다.</p>
+        <h2>⚡ 서보 과열 재부팅</h2>
+        <p id="reboot-sec" class="blind-sec">4.0s</p>
       </div>
     </div>
 
-    <!-- 라운드 종료 결과 오버레이 -->
+    <!-- 라운드 종료 오버레이 -->
     <div id="result-overlay" class="overlay hidden">
       <div class="card result-card">
-        <div class="kicker">ROUND FINISHED</div>
         <h2 id="res-title">라운드 종료</h2>
         <p id="res-desc" class="desc"></p>
         <div class="solo-row">
@@ -98,9 +84,9 @@
     <!-- 상단 HUD -->
     <header id="hud-top">
       <div class="hud-left">
-        <button id="btn-open-menu" class="pill" title="로비/메뉴">☰</button>
+        <button id="btn-open-menu" class="pill" title="메뉴">☰</button>
         <div class="role-box">
-          <strong id="hud-role">🦎 대기 중</strong>
+          <strong id="hud-role">메카 카멜레온</strong>
           <div class="role-meta">
             <span id="hud-hp">HP 100/100</span>
             <span id="hud-alive">생존 0명</span>
@@ -110,21 +96,34 @@
       </div>
       <div class="hud-right">
         <div id="hud-timer" class="timer-pill">대기실</div>
-        <button id="btn-mute" class="pill" title="소리 켜기/끄기">🔊</button>
+        <button id="btn-mute" class="pill" title="소리">🔊</button>
       </div>
     </header>
 
-    <!-- 실시간 공용 엘리베이터 상태 바 & 탑승 중 즉시 제어 -->
+    <!-- 1분 준비/기억 배너 -->
+    <div id="memorize-banner" class="mem-banner hidden">
+      <span id="mem-banner-text">🧠 기억 타임</span>
+      <button id="btn-skip-mem" class="ebtn go hidden">⏭️ 바로 사냥</button>
+    </div>
+
+    <!-- 실시간 공용 엘리베이터 상태 & 제어 바 -->
     <div id="elev-status-bar" class="elev-status-bar">
-      <span id="elev-status-text">🛗 공용 엘베 34F 대기</span>
+      <span id="elev-status-text">🛗 공용 엘베 34F</span>
       <div id="elev-cabin-controls" class="elev-cab-btns hidden">
-        <button id="btn-elev-go" class="ebtn go">▼ 1F 이동</button>
+        <button id="btn-elev-go" class="ebtn go">▼ 1F</button>
         <button id="btn-elev-close" class="ebtn close">▶|◀ 닫기</button>
         <button id="btn-elev-open" class="ebtn open">◀|▶ 열기</button>
       </div>
     </div>
 
-    <!-- 중앙 조준점 & 토스트 -->
+    <!-- 관전 전환 바 (살아있는 팀원 관전 + 사망 시 술래뷰까지!) -->
+    <div id="spectate-bar" class="spectate-bar hidden">
+      <button id="btn-spec-prev" class="sbtn">◀</button>
+      <span id="spec-target-label">👁️ 관전 중</span>
+      <button id="btn-spec-next" class="sbtn">▶</button>
+      <button id="btn-spec-exit" class="sbtn exit">내 시점</button>
+    </div>
+
     <div id="crosshair">+</div>
     <div id="horror-toast" class="toast hidden"></div>
 
@@ -135,18 +134,44 @@
     <div class="action-cluster">
       <button id="btn-door-toggle" class="act-btn door">🚪 문 [E]</button>
       <div id="hider-actions" class="role-acts">
-        <button id="btn-lock-prop" class="act-btn">🔒 위치잠금</button>
-        <button id="btn-rot-prop" class="act-btn">↻ 회전</button>
-        <button id="btn-taunt-ping" class="act-btn warn">📡 핑</button>
+        <button id="btn-open-paint" class="act-btn paint-open">🎨 칠하기 [P]</button>
+        <button id="btn-quick-eyedrop" class="act-btn eye">💧 주변색 흡수</button>
+        <button id="btn-lock-prop" class="act-btn">🔒 자리 고정</button>
+        <button id="btn-hider-spectate" class="act-btn spec">👁️ 팀원관전</button>
       </div>
       <div id="seeker-actions" class="role-acts hidden">
-        <button id="btn-seeker-attack" class="act-btn kill">⚔️ 포획 공격</button>
+        <button id="btn-seeker-attack" class="act-btn kill">👊 뻗어 치기!</button>
         <button id="btn-seeker-scan" class="act-btn scan">🔴 적외선 스캔</button>
       </div>
     </div>
 
-    <!-- 하단 메챠카멜레온 10종 소품 변신 독 -->
-    <div id="prop-dock" class="prop-dock"></div>
+    <!-- 하단 포즈 선택 독 (서기 / 웅크림 / 앉기 / 눕기) -->
+    <div id="pose-dock" class="pose-dock"></div>
+
+    <!-- ★ 실시간 흰 사람 바디 페인터 패널 ★ -->
+    <div id="paint-drawer" class="paint-drawer hidden">
+      <div class="pd-head">
+        <div class="pd-title"><span id="cur-color-dot" class="color-dot"></span> 실시간 몸 칠하기</div>
+        <button id="btn-paint-close" class="mini-x">닫기 ✕</button>
+      </div>
+      <div class="pd-main">
+        <canvas id="paint-pad" width="160" height="160"></canvas>
+        <div class="pd-tools">
+          <div class="pd-row">
+            <button id="btn-paint-eyedrop" class="pbtn eye">💧 스포이드</button>
+            <button id="btn-paint-fill" class="pbtn fill">🪣 전체칠</button>
+            <button id="btn-paint-clear" class="pbtn">⬜ 흰색</button>
+          </div>
+          <div class="pd-row">
+            <button class="pbtn bsize-btn" data-sz="7">붓 소</button>
+            <button class="pbtn bsize-btn on" data-sz="12">붓 중</button>
+            <button class="pbtn bsize-btn" data-sz="22">붓 대</button>
+            <input id="paint-color-input" type="color" value="#8b6b4a" title="직접 색 선택" />
+          </div>
+          <div id="paint-swatches" class="swatch-grid"></div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="./main-horror.js"></script>

@@ -1,4 +1,5 @@
-import { PROP_CATALOG, createHorrorRby1Model, animateHorrorRby1, createPropModel } from "./horror-entities.js";
+import { createHorrorRby1Model, animateHorrorRby1 } from "./horror-entities.js";
+import { createPaintableChameleon, animateChameleonPose } from "./horror-paint.js";
 import { CABIN_34F, CABIN_1F, isInsideCabin34, isInsideCabin1F } from "./horror-elevator.js";
 
 const NAV_34F = [
@@ -14,21 +15,21 @@ const NAV_34F = [
   /* 9  */ { x: 9.49, z: -9.50, nbrs: [8, 13] },
   /* 10 */ { x: 9.49, z: 11.40, nbrs: [8, 11, 14] },
   /* 11 */ { x: 9.49, z: 19.80, nbrs: [10, 12] },
-  /* 12 */ { x: 13.80, z: 18.20, nbrs: [11] }, // 34F 엘베 홀 1호기 앞!
+  /* 12 */ { x: 13.80, z: 18.20, nbrs: [11] },
   /* 13 */ { x: 9.49, z: -22.80, nbrs: [9] },
   /* 14 */ { x: 12.60, z: 11.40, nbrs: [10] },
   /* 15 */ { x: 7.05, z: 1.50, nbrs: [7] }
 ];
 
 const NAV_1F = [
-  /* 0 */ { x: 115.65, z: 1.40, nbrs: [1, 2] }, // 1F 엘베 6호기 앞!
-  /* 1 */ { x: 106.50, z: 0.00, nbrs: [0] },    // 1F 폭포 트리 쪽
-  /* 2 */ { x: 125.00, z: 0.00, nbrs: [0, 3, 4, 5] }, // 1F 로비 포탈
-  /* 3 */ { x: 133.20, z: -10.50, nbrs: [2] },  // 델리카한스·채율 북측
-  /* 4 */ { x: 133.40, z: 12.00, nbrs: [2, 6] }, // 트리·프론트
-  /* 5 */ { x: 135.50, z: 0.00, nbrs: [2, 4] }, // 정문 회전문 앞
-  /* 6 */ { x: 133.40, z: 32.00, nbrs: [4, 7] }, // 남측 아케이드 중반
-  /* 7 */ { x: 133.40, z: 47.00, nbrs: [6] }     // 남측 아케이드 끝
+  /* 0 */ { x: 115.65, z: 1.40, nbrs: [1, 2] },
+  /* 1 */ { x: 106.50, z: 0.00, nbrs: [0] },
+  /* 2 */ { x: 125.00, z: 0.00, nbrs: [0, 3, 4, 5] },
+  /* 3 */ { x: 133.20, z: -10.50, nbrs: [2] },
+  /* 4 */ { x: 133.40, z: 12.00, nbrs: [2, 6] },
+  /* 5 */ { x: 135.50, z: 0.00, nbrs: [2, 4] },
+  /* 6 */ { x: 133.40, z: 32.00, nbrs: [4, 7] },
+  /* 7 */ { x: 133.40, z: 47.00, nbrs: [6] }
 ];
 
 export const HIDER_SPAWNS = [
@@ -58,7 +59,7 @@ export function createAiSeeker(scene) {
     chaseTimer: 0,
     investigatePos: null,
     attackCd: 0,
-    attackAnim: 0,
+    atkStartMs: 0,
     spottedCooldown: 0,
     elevCd: 0,
     model,
@@ -66,14 +67,13 @@ export function createAiSeeker(scene) {
     spawn(x = 4.55, z = 4.95) {
       this.active = true;
       this.floor = x > 80 ? 1 : 34;
-      this.x = x;
-      this.z = z;
+      this.x = x; this.z = z;
       this.nodeIdx = 0;
       this.targetNode = this.floor === 34 ? 5 : 2;
       this.chaseTimer = 0;
       this.investigatePos = null;
       this.attackCd = 0;
-      this.attackAnim = 0;
+      this.atkStartMs = 0;
       this.elevCd = 0;
       this.model.position.set(x, 0, z);
       this.model.visible = true;
@@ -92,7 +92,6 @@ export function createAiSeeker(scene) {
     update(dt, elapsed, playerState, elevCtrl, callbacks) {
       if (!this.active) return;
       this.attackCd = Math.max(0, this.attackCd - dt);
-      this.attackAnim = Math.max(0, this.attackAnim - dt);
       this.spottedCooldown = Math.max(0, this.spottedCooldown - dt);
       this.elevCd = Math.max(0, this.elevCd - dt);
 
@@ -100,18 +99,15 @@ export function createAiSeeker(scene) {
       const sameFloor = playerFloor === this.floor;
       const elevSt = elevCtrl ? elevCtrl.getState() : null;
 
-      // ★ 1) AI 공포 RB-Y1도 엘리베이터가 자기 층에 도착·탑승 완료되면 층 이동! ★
       const aiInCab34 = this.floor === 34 && isInsideCabin34(this.x, this.z);
       const aiInCab1F = this.floor === 1 && isInsideCabin1F(this.x, this.z);
       if (elevSt && elevSt.phase === "DOOR_OPEN") {
         if (aiInCab34 && elevSt.floor === 1) {
-          this.floor = 1;
-          this.x = CABIN_1F.x; this.z = CABIN_1F.z;
+          this.floor = 1; this.x = CABIN_1F.x; this.z = CABIN_1F.z;
           this.nodeIdx = 0; this.targetNode = 2;
           if (callbacks.onAiChangedFloor) callbacks.onAiChangedFloor(1);
         } else if (aiInCab1F && elevSt.floor === 34) {
-          this.floor = 34;
-          this.x = CABIN_34F.x; this.z = CABIN_34F.z;
+          this.floor = 34; this.x = CABIN_34F.x; this.z = CABIN_34F.z;
           this.nodeIdx = 12; this.targetNode = 11;
           if (callbacks.onAiChangedFloor) callbacks.onAiChangedFloor(34);
         }
@@ -120,30 +116,28 @@ export function createAiSeeker(scene) {
       const dxP = playerState.x - this.x;
       const dzP = playerState.z - this.z;
       const distP = sameFloor ? Math.hypot(dxP, dzP) : 999;
-
-      // 플레이어와 같은 층일 때만 모델 표시 (엘베 동승 중에도 보임!)
       this.model.visible = sameFloor;
 
       const playerMoving = playerState.moving && !playerState.locked;
-      const detectRange = playerMoving ? 10.5 : (playerState.morphed ? 2.15 : 8.5);
+      // 마지막 30초 RGB 카오스 중에는 위장이 깨져서 감지 거리가 확 늘어남!
+      const rgbExposed = (playerState.chaosEpoch || 0) > 0 && playerState.hasPaint;
+      const detectRange = playerMoving ? 11.0 : (rgbExposed ? 9.0 : (playerState.hasPaint ? 2.4 : 8.5));
       if (sameFloor && playerState.alive && distP < detectRange) {
         if (this.chaseTimer <= 0 && this.spottedCooldown <= 0 && callbacks.onSpotted) {
           callbacks.onSpotted();
           this.spottedCooldown = 7.5;
         }
-        this.chaseTimer = playerMoving ? 5.0 : 2.3;
+        this.chaseTimer = playerMoving ? 5.2 : 2.6;
       } else {
         this.chaseTimer = Math.max(0, this.chaseTimer - dt);
       }
 
-      // ★ 2) 플레이어가 다른 층(1F↔34F)으로 도망쳤으면 AI가 실제로 엘리베이터를 타고 추적! ★
       let goalX, goalZ, speed;
       if (!sameFloor && playerState.alive && elevCtrl && elevSt) {
         const cab = this.floor === 34 ? CABIN_34F : CABIN_1F;
         const waitX = this.floor === 34 ? 12.64 : 115.65;
         const waitZ = this.floor === 34 ? 17.10 : 2.30;
         const inMyCab = this.floor === 34 ? aiInCab34 : aiInCab1F;
-
         if (inMyCab) {
           goalX = cab.x; goalZ = cab.z; speed = 1.6;
           if (elevSt.phase === "DOOR_OPEN" && elevSt.floor === this.floor && !elevSt.pendingFloor && this.elevCd <= 0) {
@@ -151,26 +145,26 @@ export function createAiSeeker(scene) {
             elevCtrl.requestFloorInside(playerFloor);
           }
         } else if (elevSt.phase === "DOOR_OPEN" && elevSt.floor === this.floor) {
-          goalX = cab.x; goalZ = cab.z; speed = 2.85;
+          goalX = cab.x; goalZ = cab.z; speed = 3.15;
         } else {
-          goalX = waitX; goalZ = waitZ; speed = 2.70;
+          goalX = waitX; goalZ = waitZ; speed = 2.95;
           if (Math.hypot(waitX - this.x, waitZ - this.z) < 1.2 && elevSt.phase !== "MOVING" && this.elevCd <= 0) {
             this.elevCd = 5.0;
-            elevCtrl.requestCallFromHall(this.floor, "공포 RB-Y1");
+            elevCtrl.requestCallFromHall(this.floor);
           }
         }
       } else if (this.chaseTimer > 0 && playerState.alive && sameFloor) {
-        goalX = playerState.x; goalZ = playerState.z; speed = 3.20;
+        goalX = playerState.x; goalZ = playerState.z; speed = 3.45;
       } else if (this.investigatePos && this.investigatePos.floor === this.floor) {
         this.investigatePos.ttl -= dt;
-        goalX = this.investigatePos.x; goalZ = this.investigatePos.z; speed = 2.65;
+        goalX = this.investigatePos.x; goalZ = this.investigatePos.z; speed = 2.85;
         if (this.investigatePos.ttl <= 0 || Math.hypot(goalX - this.x, goalZ - this.z) < 0.85) {
           this.investigatePos = null;
         }
       } else {
         const nav = this.floor === 34 ? NAV_34F : NAV_1F;
         const tgt = nav[this.targetNode] || nav[0];
-        goalX = tgt.x; goalZ = tgt.z; speed = 2.35;
+        goalX = tgt.x; goalZ = tgt.z; speed = 2.60;
         if (Math.hypot(goalX - this.x, goalZ - this.z) < 0.65) {
           const prev = this.nodeIdx;
           this.nodeIdx = this.targetNode;
@@ -195,54 +189,68 @@ export function createAiSeeker(scene) {
         movedSpd = speed;
       }
 
-      if (sameFloor && playerState.alive && distP < 1.38 && this.attackCd <= 0) {
-        this.attackCd = 1.65;
-        this.attackAnim = 0.55;
+      // 텔레스코픽 펀치 공격 (사거리 2.0m -> 손이 쭉 뻗어 나가서 "퍽!")
+      if (sameFloor && playerState.alive && distP < 2.05 && this.attackCd <= 0) {
+        this.attackCd = 1.75;
+        this.atkStartMs = performance.now();
         if (callbacks.onAttackHit) callbacks.onAttackHit(42);
       }
 
+      const atkProg = this.atkStartMs > 0 ? Math.max(0, Math.min(1, (performance.now() - this.atkStartMs) / 650)) : 0;
       this.model.position.set(this.x, 0, this.z);
       this.model.rotation.y = this.yaw;
-      animateHorrorRby1(this.model, elapsed, movedSpd, this.attackAnim > 0);
+      animateHorrorRby1(this.model, elapsed, movedSpd, atkProg < 1 ? atkProg : 0);
     }
   };
   return ai;
 }
 
-// ★ 솔로 술래 연습용 AI 카멜레온 봇 (34F + 1F 랜덤 위치 & 랜덤 소품!) ★
+// ★ 솔로 술래 모드용 AI 카멜레온 봇 5명 (실제 색칠된 흰 사람 + 웅크림/앉기/눕기 포즈 + 닉네임 + 마지막 30초 RGB 변조!) ★
 export function createSoloAiHiders(scene) {
   const bots = [];
-  const spots34 = [
-    { x: 1.15, z: 6.80 }, { x: 3.90, z: -3.20 }, { x: 6.75, z: 6.60 },
-    { x: 7.40, z: -1.10 }, { x: 9.20, z: -9.80 }, { x: 14.80, z: 18.20 },
-    { x: 12.10, z: 12.30 }, { x: 9.30, z: 35.20 }
-  ];
-  const spots1F = [
-    { x: 105.5, z: 1.8 }, { x: 128.2, z: -9.5 }, { x: 135.4, z: 6.8 }, { x: 131.5, z: 34.0 }
+  const spots = [
+    { x: 1.15, z: 6.80, floor: 34, base: "#3a2920", accent: "#c9baa3", pose: "crouch" },
+    { x: 3.90, z: -3.20, floor: 34, base: "#c9baa3", accent: "#5c493a", pose: "sit" },
+    { x: 6.75, z: 6.60, floor: 34, base: "#2a2724", accent: "#8b6b4a", pose: "crouch" },
+    { x: 7.40, z: -1.10, floor: 34, base: "#d6d1c7", accent: "#42464c", pose: "stand" },
+    { x: 9.20, z: -9.80, floor: 34, base: "#8b6b4a", accent: "#4a3222", pose: "crouch" },
+    { x: 14.80, z: 18.20, floor: 34, base: "#7c5c3e", accent: "#d4af6a", pose: "sit" },
+    { x: 12.10, z: 12.30, floor: 34, base: "#525862", accent: "#2a2d34", pose: "lie" },
+    { x: 105.5, z: 1.8, floor: 1, base: "#8b6b4a", accent: "#1f4d36", pose: "crouch" },
+    { x: 128.2, z: -9.5, floor: 1, base: "#c9baa3", accent: "#4a3222", pose: "sit" },
+    { x: 135.4, z: 6.8, floor: 1, base: "#7f1d1d", accent: "#d4af6a", pose: "crouch" }
   ];
 
   return {
     bots,
-    spawn(count = 5, include1F = true) {
+    spawn(count = 5) {
       this.clear();
-      const pool = include1F
-        ? [...spots34.map((s) => ({ ...s, floor: 34 })), ...spots1F.map((s) => ({ ...s, floor: 1 }))]
-        : spots34.map((s) => ({ ...s, floor: 34 }));
-      const picked = pool.sort(() => Math.random() - 0.5).slice(0, count);
+      const picked = [...spots].sort(() => Math.random() - 0.5).slice(0, count);
       picked.forEach((sp, i) => {
-        const propDef = PROP_CATALOG[Math.floor(Math.random() * PROP_CATALOG.length)];
-        const mesh = createPropModel(propDef.id);
+        const mesh = createPaintableChameleon(`ai_h_${i}`);
+        const paintState = {
+          base: sp.base,
+          strokes: [
+            { x: 64, y: 24, r: 18, c: sp.accent },
+            { x: 64, y: 66, r: 22, c: sp.base },
+            { x: 52, y: 102, r: 16, c: sp.accent },
+            { x: 78, y: 102, r: 16, c: sp.accent }
+          ]
+        };
+        mesh.userData.applyPaint(paintState, 0, true);
+        animateChameleonPose(mesh, sp.pose, 0, false);
         mesh.position.set(sp.x, 0, sp.z);
         mesh.rotation.y = Math.random() * Math.PI * 2;
         scene.add(mesh);
         bots.push({
           id: `ai_hider_${i}`,
-          name: `AI 카멜레온 #${i + 1}`,
+          nick: `카멜 #${i + 1}`,
           floor: sp.floor,
-          propId: propDef.id,
+          pose: sp.pose,
           x: sp.x,
           z: sp.z,
-          hp: propDef.hp,
+          yaw: mesh.rotation.y,
+          hp: 100,
           alive: true,
           mesh
         });
@@ -252,16 +260,21 @@ export function createSoloAiHiders(scene) {
       bots.forEach((b) => scene.remove(b.mesh));
       bots.length = 0;
     },
-    syncVisibility(on1F) {
-      bots.forEach((b) => { b.mesh.visible = b.alive && ((b.floor === 1) === on1F); });
+    syncVisibility(on1F, hideAll = false) {
+      bots.forEach((b) => {
+        b.mesh.visible = !hideAll && b.alive && ((b.floor === 1) === on1F);
+      });
+    },
+    refreshChaos(chaosEpoch) {
+      bots.forEach((b) => {
+        if (b.alive && b.mesh.userData.refreshChaos) b.mesh.userData.refreshChaos(chaosEpoch);
+      });
     },
     checkScanCount(sx, sz, floorNum, range = 6.5) {
       let found = 0;
       bots.forEach((b) => {
         if (!b.alive || b.floor !== floorNum) return;
         if (Math.hypot(b.x - sx, b.z - sz) <= range) {
-          // 1.5초 미세 글리치 점멸 (정확한 월핵 X -> 잠깐 틱! 떨림!)
-          b.mesh.rotation.y += 0.22;
           if (b.mesh.userData.scanWire) b.mesh.userData.scanWire.visible = true;
           setTimeout(() => { if (b.mesh.userData.scanWire) b.mesh.userData.scanWire.visible = false; }, 1400);
           found++;

@@ -2,7 +2,14 @@ import {
   rtdb, ref, set, update, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect
 } from "./firebase-horror.js";
 
-export function createHorrorMultiplayer({ onPlayersChanged, onStateChanged, onElevatorChanged, onHitReceived, onPingReceived, onPingMs }) {
+export function createHorrorMultiplayer({
+  onPlayersChanged,
+  onStateChanged,
+  onElevatorChanged,
+  onHitReceived,
+  onPingReceived,
+  onPingMs
+}) {
   let roomCode = "";
   let myId = "";
   let myNick = "";
@@ -22,7 +29,8 @@ export function createHorrorMultiplayer({ onPlayersChanged, onStateChanged, onEl
     seekerId: "",
     phaseEndsAt: 0,
     winner: "",
-    round: 0
+    round: 0,
+    roundSeed: 0
   };
 
   function safeKey(s) {
@@ -58,8 +66,20 @@ export function createHorrorMultiplayer({ onPlayersChanged, onStateChanged, onEl
       if (!k || !d) return;
       const prev = players.get(k);
       if (!prev) {
-        players.set(k, { id: k, ...d, curX: d.x || 4.5, curZ: d.z || 4.9 });
+        players.set(k, {
+          id: k,
+          ...d,
+          curX: d.x || 4.5,
+          curZ: d.z || 4.9,
+          walkPhase: 0,
+          lastAtkSeq: d.attackSeq || 0,
+          atkStartMs: 0
+        });
       } else {
+        if ((d.attackSeq || 0) > (prev.lastAtkSeq || 0)) {
+          prev.lastAtkSeq = d.attackSeq;
+          prev.atkStartMs = performance.now();
+        }
         Object.assign(prev, d);
       }
       electHostIfNeeded();
@@ -130,12 +150,14 @@ export function createHorrorMultiplayer({ onPlayersChanged, onStateChanged, onEl
       vx: +Number(pkt.vx || 0).toFixed(2),
       vz: +Number(pkt.vz || 0).toFixed(2),
       yaw: +Number(pkt.yaw || 0).toFixed(2),
-      role: pkt.role || "hider", // hider | seeker | infected
-      propId: pkt.propId || "",
+      pitch: +Number(pkt.pitch || 0).toFixed(2),
+      role: pkt.role || "hider", // hider | seeker | spectator
+      pose: pkt.pose || "stand",
+      paint: pkt.paint || "",
       locked: !!pkt.locked,
       alive: pkt.alive !== false,
       hp: Math.round(pkt.hp ?? 100),
-      attacking: !!pkt.attacking,
+      attackSeq: pkt.attackSeq || 0,
       t: Date.now() + timeOffset
     };
     set(myPlayerRef, payload).then(() => {
