@@ -51,7 +51,7 @@ function createCoveSkirtGeometry(outerW, outerD, innerW, innerD, yBot, yTop) {
   quads.forEach((q, qi) => {
     const base = qi * 4;
     q.forEach((p) => positions.push(p[0], p[1], p[2]));
-    uvs.push(0, 0, 2.2, 0, 1.9, 1, 0.3, 1);
+    uvs.push(0, 0, 1.25, 0, 1.12, 1, 0.13, 1);
     indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
   });
   const geom = new THREE.BufferGeometry();
@@ -96,6 +96,25 @@ function makeBlueFloorSignTex(isHighRise = true) {
       ctx.fillText(t, 64, 24 + i * 25.5);
     });
   }
+  // 최하단 ◀|▶ (열기) & ▶|◀ (닫기) 버튼 행!
+  const doorBtnY = botY + 5 * (hRow + 5) + 4;
+  ctx.fillStyle = "#1c1917";
+  ctx.fillRect(24, doorBtnY, 94, 34);
+  ctx.strokeStyle = "#38bdf8";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(24, doorBtnY, 94, 34);
+  ctx.fillStyle = "#7dd3fc";
+  ctx.font = "800 15px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("◀|▶ 열기", 71, doorBtnY + 17);
+
+  ctx.fillStyle = "#1c1917";
+  ctx.fillRect(138, doorBtnY, 94, 34);
+  ctx.strokeStyle = "#fbbf24";
+  ctx.strokeRect(138, doorBtnY, 94, 34);
+  ctx.fillStyle = "#fde68a";
+  ctx.fillText("▶|◀ 닫기", 185, doorBtnY + 17);
+
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -216,10 +235,81 @@ function make1FGroundDuskHorizonTex() {
   return t;
 }
 
-function makeInteriorButtonPanelTex(withDisplay = false, floorNum = 34) {
+const ELEV_RED_FLOORS = ["B1", "1", "2", "3", "4", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "36", "37", "38"];
+
+// ★ v25 엘베 앞 벽 맨 위 가로 빨간색 층수 표시바 (B1 1 2 3 4 21 22 23 24 ... 34 36 37 38 전부 빨간색!) ★
+function makeOverheadRedFloorBarTex(activeFloor = 34, dirArrow = "") {
+  const c = document.createElement("canvas");
+  c.width = 1024;
+  c.height = 96;
+  const ctx = c.getContext("2d");
+  // 다크 브론즈/블랙 트랜섬 인디케이터 바
+  const bg = ctx.createLinearGradient(0, 0, 0, 96);
+  bg.addColorStop(0, "#120c09");
+  bg.addColorStop(0.5, "#070505");
+  bg.addColorStop(1, "#160f0b");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1024, 96);
+  ctx.strokeStyle = "#c9a45c";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(3, 3, 1018, 90);
+
+  // 좌·우 빨간 방향 화살표 (운행 중일 때 강하게 점등!)
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "900 32px sans-serif";
+  const upLit = dirArrow.includes("▲");
+  const dnLit = dirArrow.includes("▼");
+
+  ctx.shadowBlur = upLit ? 16 : 0;
+  ctx.shadowColor = "#ff1e1e";
+  ctx.fillStyle = upLit ? "#ff2b2b" : "#4a1212";
+  ctx.fillText("▲", 34, 48);
+
+  ctx.shadowBlur = dnLit ? 16 : 0;
+  ctx.shadowColor = "#ff1e1e";
+  ctx.fillStyle = dnLit ? "#ff2b2b" : "#4a1212";
+  ctx.fillText("▼", 990, 48);
+  ctx.shadowBlur = 0;
+
+  // 가로 일렬 22개 층수 전부 빨간색 표기 (현재 층은 네온 빨강 + 붉은 글로우!)
+  const startX = 72;
+  const endX = 952;
+  const step = (endX - startX) / (ELEV_RED_FLOORS.length - 1);
+  const activeStr = String(activeFloor);
+
+  ELEV_RED_FLOORS.forEach((fl, idx) => {
+    const cx = startX + idx * step;
+    const isNow = fl === activeStr;
+    if (isNow) {
+      ctx.fillStyle = "rgba(255, 28, 28, 0.24)";
+      ctx.fillRect(cx - 21, 14, 42, 68);
+      ctx.strokeStyle = "#ff3b3b";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(cx - 21, 14, 42, 68);
+      ctx.shadowColor = "#ff1a1a";
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = "#ff2e2e";
+      ctx.font = "900 28px monospace";
+    } else {
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#7c1d1d";
+      ctx.font = "700 23px monospace";
+    }
+    ctx.fillText(fl, cx, 50);
+  });
+  ctx.shadowBlur = 0;
+
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// ★ v25 좌·우 동일 조작 버튼 패널 (38·37·36 가로 길쭉이 / 23~34 순서대로 1:1 정사각형 2열 / 22·21·4·3·2·1·B1 가로 길쭉이 / 하단 정사각형 열기·닫기!) ★
+function makeInteriorButtonPanelTex(floorNum = 34) {
   const c = document.createElement("canvas");
   c.width = 256;
-  c.height = withDisplay ? 740 : 580;
+  c.height = 960;
   const ctx = c.getContext("2d");
   const grad = ctx.createLinearGradient(0, 0, 256, c.height);
   grad.addColorStop(0, "#473726");
@@ -231,95 +321,98 @@ function makeInteriorButtonPanelTex(withDisplay = false, floorNum = 34) {
   ctx.lineWidth = 6;
   ctx.strokeRect(4, 4, 248, c.height - 8);
 
-  let yOff = 22;
-  if (withDisplay) {
-    ctx.fillStyle = "#040811";
-    ctx.fillRect(26, 22, 204, 114);
-    ctx.strokeStyle = "#c9a45c";
-    ctx.lineWidth = 4;
-    ctx.strokeRect(26, 22, 204, 114);
-    ctx.fillStyle = "#38bdf8";
-    ctx.shadowColor = "#38bdf8";
-    ctx.shadowBlur = 14;
-    ctx.font = "900 62px monospace";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(String(floorNum), 128, 82);
-    ctx.shadowBlur = 0;
-    yOff = 158;
-  }
+  const curStr = String(floorNum);
+  let y = 20;
 
-  const drawWideBtn = (y, num, sub, lit = false) => {
-    ctx.fillStyle = lit ? "#451a03" : "#15120f";
-    ctx.fillRect(22, y, 212, 34);
-    ctx.strokeStyle = lit ? "#fbbf24" : "#a88649";
+  const drawWideBtn = (num, sub, h = 34) => {
+    const lit = curStr === num;
+    ctx.fillStyle = lit ? "#4a1212" : "#15120f";
+    ctx.fillRect(22, y, 212, h);
+    ctx.strokeStyle = lit ? "#ff4d4d" : "#a88649";
     ctx.lineWidth = 2;
-    ctx.strokeRect(22, y, 212, 34);
-    ctx.fillStyle = lit ? "#fde047" : "#f8fafc";
+    ctx.strokeRect(22, y, 212, h);
+    ctx.fillStyle = lit ? "#ff6b6b" : "#f8fafc";
     ctx.font = "800 18px sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText(num, 34, y + 16);
+    ctx.fillText(num, 34, y + h / 2);
     if (sub) {
       ctx.fillStyle = "#cbd5e1";
-      ctx.font = "600 11px sans-serif";
+      ctx.font = "600 10.5px sans-serif";
       ctx.textAlign = "right";
-      ctx.fillText(sub, 224, y + 23);
+      ctx.fillText(sub, 224, y + h - 9);
     }
+    y += h + 6;
   };
 
-  drawWideBtn(yOff,      "38", "무궁화 · 모모야마", false);
-  drawWideBtn(yOff + 40, "37", "도림 · 연회장",     false);
-  drawWideBtn(yOff + 80, "36", "연회장",            false);
+  // 1) 상단 가로 길쭉이 3개: 38, 37, 36 (35층 없음!)
+  drawWideBtn("38", "무궁화 · 모모야마", 34);
+  drawWideBtn("37", "도림 · 연회장",     34);
+  drawWideBtn("36", "연회장",            34);
+  y += 6;
 
-  const sqY = yOff + 126;
-  const leftSq  = ["27", "26", "25", "24", "23", "22", "21"];
-  const rightSq = ["34", "33", "32", "31", "30", "29", "28"];
-  for (let i = 0; i < 7; i++) {
-    const ry = sqY + i * 35;
-    ctx.fillStyle = "#15120f";
-    ctx.fillRect(24, ry, 94, 29);
-    ctx.strokeStyle = "#a88649";
-    ctx.strokeRect(24, ry, 94, 29);
-    ctx.fillStyle = "#f1f5f9";
-    ctx.font = "800 17px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(leftSq[i], 71, ry + 15);
+  // 2) 중단 진짜 1:1 정사각형 버튼 12개 (62×62px, 순서대로 23 24 -> ... -> 33 34! 34가 우상단 마지막!)
+  const sqRows = [
+    ["33", "34"],
+    ["31", "32"],
+    ["29", "30"],
+    ["27", "28"],
+    ["25", "26"],
+    ["23", "24"]
+  ];
+  const sqSize = 62;
+  const sqGap = 20;
+  const sqLeftX = (256 - (sqSize * 2 + sqGap)) / 2; // 56px
+  const sqRightX = sqLeftX + sqSize + sqGap;        // 138px
 
-    const rNum = rightSq[i];
-    const isLit = String(floorNum) === rNum;
-    ctx.fillStyle = isLit ? "#451a03" : "#15120f";
-    ctx.fillRect(138, ry, 94, 29);
-    ctx.strokeStyle = isLit ? "#fbbf24" : "#a88649";
-    ctx.strokeRect(138, ry, 94, 29);
-    ctx.fillStyle = isLit ? "#fde047" : "#f1f5f9";
-    ctx.font = "800 17px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(rNum, 185, ry + 15);
-  }
+  sqRows.forEach(([lNum, rNum]) => {
+    [
+      [sqLeftX,  lNum],
+      [sqRightX, rNum]
+    ].forEach(([bx, num]) => {
+      const lit = curStr === num;
+      ctx.fillStyle = lit ? "#4a1212" : "#15120f";
+      ctx.fillRect(bx, y, sqSize, sqSize);
+      ctx.strokeStyle = lit ? "#ff4d4d" : "#a88649";
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(bx, y, sqSize, sqSize);
+      ctx.fillStyle = lit ? "#ff6b6b" : "#f8fafc";
+      ctx.font = "800 22px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(num, bx + sqSize / 2, y + sqSize / 2);
+    });
+    y += sqSize + 8;
+  });
+  y += 4;
 
-  const botY = sqY + 7 * 35 + 8;
-  const hRow = 25;
+  // 3) 하단 가로 길쭉이 7개: 22, 21, 4, 3, 2, 1(로비), B1!
+  drawWideBtn("22", "객실 · 클럽",       30);
+  drawWideBtn("21", "객실 · 라운지",     30);
+  drawWideBtn("4",  "피트니스 · 사우나", 30);
+  drawWideBtn("3",  "사파이어 볼룸",     30);
+  drawWideBtn("2",  "크리스탈 볼룸",     30);
+  drawWideBtn("1",  "로비 LOBBY",        30);
+  drawWideBtn("B1", "아케이드 · 주차장", 30);
+  y += 6;
+
+  // 4) 최하단 1:1 정사각형 문 열기(◀|▶) & 닫기(▶|◀) 버튼 2개!
   [
-    ["4",  "피트니스 · 사우나", false],
-    ["3",  "사파이어 볼룸",     false],
-    ["2",  "크리스탈 볼룸",     false],
-    ["1",  "로비 LOBBY",        floorNum === 1],
-    ["B1", "아케이드 · 주차장", false]
-  ].forEach(([n, s, lit], idx) => {
-    const y = botY + idx * (hRow + 5);
-    ctx.fillStyle = lit ? "#451a03" : "#15120f";
-    ctx.fillRect(22, y, 212, hRow);
-    ctx.strokeStyle = lit ? "#fbbf24" : "#a88649";
-    ctx.strokeRect(22, y, 212, hRow);
-    ctx.fillStyle = lit ? "#fde047" : "#f8fafc";
-    ctx.font = "800 14px sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText(n, 34, y + hRow / 2);
-    ctx.fillStyle = "#cbd5e1";
-    ctx.font = "600 10px sans-serif";
-    ctx.textAlign = "right";
-    ctx.fillText(s, 224, y + hRow - 6);
+    [sqLeftX,  "◀|▶", "열기", "#38bdf8", "#7dd3fc"],
+    [sqRightX, "▶|◀", "닫기", "#fbbf24", "#fde68a"]
+  ].forEach(([bx, sym, sub, bCol, tCol]) => {
+    ctx.fillStyle = "#1a1614";
+    ctx.fillRect(bx, y, sqSize, sqSize);
+    ctx.strokeStyle = bCol;
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(bx, y, sqSize, sqSize);
+    ctx.fillStyle = tCol;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "800 18px sans-serif";
+    ctx.fillText(sym, bx + sqSize / 2, y + 23);
+    ctx.font = "700 13px sans-serif";
+    ctx.fillText(sub, bx + sqSize / 2, y + 46);
   });
 
   const t = new THREE.CanvasTexture(c);
@@ -340,7 +433,9 @@ export function buildLotteElevatorCabin(parent, tex, options = {}) {
     currentFloor = 34,
     cabinId = "elev_34f",
     registerInteractable = null,
-    onOpenPanel = null
+    onOpenPanel = null,
+    onDoorOpen = null,
+    onDoorClose = null
   } = options;
 
   const g = new THREE.Group();
@@ -444,28 +539,45 @@ export function buildLotteElevatorCabin(parent, tex, options = {}) {
   addLocal(retW, wallH, 0.08, satinGoldMat, -width / 2 + retW / 2, wallH / 2, depth / 2 - 0.02);
   addLocal(width, 0.24, 0.08, satinGoldMat, 0, wallH + 0.12, depth / 2 - 0.02);
 
-  const leftPanelTex  = makeInteriorButtonPanelTex(true,  currentFloor);
-  const rightPanelTex = makeInteriorButtonPanelTex(false, currentFloor);
+  // ★ v25 앞 벽 맨 위 가로 빨간색 층수 표시바 (엘베 타고 뒤돌아 문 위를 보면 B1 1 2 3 4 21..38 빨간색 일렬 점등!) ★
+  const panelSideMat = new THREE.MeshStandardMaterial({ color: 0x2a1f16, roughness: 0.35, metalness: 0.70 });
+  const overheadFaceMat = new THREE.MeshBasicMaterial({ map: makeOverheadRedFloorBarTex(currentFloor, "") });
+  const overheadMats = [panelSideMat, panelSideMat, panelSideMat, panelSideMat, panelSideMat, overheadFaceMat];
+  const overheadBar = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.155, 0.026), overheadMats);
+  overheadBar.position.set(0, wallH + 0.115, depth / 2 - 0.074);
+  g.add(overheadBar);
 
-  // ★ v22 3D 돌출 조작반 박스 (리턴벽 안쪽 +1.8cm 돌출 -> 어떤 프레임에도 안 파묻히고 레이캐스트 100% 히트!) ★
-  const panelSideMat = new THREE.MeshStandardMaterial({ color: 0x3b2c1e, roughness: 0.35, metalness: 0.65 });
-  const lPanelMats = [panelSideMat, panelSideMat, panelSideMat, panelSideMat, panelSideMat, new THREE.MeshBasicMaterial({ map: leftPanelTex })];
-  const rPanelMats = [panelSideMat, panelSideMat, panelSideMat, panelSideMat, panelSideMat, new THREE.MeshBasicMaterial({ map: rightPanelTex })];
+  // 좌·우 동일 조작 버튼 패널 (38·37·36 길쭉이 / 23~34 정사각형 / 22·21·4·3·2·1·B1 길쭉이 / 하단 정사각형 열기·닫기!)
+  const sharedPanelFaceMat = new THREE.MeshBasicMaterial({ map: makeInteriorButtonPanelTex(currentFloor) });
+  const panelBoxMats = [panelSideMat, panelSideMat, panelSideMat, panelSideMat, panelSideMat, sharedPanelFaceMat];
 
-  const frontLeftPanel = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.94, 0.024), lPanelMats);
-  frontLeftPanel.position.set(width / 2 - retW / 2, 1.36, depth / 2 - 0.074);
+  const frontLeftPanel = new THREE.Mesh(new THREE.BoxGeometry(0.27, 1.00, 0.024), panelBoxMats);
+  frontLeftPanel.position.set(width / 2 - retW / 2, 1.34, depth / 2 - 0.074);
   g.add(frontLeftPanel);
 
-  const frontRightPanel = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.74, 0.024), rPanelMats);
-  frontRightPanel.position.set(-width / 2 + retW / 2, 1.26, depth / 2 - 0.074);
+  const frontRightPanel = new THREE.Mesh(new THREE.BoxGeometry(0.27, 1.00, 0.024), panelBoxMats);
+  frontRightPanel.position.set(-width / 2 + retW / 2, 1.34, depth / 2 - 0.074);
   g.add(frontRightPanel);
+
+  // 실시간 3D 상단 가로 빨간색 층수바 & 좌·우 버튼 패널 동기 갱신 함수!
+  g.userData.setCabinDisplay = (flNum, arrowStr = "") => {
+    const nextBar = makeOverheadRedFloorBarTex(flNum, arrowStr);
+    if (overheadFaceMat.map) overheadFaceMat.map.dispose();
+    overheadFaceMat.map = nextBar;
+    overheadFaceMat.needsUpdate = true;
+
+    const nextPan = makeInteriorButtonPanelTex(flNum);
+    if (sharedPanelFaceMat.map) sharedPanelFaceMat.map.dispose();
+    sharedPanelFaceMat.map = nextPan;
+    sharedPanelFaceMat.needsUpdate = true;
+  };
 
   if (registerInteractable && onOpenPanel) {
     const panelMeta = {
       id: `${cabinId}_panel`,
       getPrompt: () => currentFloor === 34
-        ? "엘리베이터 층수 버튼 패널 (1F 로비 이동)"
-        : "엘리베이터 층수 버튼 패널 (34F 스위트 이동)",
+        ? "엘리베이터 층수 버튼 패널 열기 (1F 로비 이동)"
+        : "엘리베이터 층수 버튼 패널 열기 (34F 스위트 이동)",
       onInteract: () => {
         onOpenPanel(currentFloor);
         return { sfx: "beep" };
@@ -473,6 +585,42 @@ export function buildLotteElevatorCabin(parent, tex, options = {}) {
     };
     registerInteractable(frontLeftPanel, panelMeta);
     registerInteractable(frontRightPanel, panelMeta);
+
+    // ★ 좌/우 조작반 하단 물리 3D [◀|▶ 열기] & [▶|◀ 닫기] 전용 히트 버튼! ★
+    const btnHitMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.0, depthWrite: false });
+    [
+      { px: width / 2 - retW / 2, py: 0.90, tag: "l" },
+      { px: -width / 2 + retW / 2, py: 0.90, tag: "r" }
+    ].forEach(({ px, py, tag }) => {
+      const openBtn3D = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.075, 0.030), btnHitMat);
+      openBtn3D.position.set(px + 0.065, py, depth / 2 - 0.080); // 카메라 기준 왼쪽(◀|▶ 열기)
+      g.add(openBtn3D);
+
+      const closeBtn3D = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.075, 0.030), btnHitMat);
+      closeBtn3D.position.set(px - 0.065, py, depth / 2 - 0.080); // 카메라 기준 오른쪽(▶|◀ 닫기)
+      g.add(closeBtn3D);
+
+      if (onDoorOpen) {
+        registerInteractable(openBtn3D, {
+          id: `${cabinId}_open_${tag}`,
+          getPrompt: () => "◀|▶ 엘리베이터 문 열기 (OPEN)",
+          onInteract: () => {
+            onDoorOpen(currentFloor);
+            return { sfx: "chime", toast: "◀|▶ 엘리베이터 문을 엽니다." };
+          }
+        });
+      }
+      if (onDoorClose) {
+        registerInteractable(closeBtn3D, {
+          id: `${cabinId}_close_${tag}`,
+          getPrompt: () => "▶|◀ 엘리베이터 문 닫기 (CLOSE)",
+          onInteract: () => {
+            onDoorClose(currentFloor);
+            return { sfx: "click", toast: "▶|◀ 엘리베이터 문을 닫습니다." };
+          }
+        });
+      }
+    });
   }
 
   // 4) ★ v21 수학적 정밀 4면 경사 스테인드글라스 천장 코브 (Y = 2.22 ~ 2.44m, 밑으로 절대 안 튀어나옴!) ★
@@ -956,15 +1104,18 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
         // ★ v22 핵심 수리: 캐빈 중심 Z = wallZ + 1.04 = 4.44 -> 정면 버튼 패널이 Z = 3.684(프레임 3.56과 12.4cm 완전 이격!) ★
         // 문지방 연결 대리석 바닥 (Z = 3.40 .. 3.61)
         addFloorSlab(ex - ew / 2, ex + ew / 2, wallZ, wallZ + 0.22, 0.004, plinthMarbleMat, 1.0, 1.0, false);
-        buildLotteElevatorCabin(z7Group, tex, {
+        const cab1F = buildLotteElevatorCabin(z7Group, tex, {
           x: ex, y: 0, z: wallZ + 1.04,
           rotY: Math.PI,
           width: 1.84, depth: 1.66, height: 2.46,
           currentFloor: 1,
           cabinId: "elev_1f_no6",
           registerInteractable,
-          onOpenPanel: callbacks && callbacks.openElevatorPanel
+          onOpenPanel: callbacks && callbacks.openElevatorPanel,
+          onDoorOpen: callbacks && callbacks.onDoorOpen,
+          onDoorClose: callbacks && callbacks.onDoorClose
         });
+        z7Group.userData.cabin1F6 = cab1F;
         colliders.push(
           { minX: ex - 0.98, maxX: ex - 0.86, minZ: wallZ, maxZ: wallZ + 1.92 },
           { minX: ex + 0.86, maxX: ex + 0.98, minZ: wallZ, maxZ: wallZ + 1.92 },
@@ -1376,29 +1527,31 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
   registerInteractable(bellDesk, bellMeta);
   registerInteractable(bellTop, bellMeta);
 
-  // ★ v23 솔리드 경사 하부 트러스 + 측면 스커트 + 2F 상부 착지 하우징 에스컬레이터 (공중부양 0%!) ★
+  // ★ v24 무결점 2F 그랜드 에스컬레이터 (동벽 X=141.0 완전 밀착 + 면 겹침 Z-파이팅 0.000mm + 들보 Y=3.69 하부 정밀 수납!) ★
   const escG = new THREE.Group();
-  escG.position.set(139.3, 0, 26.2);
+  escG.position.set(139.35, 0, 26.2);
   z7Group.add(escG);
-  // 경사 본체 트러스(두께 0.72m, 길이 7.8m -> 모든 계단 아래를 단단하게 지지!)
-  const escTruss = addBox(1.68, 0.72, 7.90, steelMat, 0, 1.54, 0.15, escG);
+  // 경사 본체 트러스(폭 1.54m -> 좌우 난간 ox=±0.81과 4cm 이격, 면 겹침 0%!)
+  const escTruss = addBox(1.54, 0.68, 7.70, steelMat, 0, 1.52, 0.10, escG);
   escTruss.rotation.x = -0.455;
-  // 하부 지지 삼각 벽체(기계실 마감)
-  addBox(1.66, 2.85, 2.20, stoneMat, 0, 1.425, 3.00, escG);
-  // 2F 진입 착지 데크 & 천장 연결 하우징 (Y = 3.55..4.15 -> 천장과 완벽 결합!)
-  addBox(1.86, 0.62, 2.80, teakMat, 0, 3.84, 3.40, escG);
+  // 하부 기계실 석재 마감 벽체 (폭 1.52m, Z_local = 2.00..4.00 -> truss와 비겹침 높이)
+  addBox(1.52, 2.50, 2.00, stoneMat, 0, 1.25, 3.10, escG);
+  // 2F 상부 착지 하우징 (Y = 3.18 .. 3.68 -> 천장 들보 Y=3.69 아래에 1cm 여유로 깔끔히 정지!)
+  addBox(1.74, 0.50, 2.60, teakMat, 0, 3.43, 3.40, escG);
+  // 동벽 쪽 밀폐 마감 필러 (X = 140.15..141.00 -> 벽 사이 어두운 틈새 제거!)
+  addBox(0.84, 3.68, 8.60, stoneMat, 1.22, 1.84, 0.40, escG);
   for (let s = 0; s < 16; s++) {
-    addBox(1.48, 0.16, 0.46, steelMat, 0, 0.225 * s + 0.08, -3.20 + s * 0.45, escG);
+    addBox(1.46, 0.16, 0.46, steelMat, 0, 0.220 * s + 0.08, -3.20 + s * 0.45, escG);
   }
-  [-0.80, 0.80].forEach((ox) => {
-    const rail = addBox(0.08, 0.92, 7.60, glassLobbyMat, ox, 2.22, 0.15, escG);
+  [-0.81, 0.81].forEach((ox) => {
+    const rail = addBox(0.06, 0.90, 7.50, glassLobbyMat, ox, 2.20, 0.10, escG);
     rail.rotation.x = -0.455;
-    const hand = addBox(0.11, 0.07, 7.70, darkWoodMat, ox, 2.68, 0.15, escG);
+    const hand = addBox(0.10, 0.07, 7.60, darkWoodMat, ox, 2.66, 0.10, escG);
     hand.rotation.x = -0.455;
   });
   const escSign = new THREE.Mesh(new THREE.PlaneGeometry(1.60, 0.40), escSignMat);
   escSign.rotation.y = Math.PI;
-  escSign.position.set(139.3, 3.30, 22.2);
+  escSign.position.set(139.35, 3.28, 22.2);
   z7Group.add(escSign);
   colliders.push({ minX: 138.1, maxX: X_LOB_E + 0.3, minZ: 15.8, maxZ: 31.2 });
 
@@ -1458,6 +1611,7 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
     z7Group,
     revWings: revWingGroups,
     lobbyElevDoors,
+    setCabinDisplay(flNum, arrowStr = "") { if (z7Group.userData.cabin1F6) z7Group.userData.cabin1F6.userData.setCabinDisplay(flNum, arrowStr); },
     setLobbyElev6Open(openFlag) {
       lobbyElev6Open = openFlag;
       if (lobbyElevDoors[0]) lobbyElevDoors[0].target = openFlag ? 0.88 : 0.0;

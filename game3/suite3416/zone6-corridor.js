@@ -1040,15 +1040,19 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
         colliders.push(doorCol);
         // ★ v23 34F 북측 1·2호기 문지방 대리석 연결 바닥 (Z = 16.00 .. 16.22 -> 19cm 문턱 틈새 0%!) ★
         addTiledSlab(ex - ew / 2, ex + ew / 2, wallZ - 0.22, wallZ, 0.004, hallMarbleMat, 1.8, 1.8, false);
-        buildLotteElevatorCabin(z6Group, tex, {
+        const cab34 = buildLotteElevatorCabin(z6Group, tex, {
           x: ex, y: 0, z: wallZ - 1.02,
           rotY: 0, // 로컬 +Z(문)가 남쪽(+Z, 34F 홀 방향)을 향하도록!
           width: 1.84, depth: 1.66, height: 2.46,
           currentFloor: 34,
           cabinId: `elev_34f_${idx}`,
           registerInteractable,
-          onOpenPanel: callbacks && callbacks.openElevatorPanel
+          onOpenPanel: callbacks && callbacks.openElevatorPanel,
+          onDoorOpen: callbacks && callbacks.onDoorOpen,
+          onDoorClose: callbacks && callbacks.onDoorClose
         });
+        if (!z6Group.userData.cabins34) z6Group.userData.cabins34 = [];
+        z6Group.userData.cabins34[idx] = cab34;
         // 캐빈 3면 외벽 충돌체
         colliders.push(
           { minX: ex - 0.98, maxX: ex - 0.86, minZ: wallZ - 1.90, maxZ: wallZ },
@@ -1197,6 +1201,7 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
 
   return {
     z6Group, z6ClutterGroup, elevatorDoors, serviceDoors, serviceElevators, zone6Lights: [],
+    setCabinDisplay(flNum, arrowStr = "") { (z6Group.userData.cabins34 || []).forEach((c) => { if (c && c.userData.setCabinDisplay) c.userData.setCabinDisplay(flNum, arrowStr); }); },
     setNorthElevOpen(idx, openFlag) {
       if (idx === 0) elevDownOpen = openFlag;
       else elevUpOpen = openFlag;

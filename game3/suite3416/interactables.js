@@ -64,7 +64,7 @@ const CURTAIN_CHANNELS = [
   { code: "1234", dots: [1, 2, 3, 4], desc: "CH 1+2+3+4 · 3416호 전체 커튼 동시 제어" }
 ];
 
-export function createInteractionManager({ scene, camera, shell, core, zone2, zone34, zone5, zone6, zone7, lights, showToast, onElevatorRide }) {
+export function createInteractionManager({ scene, camera, shell, core, zone2, zone34, zone5, zone6, zone7, lights, showToast, onElevatorRide, onDoorOpen, onDoorClose, isElevRiding }) {
   const sfx = createSfx();
   const raycaster = new THREE.Raycaster();
   const centerNDC = new THREE.Vector2(0, 0);
@@ -433,6 +433,24 @@ export function createInteractionManager({ scene, camera, shell, core, zone2, zo
       };
     });
 
+    // ★ v24 엘리베이터 모달 열기(◀|▶) & 닫기(▶|◀) 버튼 바인딩 ★
+    const btnElevOpen = document.getElementById("btn-elev-open");
+    if (btnElevOpen) {
+      btnElevOpen.onclick = () => {
+        sfx.play("chime");
+        if (onDoorOpen) onDoorOpen();
+        showToast("◀|▶ 엘리베이터 문을 엽니다 (6.5초 후 자동 닫힘).");
+      };
+    }
+    const btnElevClose = document.getElementById("btn-elev-close");
+    if (btnElevClose) {
+      btnElevClose.onclick = () => {
+        sfx.play("click");
+        if (onDoorClose) onDoorClose();
+        showToast("▶|◀ 엘리베이터 문을 닫습니다.");
+      };
+    }
+
     // ★ v19 롯데호텔 서울 미쓰비시 엘리베이터 층수 버튼 모달 바인딩 ★
     document.querySelectorAll(".elev-fl-btn").forEach((btn) => {
       btn.onclick = () => {
@@ -655,10 +673,26 @@ export function createInteractionManager({ scene, camera, shell, core, zone2, zo
       ...(zone6 && zone6.elevatorDoors ? zone6.elevatorDoors : []),
       ...(zone7 && zone7.lobbyElevDoors ? zone7.lobbyElevDoors : [])
     ];
+    const nowMs = performance.now();
+    const ridingNow = isElevRiding ? isElevRiding() : false;
     allPassElevs.forEach((ed) => {
+      // ★ v24 엘리베이터 문 자동 닫힘 타이머 (열린 뒤 6.5초 경과 시 자동으로 스르륵 닫힘!) ★
+      if (ed.target > 0.1 && !ridingNow) {
+        if (!ed.autoCloseAt) ed.autoCloseAt = nowMs + 6500;
+        else if (nowMs >= ed.autoCloseAt) {
+          ed.target = 0.0;
+          ed.autoCloseAt = 0;
+          if (ed.id === "elev_1f_6" && zone7 && zone7.setLobbyElev6Open) zone7.setLobbyElev6Open(false);
+          if (ed.id === "north_0" && zone6 && zone6.setNorthElevOpen) zone6.setNorthElevOpen(0, false);
+          if (ed.id === "north_1" && zone6 && zone6.setNorthElevOpen) zone6.setNorthElevOpen(1, false);
+        }
+      } else if (ed.target <= 0.1) {
+        ed.autoCloseAt = 0;
+      }
+
       const diff = ed.target - ed.open;
       if (Math.abs(diff) > 0.002) {
-        ed.open += diff * Math.min(1, dt * 3.8);
+        ed.open += diff * Math.min(1, dt * 3.6);
         const vis = Math.max(0.06, 1.0 - ed.open);
         const curW = ed.leafW * vis;
         ed.lMesh.scale.x = vis;

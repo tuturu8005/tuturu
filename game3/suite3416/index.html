@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>SUITE 3416 — SUITE 3416 — 스위트 내부 전 구역(ZONE 1~6 전 구역 마스터) 3D v23</title>
+  <title>SUITE 3416 — SUITE 3416 — 스위트 내부 전 구역(ZONE 1~6 전 구역 마스터) 3D v25</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
@@ -13,7 +13,7 @@
     <!-- 로딩 화면 -->
     <div id="loading-overlay">
       <div class="loading-card">
-        <div class="loading-kicker">LOTTE HOTEL · 34F · PERFECTION MASTER v23 (34F 스위트·복도 ↔ 1F 그랜드 로비 완결) (무결점 시야 · 블랙/실버 RB-Y1 · 그랜드 엘베홀) (실시간 거울 · 복도 재건축 · 최적화)</div>
+        <div class="loading-kicker">LOTTE HOTEL · 34F · MASTER EDITION v25 (34F 스위트·복도 ↔ 1F 그랜드 로비 완결) (무결점 시야 · 블랙/실버 RB-Y1 · 그랜드 엘베홀) (실시간 거울 · 복도 재건축 · 최적화)</div>
         <h1>SUITE 3416</h1>
         <p id="loading-sub-msg" class="loading-sub">1/4 · 실사 텍스처 35종 디코딩 준비 중...</p>
         <div class="loading-meta">2026.12.10 (목) 16:56 · 블루아워 · DOUZONE 실사 뷰</div>
@@ -27,7 +27,7 @@
       <div class="hud-left">
         <a href="../index.html" class="hud-pill back-pill" title="게임3 메인으로">←</a>
         <div class="zone-badge">
-          <strong>3416 v23</strong>
+          <strong>3416 v25</strong>
           <span id="zone-sub-label">ZONE 1 · 메인룸</span>
         </div>
       </div>
@@ -302,7 +302,7 @@
       </div>
     </div>
 
-    <!-- 모달 4.5: ★ v19 실사 롯데호텔 서울 메인타워 미쓰비시 엘리베이터 조작 패널 (34F ↔ 1F 실제 탑승!) ★ -->
+    <!-- 모달 4.5: ★ v25 실사 롯데호텔 서울 미쓰비시 엘리베이터 조작 패널 (가로 빨간 층수바 · 21/22 가로 길쭉이 · 23~34 순서대로 1:1 정사각형!) ★ -->
     <div id="modal-elevator" class="modal-backdrop hidden">
       <div class="modal-card elev-card">
         <div class="modal-head">
@@ -310,44 +310,61 @@
           <button class="modal-x" data-close="modal-elevator" aria-label="닫기">✕</button>
         </div>
         <div class="elev-body">
-          <div class="elev-top-disp">
-            <span class="elev-disp-lbl">FLOOR</span>
-            <span id="elev-led-floor" class="elev-led-num">34</span>
+          <!-- 앞 벽 맨 위 가로 빨간색 층수 표시바 -->
+          <div id="elev-red-strip" class="elev-red-strip" aria-label="현재 층수 표시바">
+            <span id="elev-red-up" class="red-arrow">▲</span>
+            <div class="elev-red-nums"><span class="red-fl" data-rfl="B1">B1</span><span class="red-fl" data-rfl="1">1</span><span class="red-fl" data-rfl="2">2</span><span class="red-fl" data-rfl="3">3</span><span class="red-fl" data-rfl="4">4</span><span class="red-fl" data-rfl="21">21</span><span class="red-fl" data-rfl="22">22</span><span class="red-fl" data-rfl="23">23</span><span class="red-fl" data-rfl="24">24</span><span class="red-fl" data-rfl="25">25</span><span class="red-fl" data-rfl="26">26</span><span class="red-fl" data-rfl="27">27</span><span class="red-fl" data-rfl="28">28</span><span class="red-fl" data-rfl="29">29</span><span class="red-fl" data-rfl="30">30</span><span class="red-fl" data-rfl="31">31</span><span class="red-fl" data-rfl="32">32</span><span class="red-fl" data-rfl="33">33</span><span class="red-fl active" data-rfl="34">34</span><span class="red-fl" data-rfl="36">36</span><span class="red-fl" data-rfl="37">37</span><span class="red-fl" data-rfl="38">38</span></div>
+            <span id="elev-red-dn" class="red-arrow">▼</span>
           </div>
           <div id="elev-ride-status" class="elev-status">현재 34F 스위트층 정차 중 · 1F 로비를 눌러 이동하세요</div>
 
+          <!-- 상단 가로 길쭉이 3개 (35층 없음) -->
           <div class="elev-wide-group">
             <button class="elev-fl-btn wide" data-floor="38"><b>38</b><small>무궁화 · 모모야마</small></button>
             <button class="elev-fl-btn wide" data-floor="37"><b>37</b><small>도림 · 연회장</small></button>
             <button class="elev-fl-btn wide" data-floor="36"><b>36</b><small>연회장 (벨뷰/아스터)</small></button>
           </div>
 
+          <!-- 중단 진짜 1:1 정사각형 버튼 2열 (순서대로 23 24 -> 33 34, 34가 우상단 마지막!) -->
           <div class="elev-sq-grid">
-            <button class="elev-fl-btn sq" data-floor="27">27</button>
-            <button class="elev-fl-btn sq active-fl" data-floor="34">34</button>
-            <button class="elev-fl-btn sq" data-floor="26">26</button>
             <button class="elev-fl-btn sq" data-floor="33">33</button>
-            <button class="elev-fl-btn sq" data-floor="25">25</button>
-            <button class="elev-fl-btn sq" data-floor="32">32</button>
-            <button class="elev-fl-btn sq" data-floor="24">24</button>
+            <button class="elev-fl-btn sq active-fl" data-floor="34">34</button>
             <button class="elev-fl-btn sq" data-floor="31">31</button>
-            <button class="elev-fl-btn sq" data-floor="23">23</button>
-            <button class="elev-fl-btn sq" data-floor="30">30</button>
-            <button class="elev-fl-btn sq" data-floor="22">22</button>
+            <button class="elev-fl-btn sq" data-floor="32">32</button>
             <button class="elev-fl-btn sq" data-floor="29">29</button>
-            <button class="elev-fl-btn sq" data-floor="21">21</button>
+            <button class="elev-fl-btn sq" data-floor="30">30</button>
+            <button class="elev-fl-btn sq" data-floor="27">27</button>
             <button class="elev-fl-btn sq" data-floor="28">28</button>
+            <button class="elev-fl-btn sq" data-floor="25">25</button>
+            <button class="elev-fl-btn sq" data-floor="26">26</button>
+            <button class="elev-fl-btn sq" data-floor="23">23</button>
+            <button class="elev-fl-btn sq" data-floor="24">24</button>
           </div>
 
+          <!-- 하단 가로 길쭉이 7개 (22·21 포함!) -->
           <div class="elev-wide-group">
+            <button class="elev-fl-btn wide" data-floor="22"><b>22</b><small>객실 · 클럽</small></button>
+            <button class="elev-fl-btn wide" data-floor="21"><b>21</b><small>객실 · 라운지</small></button>
             <button class="elev-fl-btn wide" data-floor="4"><b>4</b><small>피트니스 · 사우나</small></button>
             <button class="elev-fl-btn wide" data-floor="3"><b>3</b><small>사파이어 볼룸</small></button>
             <button class="elev-fl-btn wide" data-floor="2"><b>2</b><small>크리스탈 볼룸</small></button>
             <button class="elev-fl-btn wide hi-lobby" data-floor="1"><b>1</b><small>로비 LOBBY · 델리카한스 · 채율</small></button>
             <button class="elev-fl-btn wide" data-floor="B1"><b>B1</b><small>아케이드 · 주차장</small></button>
           </div>
+
+          <!-- 최하단 진짜 1:1 정사각형 열기/닫기 버튼 -->
+          <div class="elev-door-ctrl-row">
+            <button id="btn-elev-open" type="button" class="elev-fl-btn sq door-ctrl open-btn"><span>◀|▶</span><small>열기</small></button>
+            <button id="btn-elev-close" type="button" class="elev-fl-btn sq door-ctrl close-btn"><span>▶|◀</span><small>닫기</small></button>
+          </div>
         </div>
       </div>
+    </div>
+
+    <!-- 주행 중 실시간 층수 표시 상단 HUD 배지 -->
+    <div id="elev-transit-hud" class="elev-transit-hud hidden">
+      <span class="elev-transit-icon">🛗</span>
+      <span id="elev-transit-text">▼ 34F 하강 중...</span>
     </div>
 
     <!-- 모달 5: 조작 & v4 안내 -->
@@ -355,8 +372,8 @@
       <div class="panel-card">
         <div class="panel-head">
           <div>
-            <div class="panel-kicker">SUITE 3416 · PERFECTION MASTER v23 (34F 스위트·복도 ↔ 1F 그랜드 로비 완결) (무결점 시야 · 블랙/실버 RB-Y1 · 그랜드 엘베홀) (실시간 거울 · 복도 재건축 · 최적화) GUIDE</div>
-            <h3>조작 및 v23 (실시간 거울 · 복도 재건축 · 최적화) 안내</h3>
+            <div class="panel-kicker">SUITE 3416 · MASTER EDITION v25 (34F 스위트·복도 ↔ 1F 그랜드 로비 완결) (무결점 시야 · 블랙/실버 RB-Y1 · 그랜드 엘베홀) (실시간 거울 · 복도 재건축 · 최적화) GUIDE</div>
+            <h3>조작 및 v25 (실시간 거울 · 복도 재건축 · 최적화) 안내</h3>
           </div>
           <button class="modal-x" data-close="modal-help">✕</button>
         </div>

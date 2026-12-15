@@ -199,11 +199,16 @@ async function boot() {
   let zone6 = null;
   let zone7 = null;
 
-  function syncElevatorModalDisplay(flNum, statusMsg = "") {
-    const disp = document.getElementById("elev-led-floor");
+  function syncElevatorModalDisplay(flNum, statusMsg = "", arrow = "") {
     const st = document.getElementById("elev-ride-status");
-    if (disp) disp.textContent = String(flNum);
     if (st) st.textContent = statusMsg || (flNum === 34 ? "현재 34F 스위트층 정차 중 · 1F 로비를 눌러 이동하세요" : "현재 1F 그랜드 로비 정차 중 · 34F를 눌러 복귀하세요");
+    document.querySelectorAll("#elev-red-strip .red-fl").forEach((el) => {
+      el.classList.toggle("active", el.dataset.rfl === String(flNum));
+    });
+    const upEl = document.getElementById("elev-red-up");
+    const dnEl = document.getElementById("elev-red-dn");
+    if (upEl) upEl.classList.toggle("lit", arrow.includes("▲"));
+    if (dnEl) dnEl.classList.toggle("lit", arrow.includes("▼"));
     document.querySelectorAll(".elev-fl-btn").forEach((b) => {
       b.classList.toggle("active-fl", b.dataset.floor === String(flNum));
     });
@@ -215,6 +220,40 @@ async function boot() {
     openModal("modal-elevator");
   }
 
+  let active34CabIdx = 0;
+
+  function handleCabinDoorOpen() {
+    if (elevRiding) return;
+    if (currentFloor === 34 && zone6) {
+      active34CabIdx = camera.position.x > 14.2 ? 1 : 0;
+      zone6.setNorthElevOpen(active34CabIdx, true);
+      if (zone6.elevatorDoors[active34CabIdx]) zone6.elevatorDoors[active34CabIdx].autoCloseAt = performance.now() + 6500;
+    } else if (currentFloor === 1 && zone7) {
+      zone7.setLobbyElev6Open(true);
+      if (zone7.lobbyElevDoors[0]) zone7.lobbyElevDoors[0].autoCloseAt = performance.now() + 6500;
+    }
+  }
+
+  function handleCabinDoorClose() {
+    if (elevRiding) return;
+    if (currentFloor === 34 && zone6) {
+      zone6.setNorthElevOpen(0, false);
+      zone6.setNorthElevOpen(1, false);
+      zone6.elevatorDoors.forEach((ed) => { ed.autoCloseAt = 0; });
+    } else if (currentFloor === 1 && zone7) {
+      zone7.setLobbyElev6Open(false);
+      zone7.lobbyElevDoors.forEach((ed) => { ed.autoCloseAt = 0; });
+    }
+  }
+
+  function setTransitHud(visible, text = "") {
+    const hud = document.getElementById("elev-transit-hud");
+    const lbl = document.getElementById("elev-transit-text");
+    if (!hud) return;
+    hud.classList.toggle("hidden", !visible);
+    if (lbl && text) lbl.textContent = text;
+  }
+
   async function startElevatorRide(targetFl) {
     if (elevRiding) return;
     if (targetFl === currentFloor) {
@@ -223,43 +262,77 @@ async function boot() {
       return;
     }
     elevRiding = true;
-    // 1) 문 닫기 시작 + 카운트다운 표시
+    closeAllModals();
+    setTransitHud(true, `▶|◀ 문이 닫히는 중... (${currentFloor}F → ${targetFl}F)`);
+
+    // 1단계: 현재 엘리베이터 문을 100% 완전히 닫은 뒤 출발!
     if (currentFloor === 34 && zone6) {
+      active34CabIdx = camera.position.x > 14.2 ? 1 : 0;
       zone6.setNorthElevOpen(0, false);
       zone6.setNorthElevOpen(1, false);
+      const t0 = performance.now();
+      while (performance.now() - t0 < 1600) {
+        const d0 = zone6.elevatorDoors[0] ? zone6.elevatorDoors[0].open : 0;
+        const d1 = zone6.elevatorDoors[1] ? zone6.elevatorDoors[1].open : 0;
+        if (d0 < 0.03 && d1 < 0.03) break;
+        await new Promise((r) => setTimeout(r, 50));
+      }
     } else if (currentFloor === 1 && zone7) {
       zone7.setLobbyElev6Open(false);
+      const t0 = performance.now();
+      while (performance.now() - t0 < 1600) {
+        const d0 = zone7.lobbyElevDoors[0] ? zone7.lobbyElevDoors[0].open : 0;
+        if (d0 < 0.03) break;
+        await new Promise((r) => setTimeout(r, 50));
+      }
     }
-    syncElevatorModalDisplay(currentFloor, targetFl === 1 ? "▼ 문이 닫힙니다... 1F 로비로 하강 중" : "▲ 문이 닫힙니다... 34F 스위트로 상승 중");
+
+    // 2단계: 문이 100% 닫힌 상태에서 실제 주행 대기 ("기다리는 맛" + 3D 디스플레이 실시간 카운트다운 + 모터 진동!)
     if (interactMgr) interactMgr.sfx.play("motor");
+    const arrow = targetFl === 1 ? "▼ " : "▲ ";
+    const seq = targetFl === 1
+      ? [34, 33, 31, 29, 27, 25, 23, 22, 21, 4, 3, 2, 1]
+      : [1, 2, 3, 4, 21, 22, 23, 25, 27, 29, 31, 33, 34];
 
-    const seq = targetFl === 1 ? [34, 30, 26, 22, 14, 7, 1] : [1, 7, 14, 22, 26, 30, 34];
     for (let i = 0; i < seq.length; i++) {
-      await new Promise((r) => setTimeout(r, 310));
-      syncElevatorModalDisplay(seq[i], targetFl === 1 ? `▼ ${seq[i]}F 통과 중... (목적지: 1F 그랜드 로비)` : `▲ ${seq[i]}F 통과 중... (목적지: 34F 스위트)`);
+      const flNow = seq[i];
+      const msg = targetFl === 1
+        ? `▼ ${flNow}F 하강 중... (목적지: 1F 그랜드 로비)`
+        : `▲ ${flNow}F 상승 중... (목적지: 34F 스위트층)`;
+      setTransitHud(true, msg);
+      if (currentFloor === 34 && zone6) zone6.setCabinDisplay(flNow, arrow);
+      if (currentFloor === 1 && zone7) zone7.setCabinDisplay(flNow, arrow);
+      await new Promise((r) => setTimeout(r, 370));
     }
 
-    // 2) 도착 층 캐빈 내부로 순간 이동 + 층 가시성 스왑 + 문 자동 개방!
+    // 3단계: 문이 닫혀 있는 동안 도착 층 캐빈 내부로 무결점 전환 + 도착 차임 + 문 스르륵 개방!
     currentFloor = targetFl;
     if (controls) {
       if (targetFl === 1) {
-        // 1F 고층부 6호기 캐빈 내부(X=115.65, Z=4.28), 북쪽 홀(-Z -> yaw=0)을 바라봄!
         controls.teleportTo(115.65, 4.44, 0.0, -0.02);
       } else {
-        // 34F 북측 1호기 캐빈 내부(X=12.64, Z=15.32), 남쪽 홀(+Z -> yaw=PI)을 바라봄!
-        controls.teleportTo(12.64, 15.18, Math.PI, -0.02);
+        const destX = active34CabIdx === 1 ? 15.74 : 12.64;
+        controls.teleportTo(destX, 15.18, Math.PI, -0.02);
       }
     }
     updateZoneGroupVisibility(camera.position.x, camera.position.z, zoneGroups);
-    if (targetFl === 1 && zone7) zone7.setLobbyElev6Open(true);
-    if (targetFl === 34 && zone6) zone6.setNorthElevOpen(0, true);
+    if (targetFl === 1 && zone7) {
+      zone7.setCabinDisplay(1, "");
+      zone7.setLobbyElev6Open(true);
+      if (zone7.lobbyElevDoors[0]) zone7.lobbyElevDoors[0].autoCloseAt = performance.now() + 7000;
+    }
+    if (targetFl === 34 && zone6) {
+      zone6.setCabinDisplay(34, "");
+      zone6.setNorthElevOpen(active34CabIdx, true);
+      if (zone6.elevatorDoors[active34CabIdx]) zone6.elevatorDoors[active34CabIdx].autoCloseAt = performance.now() + 7000;
+    }
     if (interactMgr) interactMgr.sfx.play("chime");
+    setTransitHud(false);
 
-    closeAllModals();
     showToast(
       targetFl === 1
-        ? "🛗 [1F 그랜드 로비 도착] 띵— ♪ 엘리베이터 문이 열립니다! 폭포와 1층 그랜드 로비를 탐험하세요."
-        : "🛗 [34F 스위트층 도착] 띵— ♪ 34층 엘리베이터 홀로 복귀했습니다.",
+        ? "🛗 [1F 그랜드 로비 도착] 띵— ♪ 문이 열립니다! (7초 후 자동 닫힘)"
+        : "🛗 [34F 스위트층 도착] 띵— ♪ 문이 열립니다! (7초 후 자동 닫힘)",
       4200
     );
     elevRiding = false;
@@ -267,15 +340,26 @@ async function boot() {
 
   setLoadStatus(72, "2/4 · ZONE 6 34층 복도 & 실사 엘리베이터 캐빈 빌드 중...");
   await nextFrame();
-  zone6 = buildZone6Corridor(scene, tex, shell, registerInteractable, colliders, { openElevatorPanel });
+  zone6 = buildZone6Corridor(scene, tex, shell, registerInteractable, colliders, {
+    openElevatorPanel,
+    onDoorOpen: handleCabinDoorOpen,
+    onDoorClose: handleCabinDoorClose
+  });
 
   setLoadStatus(79, "2/4 · ZONE 7 1F 8기 엘리베이터 홀 & 360° 그랜드 로비 빌드 중...");
   await nextFrame();
-  zone7 = buildZone7Lobby(scene, tex, shell, registerInteractable, colliders, { openElevatorPanel });
+  zone7 = buildZone7Lobby(scene, tex, shell, registerInteractable, colliders, {
+    openElevatorPanel,
+    onDoorOpen: handleCabinDoorOpen,
+    onDoorClose: handleCabinDoorClose
+  });
 
   interactMgr = createInteractionManager({
     scene, camera, shell, core, zone2, zone34, zone5, zone6, zone7, lights, showToast,
-    onElevatorRide: startElevatorRide
+    onElevatorRide: startElevatorRide,
+    onDoorOpen: handleCabinDoorOpen,
+    onDoorClose: handleCabinDoorClose,
+    isElevRiding: () => elevRiding
   });
   pendingInteractables.forEach(([obj, meta]) => interactMgr.register(obj, meta));
   interactMgr.bindUI(props);
@@ -324,6 +408,9 @@ async function boot() {
     updateLightPool(cx, cz);
     updateMirrorCulling(cx, cz);
     bumpMirrorFrame();
+    if (elevRiding) {
+      camera.position.y = 1.56 + Math.sin(elapsed * 42.0) * 0.0022;
+    }
     renderer.render(scene, camera);
     await nextFrame();
   }
@@ -417,7 +504,7 @@ async function boot() {
       interactMgr.sfx.play("click");
       loadingOverlay.classList.add("fade-out");
       setTimeout(() => loadingOverlay.classList.add("hidden"), 460);
-      showToast("✨ SUITE 3416 v23 입장! 황금 버드케이지 카트 재조형 + 1F/34F 잔여 결함 11종 100% 완치 완료!", 5000);
+      showToast("✨ SUITE 3416 v25 입장! 엘베 바닥/천장 신텍스처 · 상단 가로 빨간 층수바 · 21/22 길쭉이 & 23~34 정사각형 버튼 완비!", 5200);
     };
   }
 
