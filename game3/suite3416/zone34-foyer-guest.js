@@ -149,7 +149,7 @@ export function createSculptedToilet(whitePorcelainMat, chromeMat, lidOpen = fal
 
   const water = new THREE.Mesh(
     new THREE.CircleGeometry(0.095, 36),
-    new THREE.MeshPhysicalMaterial({ color: 0xcbe8f5, roughness: 0.05, metalness: 0.05, clearcoat: 1.0, transparent: true, opacity: 0.72 })
+    new THREE.MeshStandardMaterial({ color: 0xcbe8f5, roughness: 0.05, metalness: 0.05, transparent: true, opacity: 0.72 })
   );
   water.rotation.x = -Math.PI / 2;
   water.scale.set(0.92, 1.22, 1);

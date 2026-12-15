@@ -65,7 +65,7 @@ const CURTAIN_CHANNELS = [
 ];
 
 export function createInteractionManager(opts) {
-  const { scene, camera, shell, core, lights, showToast, onElevatorRide, onDoorOpen, onDoorClose, isElevRiding } = opts;
+  const { scene, camera, shell, core, lights, showToast, onElevatorRide, onDoorOpen, onDoorClose, onDoorFullyClosed, isElevRiding } = opts;
   let zone2 = opts.zone2 || null;
   let zone34 = opts.zone34 || null;
   let zone5 = opts.zone5 || null;
@@ -488,22 +488,17 @@ export function createInteractionManager(opts) {
     applyLighting();
   }
 
-  let solidRaycastList = null;
+  let occluderList = null;
+  const _tmpBoxPos = new THREE.Vector3();
 
-  function buildSolidRaycastList() {
+  function buildOccluderList() {
     const list = [];
-    if (!scene) return targets;
+    if (!scene) return list;
     scene.traverse((obj) => {
-      if (!obj.isMesh) return;
-      if (obj.userData.ignoreRaycast) return;
-      // 상호작용 대상(rbyHit 포함)은 무조건 포함
-      if (obj.userData.interactable) {
-        list.push(obj);
-        return;
-      }
-      // 바닥 그림자(depthWrite:false), 창문 반사막, 투명 히트박스 등 비고체 장식은 가림판에서 제외
+      if (!obj.isMesh || obj.userData.ignoreRaycast || obj.userData.interactable) return;
       const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
       if (!mat || mat.visible === false || mat.depthWrite === false) return;
+      if (obj.geometry && !obj.geometry.boundingSphere) obj.geometry.computeBoundingSphere();
       list.push(obj);
     });
     return list;
@@ -518,20 +513,45 @@ export function createInteractionManager(opts) {
     return true;
   }
 
-  // ★ v14 벽·문 가림(Occlusion) 정밀 레이캐스트: 벽이나 닫힌 문이 먼저 맞으면 뒤쪽 문/스위치 상호작용 100% 차단! ★
+  // ★ v29 초고속 2단계 가림(Occlusion) 레이캐스트: 1) 상호작용 대상(~80개)만 먼저 검사 -> 2) 맞았을 때만 근거리 벽 가림 확인 (CPU 비용 95% 절감!) ★
   function updateRaycast() {
-    if (!solidRaycastList) solidRaycastList = buildSolidRaycastList();
     raycaster.setFromCamera(centerNDC, camera);
     raycaster.far = 3.2;
-    const hits = raycaster.intersectObjects(solidRaycastList, false);
+    const tHits = raycaster.intersectObjects(targets, false);
 
     hovered = null;
-    for (let i = 0; i < hits.length; i++) {
-      const obj = hits[i].object;
+    let firstTarget = null;
+    let firstDist = 999;
+    for (let i = 0; i < tHits.length; i++) {
+      const obj = tHits[i].object;
       if (!isEffectivelyVisible(obj)) continue;
-      // 가장 먼저 맞은 보이는 고체 표면이 상호작용 대상일 때만 활성화! (벽/기둥/다른 문이면 즉시 종료!)
-      hovered = obj.userData.interactable || null;
+      firstTarget = obj;
+      firstDist = tHits[i].distance;
       break;
+    }
+
+    if (firstTarget) {
+      if (!occluderList) occluderList = buildOccluderList();
+      let blocked = false;
+      const camPos = camera.position;
+      raycaster.far = Math.max(0.05, firstDist - 0.015);
+      for (let i = 0; i < occluderList.length; i++) {
+        const occ = occluderList[i];
+        if (!isEffectivelyVisible(occ)) continue;
+        // 바운딩 스피어 고속 사전 필터 (카메라에서 멀리 있는 메시는 삼각형 검사 스킵!)
+        const bs = occ.geometry && occ.geometry.boundingSphere;
+        if (bs) {
+          _tmpBoxPos.copy(bs.center).applyMatrix4(occ.matrixWorld);
+          const maxReach = bs.radius + firstDist + 0.5;
+          if (_tmpBoxPos.distanceToSquared(camPos) > maxReach * maxReach) continue;
+        }
+        const oHits = raycaster.intersectObject(occ, false);
+        if (oHits.length > 0 && oHits[0].distance < firstDist - 0.015) {
+          blocked = true;
+          break;
+        }
+      }
+      if (!blocked) hovered = firstTarget.userData.interactable || null;
     }
 
     const ch = document.getElementById("crosshair");
@@ -700,9 +720,10 @@ export function createInteractionManager(opts) {
         ed.autoCloseAt = 0;
       }
 
+      const prevOpen = ed.open;
       const diff = ed.target - ed.open;
       if (Math.abs(diff) > 0.001) {
-        ed.open = Math.abs(diff) < 0.008 ? ed.target : ed.open + diff * Math.min(1, dt * 5.0);
+        ed.open = Math.abs(diff) < 0.008 ? ed.target : ed.open + diff * Math.min(1, dt * 4.6);
         const vis = Math.max(0.06, 1.0 - ed.open);
         const curW = ed.leafW * vis;
         ed.lMesh.scale.x = vis;
@@ -711,6 +732,10 @@ export function createInteractionManager(opts) {
         ed.rMesh.position.x = (ed.ex + ed.leafW) - curW / 2;
       }
       if (ed.colBox) ed.colBox.disabled = ed.open > 0.62;
+      // 문이 방금 완전히 닫혔으면 예약된 층 출발 트리거!
+      if (prevOpen > 0.005 && ed.open <= 0.005 && ed.target <= 0.005 && onDoorFullyClosed) {
+        onDoorFullyClosed(ed);
+      }
     });
     // ZONE 7 1층 로비 메인 회전문 부드러운 회전
     if (zone7 && zone7.revWings && zone7.z7Group.visible) {
@@ -762,12 +787,12 @@ export function createInteractionManager(opts) {
     else if (key === "zone5") zone5 = obj;
     else if (key === "zone6") zone6 = obj;
     else if (key === "zone7") zone7 = obj;
-    solidRaycastList = null;
+    occluderList = null;
     applyLighting();
   }
 
   function invalidateRaycast() {
-    solidRaycastList = null;
+    occluderList = null;
   }
 
   return { register, attachZone, invalidateRaycast, bindUI, toggleTopLight, toggleBottomLight, toggleBathVanity, toggleBathShower, toggleGuestLight, updateRaycast, triggerHovered, updateAnimations, updateZoneLightCulling, sfx };

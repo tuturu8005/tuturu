@@ -433,14 +433,10 @@ export function buildRoomShell(scene, tex, registerInteractable, colliders) {
 
   // v7: 각도에 따라 실내 천장 빛이 매끈하게 반사되는 호텔 로이(Low-E) 복층 통창 유리!
   // v8: 각도별 프레넬 반사가 또렷하게 살아있는 호텔 복층 통창 유리!
-  const glassMat = new THREE.MeshPhysicalMaterial({
+  const glassMat = new THREE.MeshStandardMaterial({
     color: 0xd4e6f2,
     roughness: 0.02,
     metalness: 0.24,
-    ior: 1.52,
-    reflectivity: 1.0,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.02,
     envMapIntensity: 2.65,
     transparent: true,
     opacity: 0.28

@@ -348,7 +348,7 @@ function decodeSpecList(loader, maxAniso, specs, tex, onProgress, batchSize = 4)
 // ★ v28 1단계: ZONE 1 핵심 텍스처 12종만 초고속 디코딩 (입장 버튼 즉시 활성화용!) ★
 export async function loadCoreTexturesAsync(renderer, onProgress) {
   const loader = new THREE.TextureLoader();
-  const maxAniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  const maxAniso = Math.min((window.innerWidth < 820 ? 1 : 2), renderer.capabilities.getMaxAnisotropy());
   const tex = {
     wallMap: buildWallTexture(),
     walnutMap: buildWalnutTexture(),
@@ -364,7 +364,7 @@ export async function loadCoreTexturesAsync(renderer, onProgress) {
 // ★ v28 2단계: ZONE 2~7 확장 텍스처 23종 백그라운드 분할 디코딩 (프레임 양보!) ★
 export async function loadExtraTexturesAsync(renderer, tex, onProgress) {
   const loader = new THREE.TextureLoader();
-  const maxAniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  const maxAniso = Math.min((window.innerWidth < 820 ? 1 : 2), renderer.capabilities.getMaxAnisotropy());
   await decodeSpecList(loader, maxAniso, EXTRA_TEX_SPECS, tex, onProgress, 4);
   return tex;
 }

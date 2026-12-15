@@ -53,11 +53,11 @@ export function createHollowTpRollGeom(radius = 0.054, height = 0.105) {
 // ★ v7 공통: 굴곡·목·어깨·라벨이 살아있는 PET 생수병 조립기 ★
 export function createWaterBottleGroup() {
   const g = new THREE.Group();
-  const petMat = new THREE.MeshPhysicalMaterial({
-    color: 0xe6f4ff, roughness: 0.08, metalness: 0.02, clearcoat: 1.0, clearcoatRoughness: 0.06,
+  const petMat = new THREE.MeshStandardMaterial({
+    color: 0xe6f4ff, roughness: 0.08, metalness: 0.02,
     transparent: true, opacity: 0.58, envMapIntensity: 1.25
   });
-  const waterMat = new THREE.MeshPhysicalMaterial({
+  const waterMat = new THREE.MeshStandardMaterial({
     color: 0xcbe8fc, roughness: 0.05, transparent: true, opacity: 0.45
   });
   const labelMat = new THREE.MeshStandardMaterial({ color: 0x1d6fd6, roughness: 0.35, metalness: 0.04 });
@@ -293,7 +293,7 @@ export function buildPropsLayers(scene, tex, registerInteractable, colliders, ca
   addSmoothShell(0.164, 0.018, 0.028, 0.006, stealthBlkMat, 0, 0.164, 0.034, headG);
   addBox(0.156, 0.009, 0.030, greenStripMat, 0, 0.176, 0.034, headG, false, false);
 
-  const lensMat = new THREE.MeshPhysicalMaterial({ color: 0x05080d, roughness: 0.04, metalness: 0.92, clearcoat: 1.0, envMapIntensity: 1.5 });
+  const lensMat = new THREE.MeshStandardMaterial({ color: 0x05080d, roughness: 0.04, metalness: 0.92, envMapIntensity: 1.5 });
   const rbyStatusLedMat = new THREE.MeshStandardMaterial({ color: 0x2dd4bf, emissive: 0x2dd4bf, emissiveIntensity: 1.6 });
   [-0.040, 0.040].forEach((lx) => {
     const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.014, 32), machinedAluMat);

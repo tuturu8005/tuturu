@@ -981,7 +981,7 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
         const cab34 = buildLotteElevatorCabin(z6Group, tex, {
           x: ex, y: 0, z: wallZ - 1.02,
           rotY: 0, // 로컬 +Z(문)가 남쪽(+Z, 34F 홀 방향)을 향하도록!
-          width: 1.84, depth: 1.66, height: 2.46,
+          width: 1.84, depth: 1.66, height: 2.54,
           currentFloor: 34,
           cabinId: `elev_34f_${idx}`,
           registerInteractable,
@@ -1002,7 +1002,7 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
         buildLotteElevatorCabin(z6Group, tex, {
           x: ex, y: 0, z: wallZ + 0.90,
           rotY: Math.PI,
-          width: 1.84, depth: 1.66, height: 2.46,
+          width: 1.84, depth: 1.66, height: 2.54,
           currentFloor: 34,
           cabinId: `elev_34f_s_${idx}`
         });
@@ -1140,7 +1140,7 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
 
   return {
     z6Group, z6ClutterGroup, elevatorDoors, serviceDoors, serviceElevators, zone6Lights: [],
-    setCabinDisplay(flNum, arrowStr = "") { (z6Group.userData.cabins34 || []).forEach((c) => { if (c && c.userData.setCabinDisplay) c.userData.setCabinDisplay(flNum, arrowStr); }); },
+    setCabinDisplay(flNum, arrowStr = "", reservedFl = null) { (z6Group.userData.cabins34 || []).forEach((c) => { if (c && c.userData.setCabinDisplay) c.userData.setCabinDisplay(flNum, arrowStr, reservedFl); }); },
     setNorthElevOpen(idx, openFlag) {
       if (idx === 0) elevDownOpen = openFlag;
       else elevUpOpen = openFlag;

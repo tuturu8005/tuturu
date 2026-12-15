@@ -260,18 +260,18 @@ function drawOverheadRedFloorBar(c, activeFloor = 34, dirArrow = "") {
     const cx = startX + idx * step;
     const isNow = fl === activeStr;
     if (isNow) {
-      ctx.fillStyle = "rgba(255, 28, 28, 0.24)";
-      ctx.fillRect(cx - 21, 14, 42, 68);
-      ctx.strokeStyle = "#ff3b3b";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(cx - 21, 14, 42, 68);
+      ctx.fillStyle = "rgba(255, 24, 24, 0.34)";
+      ctx.fillRect(cx - 21, 12, 42, 72);
+      ctx.strokeStyle = "#ff4545";
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(cx - 21, 12, 42, 72);
       ctx.shadowColor = "#ff1a1a";
-      ctx.shadowBlur = 18;
-      ctx.fillStyle = "#ff2e2e";
-      ctx.font = "900 28px monospace";
+      ctx.shadowBlur = 20;
+      ctx.fillStyle = "#ff3838";
+      ctx.font = "900 30px monospace";
     } else {
       ctx.shadowBlur = 0;
-      ctx.fillStyle = "#7c1d1d";
+      ctx.fillStyle = "#b91c1c";
       ctx.font = "700 23px monospace";
     }
     ctx.fillText(fl, cx, 50);
@@ -292,7 +292,7 @@ function makeOverheadRedFloorBarTex(activeFloor = 34, dirArrow = "") {
 }
 
 // ★ v25 좌·우 동일 조작 버튼 패널 (38·37·36 가로 길쭉이 / 23~34 순서대로 1:1 정사각형 2열 / 22·21·4·3·2·1·B1 가로 길쭉이 / 하단 정사각형 열기·닫기!) ★
-function drawInteriorButtonPanel(c, floorNum = 34) {
+function drawInteriorButtonPanel(c, floorNum = 34, reservedFloor = null) {
   const ctx = c.getContext("2d");
   const grad = ctx.createLinearGradient(0, 0, 256, c.height);
   grad.addColorStop(0, "#473726");
@@ -305,10 +305,11 @@ function drawInteriorButtonPanel(c, floorNum = 34) {
   ctx.strokeRect(4, 4, 248, c.height - 8);
 
   const curStr = String(floorNum);
+  const resStr = reservedFloor !== null && reservedFloor !== undefined ? String(reservedFloor) : "";
   let y = 20;
 
   const drawWideBtn = (num, sub, h = 34) => {
-    const lit = curStr === num;
+    const lit = curStr === num || (resStr && resStr === num);
     ctx.fillStyle = lit ? "#4a1212" : "#15120f";
     ctx.fillRect(22, y, 212, h);
     ctx.strokeStyle = lit ? "#ff4d4d" : "#a88649";
@@ -353,7 +354,7 @@ function drawInteriorButtonPanel(c, floorNum = 34) {
       [sqLeftX,  lNum],
       [sqRightX, rNum]
     ].forEach(([bx, num]) => {
-      const lit = curStr === num;
+      const lit = curStr === num || (resStr && resStr === num);
       ctx.fillStyle = lit ? "#4a1212" : "#15120f";
       ctx.fillRect(bx, y, sqSize, sqSize);
       ctx.strokeStyle = lit ? "#ff4d4d" : "#a88649";
@@ -420,7 +421,7 @@ export function buildLotteElevatorCabin(parent, tex, options = {}) {
     rotY = 0,
     width = 1.84,
     depth = 1.66,
-    height = 2.46,
+    height = 2.54,
     currentFloor = 34,
     cabinId = "elev_34f",
     registerInteractable = null,
@@ -472,7 +473,7 @@ export function buildLotteElevatorCabin(parent, tex, options = {}) {
   addLocal(0.03, 0.07, depth, darkBaseMat,  width / 2 - 0.015, 0.045, 0);
   addLocal(0.03, 0.07, depth, darkBaseMat, -width / 2 + 0.015, 0.045, 0);
 
-  const wallH = height - 0.24; // 2.22m (천장 코브 하단 y=2.22에 정확히 맞물림!)
+  const wallH = height - 0.24; // 2.30m (천장 코브 하단 y=2.30에 정확히 맞물림!)
 
   const addGoldFramedWall = (panelW, panelH, withBackMirror = false) => {
     const wg = new THREE.Group();
@@ -524,18 +525,22 @@ export function buildLotteElevatorCabin(parent, tex, options = {}) {
   addLocal(0.018, 0.20, 0.44, darkBaseMat, -width / 2 + 0.052, 1.04, 0.08);
   addLocal(0.022, 0.04, 0.06, new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), -width / 2 + 0.054, 1.09, 0.20);
 
-  // 3) 정면 출입문 좌/우 리턴벽 (타고 뒤돌아 문 +Z를 볼 때: 왼쪽=+X 디스플레이+버튼 / 오른쪽=-X 동일 버튼!)
+  // 3) 정면 출입문 좌/우 리턴벽 & 상부 트랜섬 파시아 (y=2.04..2.30 -> 천장 코브 y=2.30 아래 완전 노출!)
   const retW = (width - 1.14) / 2; // 0.35m
+  const doorClearH = 2.04;
   addLocal(retW, wallH, 0.08, satinGoldMat,  width / 2 - retW / 2, wallH / 2, depth / 2 - 0.02);
   addLocal(retW, wallH, 0.08, satinGoldMat, -width / 2 + retW / 2, wallH / 2, depth / 2 - 0.02);
-  addLocal(width, 0.24, 0.08, satinGoldMat, 0, wallH + 0.12, depth / 2 - 0.02);
+  // 문 바로 위 사틴골드 트랜섬 인방 (y = 2.04 .. 2.30, 천장 코브 시작선 y=2.30 바로 아래!)
+  addLocal(width, wallH - doorClearH, 0.08, satinGoldMat, 0, (doorClearH + wallH) / 2, depth / 2 - 0.02);
+  // 트랜섬 하단 황동 마감 띠
+  addLocal(1.18, 0.022, 0.092, brightBrassMat, 0, doorClearH, depth / 2 - 0.02);
 
-  // ★ v25 앞 벽 맨 위 가로 빨간색 층수 표시바 (엘베 타고 뒤돌아 문 위를 보면 B1 1 2 3 4 21..38 빨간색 일렬 점등!) ★
+  // ★ v29 앞 벽 문 바로 위 가로 빨간색 층수 표시바 (y = 2.165, 천장 코브 y=2.30 아래 100% 완전 가시!) ★
   const panelSideMat = new THREE.MeshStandardMaterial({ color: 0x2a1f16, roughness: 0.35, metalness: 0.70 });
   const overheadFaceMat = new THREE.MeshBasicMaterial({ map: makeOverheadRedFloorBarTex(currentFloor, "") });
   const overheadMats = [panelSideMat, panelSideMat, panelSideMat, panelSideMat, panelSideMat, overheadFaceMat];
-  const overheadBar = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.155, 0.026), overheadMats);
-  overheadBar.position.set(0, wallH + 0.115, depth / 2 - 0.074);
+  const overheadBar = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.150, 0.026), overheadMats);
+  overheadBar.position.set(0, 2.165, depth / 2 - 0.078);
   g.add(overheadBar);
 
   // 좌·우 동일 조작 버튼 패널 (38·37·36 길쭉이 / 23~34 정사각형 / 22·21·4·3·2·1·B1 길쭉이 / 하단 정사각형 열기·닫기!)
@@ -550,8 +555,8 @@ export function buildLotteElevatorCabin(parent, tex, options = {}) {
   frontRightPanel.position.set(-width / 2 + retW / 2, 1.34, depth / 2 - 0.074);
   g.add(frontRightPanel);
 
-  // ★ v27 무할당(Zero-GC) 인플레이스 3D 상단 가로 빨간색 층수바 & 좌·우 버튼 패널 동기 갱신! ★
-  g.userData.setCabinDisplay = (flNum, arrowStr = "") => {
+  // ★ v29 무할당(Zero-GC) 인플레이스 3D 상단 가로 빨간색 층수바 & 좌·우 버튼 패널 동기 갱신 (예약 층 점등 포함!) ★
+  g.userData.setCabinDisplay = (flNum, arrowStr = "", reservedFl = null) => {
     const barTex = overheadFaceMat.map;
     if (barTex && barTex.userData && barTex.userData.canvas) {
       drawOverheadRedFloorBar(barTex.userData.canvas, flNum, arrowStr);
@@ -559,7 +564,7 @@ export function buildLotteElevatorCabin(parent, tex, options = {}) {
     }
     const panTex = sharedPanelFaceMat.map;
     if (panTex && panTex.userData && panTex.userData.canvas) {
-      drawInteriorButtonPanel(panTex.userData.canvas, flNum);
+      drawInteriorButtonPanel(panTex.userData.canvas, flNum, reservedFl);
       panTex.needsUpdate = true;
     }
   };
@@ -578,19 +583,18 @@ export function buildLotteElevatorCabin(parent, tex, options = {}) {
     registerInteractable(frontLeftPanel, panelMeta);
     registerInteractable(frontRightPanel, panelMeta);
 
-    // ★ v27 좌/우 조작반 하단 물리 3D 돌출 [◀|▶ 열기] & [▶|◀ 닫기] 버튼 (y=0.945 정확 정렬, 1.4cm 돌출 -> 34F/1F 100% 클릭!) ★
-    const openCapMat = new THREE.MeshStandardMaterial({ color: 0x0c4a6e, emissive: 0x38bdf8, emissiveIntensity: 0.35, roughness: 0.3, metalness: 0.6 });
-    const closeCapMat = new THREE.MeshStandardMaterial({ color: 0x451a03, emissive: 0xfbbf24, emissiveIntensity: 0.35, roughness: 0.3, metalness: 0.6 });
+    // ★ v29 100% 투명 정밀 히트박스: 조작반의 선명한 [◀|▶ 열기] / [▶|◀ 닫기] 정사각형 그래픽을 가리지 않고 정확히 클릭 감지! ★
+    const invisibleHitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, depthWrite: false });
     [
       { px: width / 2 - retW / 2, py: 0.945, tag: "l" },
       { px: -width / 2 + retW / 2, py: 0.945, tag: "r" }
     ].forEach(({ px, py, tag }) => {
-      const openBtn3D = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.082, 0.022), openCapMat);
-      openBtn3D.position.set(px + 0.056, py, depth / 2 - 0.095); // 카메라 기준 왼쪽(◀|▶ 열기)
+      const openBtn3D = new THREE.Mesh(new THREE.BoxGeometry(0.074, 0.074, 0.020), invisibleHitMat);
+      openBtn3D.position.set(px + 0.0432, py, depth / 2 - 0.090); // 카메라 기준 왼쪽(◀|▶ 열기) 정중앙!
       g.add(openBtn3D);
 
-      const closeBtn3D = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.082, 0.022), closeCapMat);
-      closeBtn3D.position.set(px - 0.056, py, depth / 2 - 0.095); // 카메라 기준 오른쪽(▶|◀ 닫기)
+      const closeBtn3D = new THREE.Mesh(new THREE.BoxGeometry(0.074, 0.074, 0.020), invisibleHitMat);
+      closeBtn3D.position.set(px - 0.0432, py, depth / 2 - 0.090); // 카메라 기준 오른쪽(▶|◀ 닫기) 정중앙!
       g.add(closeBtn3D);
 
       if (onDoorOpen) {
@@ -758,12 +762,18 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
     return m;
   }
 
+  // ★ v29 InstancedMesh 배칭 수집기: 1F 트리 볼·전구·계단 구슬·와인병 300+ 드로콜 -> 단 4개 InstancedMesh로 통합! ★
+  const instWarmBalls = [];
+  const instBlueBalls = [];
+  const instGoldBalls = [];
+  const instWineBottles = [];
+
   function buildChristmasTree(x, y, z, scale = 1.0, withPlinth = true) {
     const tg = new THREE.Group();
     tg.position.set(x, y, z);
     z7Group.add(tg);
     if (withPlinth) {
-      const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.95 * scale, 1.02 * scale, 0.14, 36), darkWoodMat);
+      const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.95 * scale, 1.02 * scale, 0.14, 24), darkWoodMat);
       pl.position.y = 0.07;
       tg.add(pl);
     }
@@ -773,19 +783,17 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
       [0.60, 0.92, 1.98],
       [0.38, 0.80, 2.52]
     ].forEach(([r, h, ty], ti) => {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(r * scale, h * scale, 24), treeFoliageMat);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(r * scale, h * scale, 16), treeFoliageMat);
       cone.position.y = ty * scale;
       tg.add(cone);
-      const count = 9 - ti;
+      const count = 8 - ti;
       for (let i = 0; i < count; i++) {
         const a = (i / count) * Math.PI * 2 + ti * 0.6;
         const br = r * 0.78 * scale;
-        const b = new THREE.Mesh(
-          new THREE.SphereGeometry(0.052 * scale, 12, 10),
-          i % 3 === 0 ? warmFairyMat : (i % 3 === 1 ? blueFairyMat : goldBaubleMat)
-        );
-        b.position.set(Math.cos(a) * br, (ty - h * 0.20) * scale, Math.sin(a) * br);
-        tg.add(b);
+        const entry = [x + Math.cos(a) * br, y + (ty - h * 0.20) * scale, z + Math.sin(a) * br, 0.052 * scale];
+        if (i % 3 === 0) instWarmBalls.push(entry);
+        else if (i % 3 === 1) instBlueBalls.push(entry);
+        else instGoldBalls.push(entry);
       }
     });
     const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.11 * scale, 0), warmFairyMat);
@@ -1100,7 +1108,7 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
         const cab1F = buildLotteElevatorCabin(z7Group, tex, {
           x: ex, y: 0, z: wallZ + 1.04,
           rotY: Math.PI,
-          width: 1.84, depth: 1.66, height: 2.46,
+          width: 1.84, depth: 1.66, height: 2.54,
           currentFloor: 1,
           cabinId: "elev_1f_no6",
           registerInteractable,
@@ -1352,9 +1360,7 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
   addBox(12.8, 0.52, 0.48, darkWoodMat, 132.4, H_LOBBY - 0.26, Z_LOB_N + 0.24);
   addBox(12.6, 0.34, 0.28, treeFoliageMat, 132.4, 3.55, Z_LOB_N + 0.42);
   for (let i = 0; i < 22; i++) {
-    const lb = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 8), warmFairyMat);
-    lb.position.set(126.4 + i * 0.56, 3.48, Z_LOB_N + 0.58);
-    z7Group.add(lb);
+    instWarmBalls.push([126.4 + i * 0.56, 3.48, Z_LOB_N + 0.58, 0.044]);
   }
   // 비겹침 3D 케이크 유리 진열대 (하부 y=0..0.90 / 상부 유리 후드 y=0.90..1.40 — 양쪽 모두 클릭 가능!)
   const bakBase = addBox(6.8, 0.90, 1.05, darkWoodMat, 132.4, 0.45, Z_LOB_N + 1.55);
@@ -1401,12 +1407,7 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
   const wineCase = addBox(1.12, 0.96, 8.20, darkWoodMat, 126.2, 0.48, -12.3);
   const wineGlass = addBox(1.08, 0.50, 8.16, glassLobbyMat, 126.2, 1.21, -12.3);
   for (let w = 0; w < 20; w++) {
-    const bot = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.036, 0.044, 0.28 + (w % 3) * 0.04, 12),
-      w % 3 === 0 ? treeFoliageMat : (w % 3 === 1 ? darkWoodMat : goldBaubleMat)
-    );
-    bot.position.set(126.2, 1.12, -16.0 + w * 0.38);
-    z7Group.add(bot);
+    instWineBottles.push([126.2, 1.12, -16.0 + w * 0.38, 1.0 + (w % 3) * 0.14]);
   }
   const wineMeta = {
     id: "lobby_wine_showcase",
@@ -1438,11 +1439,8 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
     const oy = -0.35 + o * 0.36;
     const rad = 0.14 + (o % 2) * 0.08;
     const a = o * 1.1;
-    const orb1 = new THREE.Mesh(new THREE.SphereGeometry(0.10, 12, 10), warmFairyMat);
-    orb1.position.set(125.0 + Math.cos(a) * rad, oy, -6.40 + Math.sin(a) * rad);
-    const orb2 = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), coveGlowMat);
-    orb2.position.set(125.0 - Math.cos(a) * rad, oy + 0.12, -6.40 - Math.sin(a) * rad);
-    z7Group.add(orb1, orb2);
+    instWarmBalls.push([125.0 + Math.cos(a) * rad, oy, -6.40 + Math.sin(a) * rad, 0.10]);
+    instWarmBalls.push([125.0 - Math.cos(a) * rad, oy + 0.12, -6.40 - Math.sin(a) * rad, 0.085]);
   }
   colliders.push({ minX: 122.0, maxX: 127.0, minZ: -7.9, maxZ: -3.85 });
 
@@ -1600,11 +1598,46 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
     { minX: X_LOB_W, maxX: X_LOB_E, minZ: Z_LOB_S - 0.22, maxZ: Z_LOB_S + 0.5 }
   );
 
+  // ★ v29 InstancedMesh 최종 배칭 생성 (300+ 드로콜 -> 4개 드로콜!) ★
+  const dummy = new THREE.Object3D();
+  const unitSph = new THREE.SphereGeometry(1, 10, 8);
+  const flushSphereInst = (arr, mat) => {
+    if (!arr.length) return;
+    const im = new THREE.InstancedMesh(unitSph, mat, arr.length);
+    im.userData.ignoreRaycast = true;
+    for (let i = 0; i < arr.length; i++) {
+      const [bx, by, bz, r] = arr[i];
+      dummy.position.set(bx, by, bz);
+      dummy.scale.set(r, r, r);
+      dummy.updateMatrix();
+      im.setMatrixAt(i, dummy.matrix);
+    }
+    im.instanceMatrix.needsUpdate = true;
+    z7Group.add(im);
+  };
+  flushSphereInst(instWarmBalls, warmFairyMat);
+  flushSphereInst(instBlueBalls, blueFairyMat);
+  flushSphereInst(instGoldBalls, goldBaubleMat);
+  if (instWineBottles.length) {
+    const unitBot = new THREE.CylinderGeometry(0.036, 0.044, 0.28, 10);
+    const imBot = new THREE.InstancedMesh(unitBot, treeFoliageMat, instWineBottles.length);
+    imBot.userData.ignoreRaycast = true;
+    for (let i = 0; i < instWineBottles.length; i++) {
+      const [bx, by, bz, sy] = instWineBottles[i];
+      dummy.position.set(bx, by, bz);
+      dummy.scale.set(1, sy, 1);
+      dummy.updateMatrix();
+      imBot.setMatrixAt(i, dummy.matrix);
+    }
+    imBot.instanceMatrix.needsUpdate = true;
+    z7Group.add(imBot);
+  }
+
   return {
     z7Group,
     revWings: revWingGroups,
     lobbyElevDoors,
-    setCabinDisplay(flNum, arrowStr = "") { if (z7Group.userData.cabin1F6) z7Group.userData.cabin1F6.userData.setCabinDisplay(flNum, arrowStr); },
+    setCabinDisplay(flNum, arrowStr = "", reservedFl = null) { if (z7Group.userData.cabin1F6) z7Group.userData.cabin1F6.userData.setCabinDisplay(flNum, arrowStr, reservedFl); },
     setLobbyElev6Open(openFlag) {
       lobbyElev6Open = openFlag;
       if (lobbyElevDoors[0]) {

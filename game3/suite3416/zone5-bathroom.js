@@ -332,8 +332,8 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
   const tubW = X_E - X_W_SHW - 0.04; // 2.11m
   const tubMidX = (X_E + X_W_SHW) / 2; // 7.275
   const tubH = 0.56;
-  const tubInnerMat = new THREE.MeshPhysicalMaterial({
-    color: 0xf8f9fb, roughness: 0.10, metalness: 0.03, clearcoat: 0.95, clearcoatRoughness: 0.06, envMapIntensity: 0.95, side: THREE.DoubleSide
+  const tubInnerMat = new THREE.MeshStandardMaterial({
+    color: 0xf8f9fb, roughness: 0.10, metalness: 0.03, envMapIntensity: 0.95, side: THREE.DoubleSide
   });
   // 1) 전면 브라운 대리석 에이프런 벽 (앞판 + 내부 바닥 아래 차단)
   addBox(tubW, 0.54, 0.10, wallTileNarrowMat, tubMidX, 0.27, 2.07, bathGroup, false, true);

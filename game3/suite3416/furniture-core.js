@@ -467,8 +467,8 @@ export function buildCoreFurniture(scene, tex, registerInteractable, colliders) 
   // -------------------------------------------------------------------------
   // [1열 (가장 좌측/북쪽, z = -0.885)] 1 : 1 : 1 : 1 개별 서랍 4단 (와인잔 / 스낵 / 객실 금고 / 하단 수납)
   // -------------------------------------------------------------------------
-  const wineGlassMat = new THREE.MeshPhysicalMaterial({
-    color: 0xf0f8ff, roughness: 0.06, metalness: 0.05, clearcoat: 1.0, transparent: true, opacity: 0.65, envMapIntensity: 1.2
+  const wineGlassMat = new THREE.MeshStandardMaterial({
+    color: 0xf0f8ff, roughness: 0.06, metalness: 0.05, transparent: true, opacity: 0.65, envMapIntensity: 1.2
   });
   const winePts = [
     new THREE.Vector2(0.026, 0.0), new THREE.Vector2(0.026, 0.004), new THREE.Vector2(0.004, 0.008),

@@ -56,16 +56,13 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
   const creamFabricMat = new THREE.MeshStandardMaterial({ color: 0xdcd1bc, roughness: 0.85, metalness: 0.0, envMapIntensity: 0.22 });
   const whiteDeskMat = new THREE.MeshStandardMaterial({ color: 0xeaecef, roughness: 0.36, metalness: 0.06, envMapIntensity: 0.42 });
   // v9: 고프레임 뽀얀 밀키 에칭 욕실 양문 유리 (transmission 2중 렌더 제거 -> 렉 0 & 실사처럼 뽀얀 빛 투과!)
-  const frostedGlassMat = new THREE.MeshPhysicalMaterial({
+  const frostedGlassMat = new THREE.MeshStandardMaterial({
     color: 0xf6efe1,
     emissive: 0xffcf82,
     emissiveIntensity: 0.34,
     roughness: 0.42,
     roughnessMap: tex.frostedRoughnessMap || null,
     metalness: 0.02,
-    clearcoat: 0.85,
-    clearcoatRoughness: 0.12,
-    reflectivity: 0.90,
     envMapIntensity: 1.15,
     transparent: true,
     opacity: 0.91

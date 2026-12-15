@@ -41,7 +41,7 @@ const yieldUI = (ms = 18) =>
   });
 
 const bootTelemetry = {
-  version: "v28",
+  version: "v29",
   startedAt: Date.now(),
   stage: "init",
   pct: 0,
@@ -129,13 +129,13 @@ function openModal(id) {
 // 1. 초고속 60fps 렌더러 (모바일 1.1x · 온디맨드 그림자맵 · ACES Filmic)
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
 const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.innerWidth < 820;
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.1 : 1.25));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.0 : 1.25));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
 
@@ -168,7 +168,7 @@ const keyShadow = new THREE.DirectionalLight(0xffdba8, 0.92);
 keyShadow.position.set(3.6, 2.75, 2.0);
 keyShadow.target.position.set(2.1, 0.0, 2.0);
 keyShadow.castShadow = true;
-keyShadow.shadow.mapSize.set(1024, 1024);
+keyShadow.shadow.mapSize.set(isMobileDevice ? 512 : 1024, isMobileDevice ? 512 : 1024);
 keyShadow.shadow.camera.near = 0.4;
 keyShadow.shadow.camera.far = 14.0;
 keyShadow.shadow.camera.left = -7.2;
@@ -198,11 +198,13 @@ const lights = {
 };
 
 // ★ 구역별 실시간 거울 컬링 (현재 위치한 방의 거울만 활성!) ★
+let isPerfMode = false;
+
 function updateMirrorCulling(px, pz) {
   const on1F = px > 80.0;
   for (let i = 0; i < REAL_MIRRORS.length; i++) {
     const m = REAL_MIRRORS[i];
-    if (on1F) {
+    if (on1F || isPerfMode) {
       m.userData.mirrorActive = false;
       continue;
     }
@@ -293,6 +295,7 @@ async function boot() {
 
   let currentFloor = 34;
   let elevRiding = false;
+  let pendingDestFloor = null;
   let controls = null;
   let zone2 = null;
   let zone34 = null;
@@ -336,15 +339,29 @@ async function boot() {
     openModal("modal-elevator");
   }
 
+  function getActiveDoorObj() {
+    if (currentFloor === 34 && zone6) {
+      active34CabIdx = camera.position.x > 14.2 ? 1 : 0;
+      return zone6.elevatorDoors[active34CabIdx] || null;
+    }
+    if (currentFloor === 1 && zone7) {
+      return zone7.lobbyElevDoors[0] || null;
+    }
+    return null;
+  }
+
   function handleCabinDoorOpen() {
     if (elevRiding) return;
     if (currentFloor === 34 && zone6) {
       active34CabIdx = camera.position.x > 14.2 ? 1 : 0;
       zone6.setNorthElevOpen(active34CabIdx, true);
-      if (zone6.elevatorDoors[active34CabIdx]) zone6.elevatorDoors[active34CabIdx].autoCloseAt = performance.now() + 7000;
+      if (zone6.elevatorDoors[active34CabIdx]) zone6.elevatorDoors[active34CabIdx].autoCloseAt = performance.now() + 6500;
     } else if (currentFloor === 1 && zone7) {
       zone7.setLobbyElev6Open(true);
-      if (zone7.lobbyElevDoors[0]) zone7.lobbyElevDoors[0].autoCloseAt = performance.now() + 7000;
+      if (zone7.lobbyElevDoors[0]) zone7.lobbyElevDoors[0].autoCloseAt = performance.now() + 6500;
+    }
+    if (pendingDestFloor !== null) {
+      setTransitHud(true, `◀|▶ 열림 유지 · ${pendingDestFloor}F 예약됨 (▶|◀ 닫기로 즉시 출발)`);
     }
   }
 
@@ -358,6 +375,23 @@ async function boot() {
       zone7.setLobbyElev6Open(false);
       zone7.lobbyElevDoors.forEach((ed) => { ed.autoCloseAt = 0; });
     }
+    if (pendingDestFloor !== null) {
+      setTransitHud(true, `▶|◀ 문 닫히는 중... (${currentFloor}F → ${pendingDestFloor}F)`);
+      const ed = getActiveDoorObj();
+      if (ed && ed.open <= 0.005) {
+        executeElevatorRide(pendingDestFloor);
+      }
+    }
+  }
+
+  function handleDoorFullyClosed(ed) {
+    if (elevRiding || pendingDestFloor === null) return;
+    const isMyDoor =
+      (currentFloor === 34 && (ed.id === "north_0" || ed.id === "north_1")) ||
+      (currentFloor === 1 && ed.id === "elev_1f_6");
+    if (isMyDoor) {
+      executeElevatorRide(pendingDestFloor);
+    }
   }
 
   function setTransitHud(visible, text = "") {
@@ -368,7 +402,8 @@ async function boot() {
     if (lbl && text) lbl.textContent = text;
   }
 
-  async function startElevatorRide(targetFl) {
+  // ★ v29 실제 엘리베이터 방식: 층수 눌러도 바로 문 안 닫힘! 원래 자동 닫힘 시간만큼 대기하고, 급하면 ▶|◀ 닫기 버튼으로 즉시 출발! ★
+  function requestElevatorFloor(targetFl) {
     if (elevRiding) return;
     if (targetFl === 1 && !zone7) {
       showToast("⏳ 1F 그랜드 로비를 백그라운드에서 마무리 중입니다. 잠시만 기다려주세요!");
@@ -379,31 +414,31 @@ async function boot() {
       closeAllModals();
       return;
     }
-    elevRiding = true;
+    pendingDestFloor = targetFl;
     closeAllModals();
-    setTransitHud(true, `▶|◀ 문이 닫히는 중... (${currentFloor}F → ${targetFl}F)`);
+    if (currentFloor === 34 && zone6) zone6.setCabinDisplay(34, "", targetFl);
+    if (currentFloor === 1 && zone7) zone7.setCabinDisplay(1, "", targetFl);
 
-    // 1단계: 현재 엘리베이터 문을 100% 완전히 닫은 뒤 출발
-    if (currentFloor === 34 && zone6) {
-      active34CabIdx = camera.position.x > 14.2 ? 1 : 0;
-      zone6.setNorthElevOpen(0, false);
-      zone6.setNorthElevOpen(1, false);
-      const t0 = performance.now();
-      while (performance.now() - t0 < 2200) {
-        const d0 = zone6.elevatorDoors[0] ? zone6.elevatorDoors[0].open : 0;
-        const d1 = zone6.elevatorDoors[1] ? zone6.elevatorDoors[1].open : 0;
-        if (d0 <= 0.005 && d1 <= 0.005) break;
-        await new Promise((r) => setTimeout(r, 40));
-      }
-    } else if (currentFloor === 1 && zone7) {
-      zone7.setLobbyElev6Open(false);
-      const t0 = performance.now();
-      while (performance.now() - t0 < 2200) {
-        const d0 = zone7.lobbyElevDoors[0] ? zone7.lobbyElevDoors[0].open : 0;
-        if (d0 <= 0.005) break;
-        await new Promise((r) => setTimeout(r, 40));
-      }
+    const ed = getActiveDoorObj();
+    // 이미 문이 완전히 닫혀 있으면 바로 출발!
+    if (!ed || (ed.open <= 0.005 && ed.target <= 0.005)) {
+      executeElevatorRide(targetFl);
+      return;
     }
+    // 문이 열려 있으면 원래 자동 닫힘 타이머 그대로 대기 (타이머 미설정 시에만 6.5초 부여)
+    if (!ed.autoCloseAt || ed.autoCloseAt < performance.now() + 800) {
+      ed.autoCloseAt = performance.now() + 6500;
+    }
+    setTransitHud(true, `🛗 ${targetFl}F 예약됨 · 자동 닫힘 대기 중 (▶|◀ 닫기로 즉시 출발)`);
+    showToast(`🛗 ${targetFl}F 버튼 점등! 자동 문 닫힘을 기다리거나 ▶|◀ 닫기 버튼으로 바로 출발하세요.`, 3600);
+  }
+
+  async function executeElevatorRide(targetFl) {
+    if (elevRiding) return;
+    elevRiding = true;
+    pendingDestFloor = null;
+    closeAllModals();
+    setTransitHud(true, `🛗 출발 준비 중... (${currentFloor}F → ${targetFl}F)`);
     await new Promise((r) => setTimeout(r, 450));
 
     // 2단계: 전 층 순차 주행 (~9.2초 + 빨간 가로바 실시간 이동)
@@ -466,9 +501,10 @@ async function boot() {
 
   interactMgr = createInteractionManager({
     scene, camera, shell, core, zone2, zone34, zone5, zone6, zone7, lights, showToast,
-    onElevatorRide: startElevatorRide,
+    onElevatorRide: requestElevatorFloor,
     onDoorOpen: handleCabinDoorOpen,
     onDoorClose: handleCabinDoorClose,
+    onDoorFullyClosed: handleDoorFullyClosed,
     isElevRiding: () => elevRiding
   });
   flushPendingInteractables();
@@ -504,6 +540,25 @@ async function boot() {
     showToast(isWideFov ? "👁️ [0.6x 광각 모드] 촬영한 0.6배 광각 시야로 전환" : "👁️ [표준 시야 모드] 세로/가로 반응형 자연 시야");
   }
   if (btnFov) btnFov.onclick = toggleFovMode;
+
+  const btnPerf = document.getElementById("btn-perf-toggle");
+  function togglePerfMode() {
+    isPerfMode = !isPerfMode;
+    const basePR = isMobileDevice ? 1.0 : 1.25;
+    renderer.setPixelRatio(isPerfMode ? 0.85 : Math.min(window.devicePixelRatio || 1, basePR));
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    renderer.shadowMap.enabled = !isPerfMode;
+    keyShadow.castShadow = !isPerfMode;
+    updateMirrorCulling(camera.position.x, camera.position.z);
+    if (!isPerfMode) renderer.shadowMap.needsUpdate = true;
+    if (btnPerf) {
+      btnPerf.textContent = isPerfMode ? "⚡경량ON" : "⚡경량";
+      btnPerf.classList.toggle("active-pill", isPerfMode);
+    }
+    interactMgr.sfx.play("click");
+    showToast(isPerfMode ? "⚡ [초경량 60fps 모드 ON] 실시간 거울·그림자 OFF & 해상도 최적화" : "✨ [표준 화질 복귀] 실시간 거울·그림자 ON");
+  }
+  if (btnPerf) btnPerf.onclick = togglePerfMode;
 
   controls = createPlayerControls({
     camera,
@@ -577,7 +632,7 @@ async function boot() {
       interactMgr.sfx.play("click");
       loadingOverlay.classList.add("fade-out");
       setTimeout(() => loadingOverlay.classList.add("hidden"), 420);
-      showToast(`✨ SUITE 3416 v28 입장! (${formatSec(readyMs)} 초고속 부트 · 나머지 구역 자동 스트리밍)`, 4200);
+      showToast(`✨ SUITE 3416 v29 입장! (${formatSec(readyMs)} 초고속 부트 · 나머지 구역 자동 스트리밍)`, 4200);
     };
   }
 
@@ -592,7 +647,7 @@ async function boot() {
     const moved = interactMgr.updateAnimations(dt, elapsed, props);
     tick++;
     bumpMirrorFrame();
-    if (moved && tick % 4 === 0) renderer.shadowMap.needsUpdate = true;
+    if (moved && !isPerfMode && camera.position.x < 9.0 && tick % 4 === 0) renderer.shadowMap.needsUpdate = true;
     if (tick % 3 === 0) {
       updateLightPool(camera.position.x, camera.position.z);
       updateZoneGroupVisibility(camera.position.x, camera.position.z, zoneGroups);
