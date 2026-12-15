@@ -1543,11 +1543,21 @@ body.sgb-kb-open .sgb-chat-log { max-height: 28px; }
 
 @media (max-aspect-ratio: 1 / 1) {
   .race-slots-grid { grid-template-columns: repeat(2, 1fr); }
-  #race-minimap { width: 92px; height: 92px; }
-  .race-minimap-wrap { top: 82px; }
-  #race-speedometer { bottom: 102px; }
-  #race-controls-left { bottom: 18px; left: 10px; gap: 8px; }
-  #race-controls-right { bottom: 18px; right: 10px; gap: 8px; }
+  #race-minimap { width: 84px; height: 84px; }
+  .race-minimap-wrap { top: 76px; right: 8px; opacity: 0.9; }
+  #race-speedometer {
+    bottom: 20px;
+    padding: 4px 9px;
+    min-width: 82px;
+    opacity: 0.9;
+  }
+  #race-speedometer .speed-kart-name { font-size: 9.5px; }
+  #race-speedometer .speed-num { font-size: 20px; }
+  #race-controls-left { bottom: 16px; left: 10px; gap: 8px; }
+  #race-controls-right { bottom: 16px; right: 10px; gap: 8px; }
+  .race-item-btn { width: 64px; height: 64px; }
+  #race-item-icon { font-size: 23px; }
+  #race-retire-banner { top: 76px; font-size: 12px; padding: 5px 12px; }
 }
 
 #race-retire-banner {

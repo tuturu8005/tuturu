@@ -9,7 +9,7 @@ import {
   buildKartModel,
   animateLimbs
 } from './models.js';
-import { getKartById, stepKartPhysics } from './kartData.js';
+import { getKartById, stepKartPhysics, getKartWheelWorldPoints } from './kartData.js';
 
 // 0번 슬롯을 중앙 앞쪽에 두어 세로 화면에서도 첫 카트가 바로 보이도록 배치
 const PARKING_SLOTS = [
@@ -226,7 +226,7 @@ export function createLobbyWorld(renderer) {
 
   const playerState = {
     x: 0, z: 22, angle: 0, mode: 'avatar', speed: 0, steer: 0, moving: false,
-    bodyRoll: 0, bodyPitch: 0, scrubIntensity: 0
+    bodyRoll: 0, bodyPitch: 0, scrubIntensity: 0, knockVx: 0, knockVz: 0, hitRoll: 0
   };
 
   function getLobbySurface(x, z) {
@@ -241,8 +241,8 @@ export function createLobbyWorld(renderer) {
 
   function createSeatedRider(avatarCfg) {
     const rider = buildAvatarModel(avatarCfg);
-    rider.scale.setScalar(0.68);
-    rider.position.set(0, 2.35, -0.75);
+    rider.scale.setScalar(0.62);
+    rider.position.set(0, 1.85, -0.55);
     rider.userData.legL.rotation.x = -Math.PI / 2.1;
     rider.userData.legR.rotation.x = -Math.PI / 2.1;
     rider.userData.armL.rotation.x = -Math.PI / 1.85;
@@ -352,22 +352,50 @@ export function createLobbyWorld(renderer) {
   }
 
   function applyLobbyCollisions(radius) {
-    const prevX = playerState.x;
-    const prevZ = playerState.z;
-    playerState.x = Math.max(-158, Math.min(158, playerState.x));
-    playerState.z = Math.max(-50, Math.min(138, playerState.z));
-
-    if (playerState.z > -45 && playerState.z < 60) {
-      if (playerState.x > 82 - radius && playerState.x < 98 + radius) {
-        playerState.x = playerState.x < 90 ? 82 - radius : 98 + radius;
+    if (playerState.mode === 'kart') {
+      // 4개 바퀴 끝단 기준 외곽 벽 쿵쿵 넉백 판정
+      const wheels = getKartWheelWorldPoints(playerState.x, playerState.z, playerState.angle);
+      let pushX = 0, pushZ = 0, hitWall = false;
+      for (const w of wheels) {
+        if (w.x > 162)  { pushX = Math.min(pushX, 162 - w.x); hitWall = true; }
+        if (w.x < -162) { pushX = Math.max(pushX, -162 - w.x); hitWall = true; }
+        if (w.z > 144)  { pushZ = Math.min(pushZ, 144 - w.z); hitWall = true; }
+        if (w.z < -56)  { pushZ = Math.max(pushZ, -56 - w.z); hitWall = true; }
       }
-      if (playerState.x < -82 + radius && playerState.x > -98 - radius) {
-        playerState.x = playerState.x > -90 ? -82 + radius : -98 - radius;
+      if (hitWall) {
+        playerState.x += pushX;
+        playerState.z += pushZ;
+        const pLen = Math.hypot(pushX, pushZ) || 1;
+        const bounce = Math.min(1.6, Math.abs(playerState.speed) * 0.55 + 0.45);
+        playerState.knockVx += (pushX / pLen) * bounce;
+        playerState.knockVz += (pushZ / pLen) * bounce;
+        playerState.hitRoll = (pushX !== 0 ? Math.sign(pushX) : 1) * 0.16;
+        playerState.speed *= 0.68;
       }
+    } else {
+      playerState.x = Math.max(-158, Math.min(158, playerState.x));
+      playerState.z = Math.max(-50, Math.min(138, playerState.z));
     }
 
-    if (playerState.mode === 'kart' && (playerState.x !== prevX || playerState.z !== prevZ)) {
-      playerState.speed *= 0.72;
+    if (playerState.z > -45 && playerState.z < 60) {
+      if (playerState.x > 84 - radius && playerState.x < 96 + radius) {
+        const dir = playerState.x < 90 ? -1 : 1;
+        playerState.x = dir < 0 ? 84 - radius : 96 + radius;
+        if (playerState.mode === 'kart') {
+          playerState.knockVx += dir * (Math.abs(playerState.speed) * 0.5 + 0.45);
+          playerState.hitRoll = dir * 0.16;
+          playerState.speed *= 0.72;
+        }
+      }
+      if (playerState.x < -84 + radius && playerState.x > -96 - radius) {
+        const dir = playerState.x > -90 ? 1 : -1;
+        playerState.x = dir > 0 ? -84 + radius : -96 - radius;
+        if (playerState.mode === 'kart') {
+          playerState.knockVx += dir * (Math.abs(playerState.speed) * 0.5 + 0.45);
+          playerState.hitRoll = dir * 0.16;
+          playerState.speed *= 0.72;
+        }
+      }
     }
 
     for (const k of lobbyKarts) {
@@ -375,12 +403,19 @@ export function createLobbyWorld(renderer) {
       const dx = playerState.x - k.x;
       const dz = playerState.z - k.z;
       const dist = Math.hypot(dx, dz);
-      const minDist = radius + 8;
+      const minDist = radius + 6.5;
       if (dist > 0.01 && dist < minDist) {
-        const push = (minDist - dist) / dist;
-        playerState.x += dx * push;
-        playerState.z += dz * push;
-        if (playerState.mode === 'kart') playerState.speed *= 0.78;
+        const nx = dx / dist;
+        const nz = dz / dist;
+        playerState.x += nx * (minDist - dist);
+        playerState.z += nz * (minDist - dist);
+        if (playerState.mode === 'kart') {
+          const bounce = Math.min(1.5, Math.abs(playerState.speed) * 0.55 + 0.45);
+          playerState.knockVx += nx * bounce;
+          playerState.knockVz += nz * bounce;
+          playerState.hitRoll = 0.15;
+          playerState.speed *= 0.74;
+        }
       }
     }
   }
@@ -395,9 +430,9 @@ export function createLobbyWorld(renderer) {
     if (colorHex) mat.color.set(colorHex);
     const mesh = new THREE.Mesh(puffGeo, mat);
     mesh.position.set(
-      x - Math.sin(angle) * 9.5 + (Math.random() - 0.5) * 2.5,
-      3.0,
-      z - Math.cos(angle) * 9.5 + (Math.random() - 0.5) * 2.5
+      x - Math.sin(angle) * 7.6 + (Math.random() - 0.5) * 2.5,
+      2.4,
+      z - Math.cos(angle) * 7.6 + (Math.random() - 0.5) * 2.5
     );
     plazaScene.add(mesh);
     exhaustParticles.push({ mesh, life: 1.0 });
@@ -504,7 +539,7 @@ export function createLobbyWorld(renderer) {
     }
 
     const isRabbit = currentAvatarCfg?.species === 'rabbit';
-    const tagY = (playerState.mode === 'kart' ? 19 : 25) + (isRabbit ? 3 : 0);
+    const tagY = (playerState.mode === 'kart' ? 17 : 25) + (isRabbit ? 3 : 0);
     const anchorPos = new THREE.Vector3(playerState.x, tagY, playerState.z);
     anchorPos.project(plazaCamera);
     callbacks.onNameTagPosition(anchorPos);

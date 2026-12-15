@@ -325,7 +325,7 @@ export function buildAvatarModel({ style = 'round', species = 'bear', color = '#
 export function buildKartModel(kartData) {
   const group = new THREE.Group();
   const shell = new THREE.Group();
-  shell.scale.setScalar(0.64);
+  shell.scale.setScalar(0.50);
   group.add(shell);
   const tier = kartData.visualTier || 'classic';
   const bodyMat = createToonMat(kartData.color || '#ef4444');
