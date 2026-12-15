@@ -241,8 +241,8 @@ export function createLobbyWorld(renderer) {
 
   function createSeatedRider(avatarCfg) {
     const rider = buildAvatarModel(avatarCfg);
-    rider.scale.setScalar(0.66);
-    rider.position.set(0, 3.8, -1.3);
+    rider.scale.setScalar(0.68);
+    rider.position.set(0, 2.35, -0.75);
     rider.userData.legL.rotation.x = -Math.PI / 2.1;
     rider.userData.legR.rotation.x = -Math.PI / 2.1;
     rider.userData.armL.rotation.x = -Math.PI / 1.85;
@@ -322,6 +322,8 @@ export function createLobbyWorld(renderer) {
     playerState.x = kartEntry.x; playerState.z = kartEntry.z; playerState.angle = kartEntry.angle;
     playerState.speed = 0; playerState.steer = 0;
     playerState.bodyRoll = 0; playerState.bodyPitch = 0; playerState.scrubIntensity = 0;
+    lobbyCamYaw = playerState.angle;
+    lobbyCamDist = 44;
     if (myAvatarObj) myAvatarObj.visible = false;
     activeKart.rider.visible = true;
     return activeKart;
@@ -373,7 +375,7 @@ export function createLobbyWorld(renderer) {
       const dx = playerState.x - k.x;
       const dz = playerState.z - k.z;
       const dist = Math.hypot(dx, dz);
-      const minDist = radius + 11;
+      const minDist = radius + 8;
       if (dist > 0.01 && dist < minDist) {
         const push = (minDist - dist) / dist;
         playerState.x += dx * push;
@@ -393,15 +395,17 @@ export function createLobbyWorld(renderer) {
     if (colorHex) mat.color.set(colorHex);
     const mesh = new THREE.Mesh(puffGeo, mat);
     mesh.position.set(
-      x - Math.sin(angle) * 14 + (Math.random() - 0.5) * 2.5,
-      4.2,
-      z - Math.cos(angle) * 14 + (Math.random() - 0.5) * 2.5
+      x - Math.sin(angle) * 9.5 + (Math.random() - 0.5) * 2.5,
+      3.0,
+      z - Math.cos(angle) * 9.5 + (Math.random() - 0.5) * 2.5
     );
     plazaScene.add(mesh);
     exhaustParticles.push({ mesh, life: 1.0 });
   }
 
   const camLookTarget = new THREE.Vector3();
+  let lobbyCamYaw = 0;
+  let lobbyCamDist = 44;
 
   function updateLobby(dt, timeSec, input, callbacks) {
     if (!myAvatarObj) return;
@@ -433,7 +437,7 @@ export function createLobbyWorld(renderer) {
       // 레이스와 완전히 동일한 F1 코너 감속 · 그립 물리 적용
       stepKartPhysics(playerState, spec, input, dt, { surface });
 
-      applyLobbyCollisions(10);
+      applyLobbyCollisions(7.5);
       activeKart.x = playerState.x; activeKart.z = playerState.z; activeKart.angle = playerState.angle;
       activeKart.mesh.position.set(activeKart.x, 0, activeKart.z);
       activeKart.mesh.rotation.order = 'YXZ';
@@ -469,33 +473,38 @@ export function createLobbyWorld(renderer) {
       }
     }
 
-    let targetCamX, targetCamY, targetCamZ, lookX, lookY, lookZ;
+    const safeDt = Math.min(dt, 0.05);
     if (playerState.mode === 'avatar') {
-      targetCamX = playerState.x;
-      targetCamY = 42;
-      targetCamZ = playerState.z + 52;
-      lookX = playerState.x;
-      lookY = 9;
-      lookZ = playerState.z - 6;
+      const k = 1 - Math.exp(-8 * safeDt);
+      plazaCamera.position.x += (playerState.x - plazaCamera.position.x) * k;
+      plazaCamera.position.y += (42 - plazaCamera.position.y) * k;
+      plazaCamera.position.z += (playerState.z + 52 - plazaCamera.position.z) * k;
+      camLookTarget.set(playerState.x, 9, playerState.z - 6);
+      plazaCamera.lookAt(camLookTarget);
     } else {
-      const backDist = 52 + Math.abs(playerState.speed) * 2.2;
-      targetCamX = playerState.x - Math.sin(playerState.angle) * backDist;
-      targetCamY = 40;
-      targetCamZ = playerState.z - Math.cos(playerState.angle) * backDist;
-      lookX = playerState.x + Math.sin(playerState.angle) * 16;
-      lookY = 6;
-      lookZ = playerState.z + Math.cos(playerState.angle) * 16;
+      // 무진동 앵커 카메라: 카트 위치에 직결 + 각도/거리만 지수 감쇠
+      let dYaw = playerState.angle - lobbyCamYaw;
+      while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+      while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+      lobbyCamYaw += dYaw * (1 - Math.exp(-7.5 * safeDt));
+      const targetDist = 42 + Math.abs(playerState.speed) * 2.0;
+      lobbyCamDist += (targetDist - lobbyCamDist) * (1 - Math.exp(-5.0 * safeDt));
+
+      plazaCamera.position.set(
+        playerState.x - Math.sin(lobbyCamYaw) * lobbyCamDist,
+        34,
+        playerState.z - Math.cos(lobbyCamYaw) * lobbyCamDist
+      );
+      camLookTarget.set(
+        playerState.x + Math.sin(lobbyCamYaw) * 14,
+        5.5,
+        playerState.z + Math.cos(lobbyCamYaw) * 14
+      );
+      plazaCamera.lookAt(camLookTarget);
     }
 
-    const camLerp = Math.min(1, 0.1 * step);
-    plazaCamera.position.x += (targetCamX - plazaCamera.position.x) * camLerp;
-    plazaCamera.position.y += (targetCamY - plazaCamera.position.y) * camLerp;
-    plazaCamera.position.z += (targetCamZ - plazaCamera.position.z) * camLerp;
-    camLookTarget.lerp(new THREE.Vector3(lookX, lookY, lookZ), Math.min(1, 0.14 * step));
-    plazaCamera.lookAt(camLookTarget);
-
     const isRabbit = currentAvatarCfg?.species === 'rabbit';
-    const tagY = (playerState.mode === 'kart' ? 21 : 25) + (isRabbit ? 3 : 0);
+    const tagY = (playerState.mode === 'kart' ? 19 : 25) + (isRabbit ? 3 : 0);
     const anchorPos = new THREE.Vector3(playerState.x, tagY, playerState.z);
     anchorPos.project(plazaCamera);
     callbacks.onNameTagPosition(anchorPos);

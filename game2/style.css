@@ -1549,3 +1549,37 @@ body.sgb-kb-open .sgb-chat-log { max-height: 28px; }
   #race-controls-left { bottom: 18px; left: 10px; gap: 8px; }
   #race-controls-right { bottom: 18px; right: 10px; gap: 8px; }
 }
+
+#race-retire-banner {
+  position: fixed;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 29;
+  pointer-events: none;
+  background: rgba(15, 23, 42, 0.92);
+  color: #fde047;
+  border: 2.5px solid #facc15;
+  padding: 6px 16px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+}
+#race-retire-banner.urgent {
+  background: rgba(185, 28, 28, 0.94);
+  color: #ffffff;
+  border-color: #fde047;
+  animation: blinker 0.65s ease-in-out infinite;
+}
+.res-retire-badge {
+  display: inline-block;
+  background: #dc2626;
+  color: #ffffff;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+}

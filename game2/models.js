@@ -324,6 +324,9 @@ export function buildAvatarModel({ style = 'round', species = 'bear', color = '#
 
 export function buildKartModel(kartData) {
   const group = new THREE.Group();
+  const shell = new THREE.Group();
+  shell.scale.setScalar(0.64);
+  group.add(shell);
   const tier = kartData.visualTier || 'classic';
   const bodyMat = createToonMat(kartData.color || '#ef4444');
   const accentMat = createToonMat(kartData.accent || '#ffffff');
@@ -335,26 +338,26 @@ export function buildKartModel(kartData) {
   const tailLightMat = createToonMat('#f97316');
   const outline = 0.28;
 
-  const chassis = addOutlinedMesh(group, new THREE.BoxGeometry(15.5, 2.6, 25), darkMetal, outline);
+  const chassis = addOutlinedMesh(shell, new THREE.BoxGeometry(15.5, 2.6, 25), darkMetal, outline);
   chassis.position.set(0, 3.0, 0);
 
-  const mainBody = addOutlinedMesh(group, new THREE.BoxGeometry(14.0, 4.4, 15.5), bodyMat, outline);
+  const mainBody = addOutlinedMesh(shell, new THREE.BoxGeometry(14.0, 4.4, 15.5), bodyMat, outline);
   mainBody.position.set(0, 5.8, -2.5);
 
   if (tier === 'scrap') {
-    const patch = addOutlinedMesh(group, new THREE.BoxGeometry(6, 0.8, 6), accentMat, 0.14);
+    const patch = addOutlinedMesh(shell, new THREE.BoxGeometry(6, 0.8, 6), accentMat, 0.14);
     patch.position.set(2.5, 8.1, -1.5);
     patch.rotation.y = 0.3;
-    const frontBox = addOutlinedMesh(group, new THREE.BoxGeometry(12.2, 4.2, 8.5), bodyMat, outline);
+    const frontBox = addOutlinedMesh(shell, new THREE.BoxGeometry(12.2, 4.2, 8.5), bodyMat, outline);
     frontBox.position.set(0, 5.4, 8.5);
   } else {
     [-1, 1].forEach(s => {
-      const pod = addOutlinedMesh(group, new THREE.BoxGeometry(3.8, 3.5, 13.5), bodyMat, outline * 0.85);
+      const pod = addOutlinedMesh(shell, new THREE.BoxGeometry(3.8, 3.5, 13.5), bodyMat, outline * 0.85);
       pod.position.set(s * 8.2, 5.0, -1);
-      const stripe = addOutlinedMesh(group, new THREE.BoxGeometry(4.0, 1.0, 10.0), accentMat, 0);
+      const stripe = addOutlinedMesh(shell, new THREE.BoxGeometry(4.0, 1.0, 10.0), accentMat, 0);
       stripe.position.set(s * 8.2, 6.2, -1);
     });
-    const nose = addOutlinedMesh(group, new THREE.BoxGeometry(11.4, 3.9, 9.5), bodyMat, outline);
+    const nose = addOutlinedMesh(shell, new THREE.BoxGeometry(11.4, 3.9, 9.5), bodyMat, outline);
     nose.position.set(0, 5.5, 9.0);
     nose.rotation.x = 0.14;
 
@@ -364,37 +367,37 @@ export function buildKartModel(kartData) {
     );
     numSticker.position.set(0, 7.55, 9.3);
     numSticker.rotation.x = -Math.PI / 2 + 0.14;
-    group.add(numSticker);
+    shell.add(numSticker);
   }
 
-  const frontBumper = addOutlinedMesh(group, new THREE.BoxGeometry(19.0, 2.3, 3.0), darkMetal, outline * 0.8);
+  const frontBumper = addOutlinedMesh(shell, new THREE.BoxGeometry(19.0, 2.3, 3.0), darkMetal, outline * 0.8);
   frontBumper.position.set(0, 3.2, 13.8);
 
   if (tier !== 'scrap') {
     [-1, 1].forEach(s => {
-      const hl = addOutlinedMesh(group, new THREE.CylinderGeometry(1.1, 1.1, 1.2, 10), lightMat, 0.16);
+      const hl = addOutlinedMesh(shell, new THREE.CylinderGeometry(1.1, 1.1, 1.2, 10), lightMat, 0.16);
       hl.rotation.x = Math.PI / 2;
       hl.position.set(s * 4.4, 5.8, 13.6);
     });
   } else {
-    const hl = addOutlinedMesh(group, new THREE.CylinderGeometry(1.1, 1.1, 1.2, 8), lightMat, 0.16);
+    const hl = addOutlinedMesh(shell, new THREE.CylinderGeometry(1.1, 1.1, 1.2, 8), lightMat, 0.16);
     hl.rotation.x = Math.PI / 2;
     hl.position.set(-3.2, 5.6, 13.0);
   }
 
-  const seatBack = addOutlinedMesh(group, new THREE.BoxGeometry(9.2, 6.2, 2.2), seatMat, outline * 0.8);
+  const seatBack = addOutlinedMesh(shell, new THREE.BoxGeometry(9.2, 6.2, 2.2), seatMat, outline * 0.8);
   seatBack.position.set(0, 9.2, -7.6);
   seatBack.rotation.x = -0.15;
 
-  const steerCol = addOutlinedMesh(group, new THREE.CylinderGeometry(0.65, 0.65, 5.2, 8), darkMetal, 0.14);
+  const steerCol = addOutlinedMesh(shell, new THREE.CylinderGeometry(0.65, 0.65, 5.2, 8), darkMetal, 0.14);
   steerCol.position.set(0, 8.4, 4.4);
   steerCol.rotation.x = -0.5;
 
-  const steerWheel = addOutlinedMesh(group, new THREE.TorusGeometry(2.3, 0.52, 8, 16), darkMetal, 0.14);
+  const steerWheel = addOutlinedMesh(shell, new THREE.TorusGeometry(2.3, 0.52, 8, 16), darkMetal, 0.14);
   steerWheel.position.set(0, 10.4, 3.0);
   steerWheel.rotation.x = -0.5;
 
-  const rearBox = addOutlinedMesh(group, new THREE.BoxGeometry(12.2, 5.8, 5.2), bodyMat, outline);
+  const rearBox = addOutlinedMesh(shell, new THREE.BoxGeometry(12.2, 5.8, 5.2), bodyMat, outline);
   rearBox.position.set(0, 7.0, -10.5);
 
   const plate = new THREE.Mesh(
@@ -403,19 +406,19 @@ export function buildKartModel(kartData) {
   );
   plate.position.set(0, 7.0, -13.25);
   plate.rotation.y = Math.PI;
-  group.add(plate);
+  shell.add(plate);
 
   if (tier === 'scrap') {
-    const singlePipe = addOutlinedMesh(group, new THREE.CylinderGeometry(0.95, 1.15, 3.8, 8), rimMat, 0.16);
+    const singlePipe = addOutlinedMesh(shell, new THREE.CylinderGeometry(0.95, 1.15, 3.8, 8), rimMat, 0.16);
     singlePipe.rotation.x = Math.PI / 2;
     singlePipe.position.set(3.2, 4.4, -13.8);
   } else {
     const pipeR = tier === 'pro' || tier === 'gt' ? 1.55 : 1.15;
     [-1, 1].forEach(s => {
-      const pipe = addOutlinedMesh(group, new THREE.CylinderGeometry(pipeR * 0.85, pipeR, 4.5, 10), rimMat, 0.18);
+      const pipe = addOutlinedMesh(shell, new THREE.CylinderGeometry(pipeR * 0.85, pipeR, 4.5, 10), rimMat, 0.18);
       pipe.rotation.x = Math.PI / 2;
       pipe.position.set(s * 3.8, 4.6, -14.0);
-      const tl = addOutlinedMesh(group, new THREE.SphereGeometry(0.95, 8, 8), tailLightMat, 0.14);
+      const tl = addOutlinedMesh(shell, new THREE.SphereGeometry(0.95, 8, 8), tailLightMat, 0.14);
       tl.position.set(s * 4.8, 8.0, -13.2);
     });
   }
@@ -424,15 +427,15 @@ export function buildKartModel(kartData) {
     const wingW = tier === 'pro' ? 20 : 16.5;
     const wingY = tier === 'pro' ? 13.6 : 12.6;
     [-1, 1].forEach(s => {
-      const strut = addOutlinedMesh(group, new THREE.BoxGeometry(1.1, 4.2, 2.2), darkMetal, 0.14);
+      const strut = addOutlinedMesh(shell, new THREE.BoxGeometry(1.1, 4.2, 2.2), darkMetal, 0.14);
       strut.position.set(s * 5.2, 10.8, -11.2);
     });
-    const wing = addOutlinedMesh(group, new THREE.BoxGeometry(wingW, 1.3, 3.6), accentMat, 0.22);
+    const wing = addOutlinedMesh(shell, new THREE.BoxGeometry(wingW, 1.3, 3.6), accentMat, 0.22);
     wing.position.set(0, wingY, -11.6);
     wing.rotation.x = 0.16;
     if (tier === 'pro') {
       [-1, 1].forEach(s => {
-        const endPlate = addOutlinedMesh(group, new THREE.BoxGeometry(0.9, 3.2, 4.6), bodyMat, 0.16);
+        const endPlate = addOutlinedMesh(shell, new THREE.BoxGeometry(0.9, 3.2, 4.6), bodyMat, 0.16);
         endPlate.position.set(s * (wingW / 2), wingY, -11.6);
       });
     }
@@ -456,7 +459,7 @@ export function buildKartModel(kartData) {
     pivot.scale.setScalar(isFront ? 1.0 : 1.08);
     addOutlinedMesh(pivot, tireGeo, tireMat, 0.2);
     pivot.add(new THREE.Mesh(rimGeo, rimMat));
-    group.add(pivot);
+    shell.add(pivot);
     if (isFront) frontWheels.push(pivot);
   });
 
