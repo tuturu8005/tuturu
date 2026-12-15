@@ -83,7 +83,7 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
     return m;
   }
 
-  function addRounded(w, h, d, r, mat, x, y, z, parent = bedGroup, cast = true, recv = true) {
+  function addRounded(w, h, d, r, mat, x, y, z, parent = bedGroup, cast = false, recv = true) {
     const m = new THREE.Mesh(createSmoothRoundedBox(w, h, d, r), mat);
     m.position.set(x, y, z);
     m.castShadow = cast;
@@ -238,7 +238,7 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
   bedGroup.add(w3Refl);
 
   // 통창 ③ 우측 창틀 작은 나무 블록 (사진 540 실사 디테일!)
-  addBox(0.055, 0.085, 0.065, new THREE.MeshStandardMaterial({ color: 0xc29b6c, roughness: 0.6 }), 0.02, SILL_H + 0.06, -3.28, bedGroup, true, true);
+  addBox(0.055, 0.085, 0.065, new THREE.MeshStandardMaterial({ color: 0xc29b6c, roughness: 0.6 }), 0.02, SILL_H + 0.06, -3.28, bedGroup, false, true);
 
   // CH 3(침실 겉커튼) · CH 4(침실 속커튼) 연동 등록!
   shell.curtainSystem.registerWindowCurtains("bed", w3z1, w3z2, bedGroup);
@@ -272,7 +272,7 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
     bedGroup.add(pv);
     const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.036, CLOSET_H - 0.04, 0.56), walnutMat);
     leaf.position.z = sign * 0.28;
-    leaf.castShadow = true;
+    leaf.castShadow = false;
     pv.add(leaf);
     const hnd = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.14, 0.018), chromeMat);
     hnd.position.set(-0.024, -0.05, sign * 0.50);
@@ -372,7 +372,7 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
   bedGroup.add(kingBed);
   addShadow(4.24, -3.38, 2.25, 2.30);
   // 하단 베이지 파운데이션 베이스 + 두꺼운 호텔 매트리스 + 부드러운 화이트 이불 + 베개 2개
-  addBox(1.96, 0.26, 2.04, creamFabricMat, 0, 0.13, 0, kingBed, true, true);
+  addBox(1.96, 0.26, 2.04, creamFabricMat, 0, 0.13, 0, kingBed, false, true);
   addRounded(1.98, 0.24, 2.06, 0.055, whiteLinenMat, 0, 0.37, 0, kingBed);
   // 풍성하게 덮인 화이트 듀벳(이불) + 남쪽 끝 자연스럽게 늘어진 자락 (사진 536!)
   addRounded(2.02, 0.12, 1.56, 0.05, duvetMat, 0, 0.50, 0.24, kingBed);
@@ -403,7 +403,7 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
   nsG.position.set(1.15, 0, -4.22);
   bedGroup.add(nsG);
   addShadow(1.15, -4.22, 0.72, 0.60);
-  addBox(0.58, 0.52, 0.46, darkWoodMat, 0, 0.26, 0, nsG, true, true);
+  addBox(0.58, 0.52, 0.46, darkWoodMat, 0, 0.26, 0, nsG, false, true);
   // 3단 서랍 골드/크롬 손잡이 (사진 536!)
   [0.14, 0.27, 0.40].forEach((sy) => {
     addBox(0.038, 0.038, 0.02, chromeMat, 0, sy, 0.238, nsG, false, false);
@@ -413,7 +413,7 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
   phoneG.position.set(-0.14, 0.535, -0.06);
   phoneG.rotation.y = 0.12;
   nsG.add(phoneG);
-  const phoneBody = addBox(0.19, 0.036, 0.22, blackMatteMat, 0, 0.018, 0, phoneG, true, true);
+  const phoneBody = addBox(0.19, 0.036, 0.22, blackMatteMat, 0, 0.018, 0, phoneG, false, true);
   addBox(0.045, 0.034, 0.19, blackMatteMat, -0.062, 0.045, 0, phoneG, false, false); // 수화기
   // 1+6 터치 조명 패널 영역 표시
   const phoneLedMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 0.9 });
@@ -460,10 +460,10 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
   addShadow(0.58, -3.48, 0.64, 0.64);
   addRounded(0.50, 0.085, 0.48, 0.030, creamFabricMat, 0, 0.44, 0, bedChairG);
   addRounded(0.50, 0.44, 0.075, 0.030, creamFabricMat, 0, 0.72, -0.22, bedChairG);
-  addBox(0.038, 0.22, 0.44, darkWoodMat, -0.24, 0.56, 0, bedChairG, true, true);
-  addBox(0.038, 0.22, 0.44, darkWoodMat, 0.24, 0.56, 0, bedChairG, true, true);
+  addBox(0.038, 0.22, 0.44, darkWoodMat, -0.24, 0.56, 0, bedChairG, false, true);
+  addBox(0.038, 0.22, 0.44, darkWoodMat, 0.24, 0.56, 0, bedChairG, false, true);
   [[-0.22, -0.20], [0.22, -0.20], [-0.22, 0.20], [0.22, 0.20]].forEach(([lx, lz]) => {
-    addBox(0.036, 0.43, 0.036, darkWoodMat, lx, 0.215, lz, bedChairG, true, true);
+    addBox(0.036, 0.43, 0.036, darkWoodMat, lx, 0.215, lz, bedChairG, false, true);
   });
   colliders.push({ minX: 0.26, maxX: 0.90, minZ: -3.82, maxZ: -3.14 });
 
@@ -473,17 +473,17 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
   bedGroup.add(bStool);
   const stTop = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.07, 48), darkWoodMat);
   stTop.position.y = 0.43;
-  stTop.castShadow = true;
+  stTop.castShadow = false;
   bStool.add(stTop);
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-    addBox(0.036, 0.42, 0.036, darkWoodMat, Math.cos(a) * 0.14, 0.21, Math.sin(a) * 0.14, bStool, true, true);
+    addBox(0.036, 0.42, 0.036, darkWoodMat, Math.cos(a) * 0.14, 0.21, Math.sin(a) * 0.14, bStool, false, true);
   }
   // 접이식 러기지랙
   const rackG = new THREE.Group();
   rackG.position.set(2.58, 0, -4.34);
   bedGroup.add(rackG);
-  addBox(0.68, 0.62, 0.05, creamFabricMat, 0, 0.34, 0, rackG, true, true);
+  addBox(0.68, 0.62, 0.05, creamFabricMat, 0, 0.34, 0, rackG, false, true);
   addBox(0.70, 0.035, 0.07, chromeMat, 0, 0.65, 0, rackG, false, false);
   addBox(0.03, 0.66, 0.06, chromeMat, -0.34, 0.33, 0, rackG, false, false);
   addBox(0.03, 0.66, 0.06, chromeMat, 0.34, 0.33, 0, rackG, false, false);
@@ -494,10 +494,10 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
   bedGroup.add(mDeskG);
   addShadow(3.45, -0.78, 0.95, 0.72);
   addRounded(0.84, 0.032, 0.58, 0.012, whiteDeskMat, 0, 0.74, 0, mDeskG);
-  addBox(0.055, 0.72, 0.055, whiteDeskMat, 0, 0.36, 0.08, mDeskG, true, true);
-  addBox(0.68, 0.032, 0.055, whiteDeskMat, 0, 0.025, 0.08, mDeskG, true, true);
-  addBox(0.055, 0.032, 0.54, whiteDeskMat, -0.32, 0.025, 0, mDeskG, true, true);
-  addBox(0.055, 0.032, 0.54, whiteDeskMat, 0.32, 0.025, 0, mDeskG, true, true);
+  addBox(0.055, 0.72, 0.055, whiteDeskMat, 0, 0.36, 0.08, mDeskG, false, true);
+  addBox(0.68, 0.032, 0.055, whiteDeskMat, 0, 0.025, 0.08, mDeskG, false, true);
+  addBox(0.055, 0.032, 0.54, whiteDeskMat, -0.32, 0.025, 0, mDeskG, false, true);
+  addBox(0.055, 0.032, 0.54, whiteDeskMat, 0.32, 0.025, 0, mDeskG, false, true);
   // 테이블 위 검은 충전기 어댑터
   addBox(0.055, 0.038, 0.065, blackMatteMat, -0.10, 0.775, 0.05, mDeskG, false, false);
   colliders.push({ minX: 2.98, maxX: 3.92, minZ: -1.12, maxZ: -0.44 });
@@ -507,7 +507,7 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
   // =========================================================================
   // 의자 위 수납 박스
   const boxPlasticMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.62, roughness: 0.25 });
-  addBox(0.32, 0.14, 0.24, boxPlasticMat, 0.58, 0.55, -3.48, bedClutterGroup, true, true);
+  addBox(0.32, 0.14, 0.24, boxPlasticMat, 0.58, 0.55, -3.48, bedClutterGroup, false, true);
   // ★ v7 Part 2 유기적 주름 흰색 겉옷(소시지 캡슐 삭제!) + 바닥 흰색 호텔 슬리퍼 한 켤레 ★
   const whiteClothBase = createDrapedClothMesh(0.34, 0.30, 0.085, duvetMat, 8.2);
   whiteClothBase.position.set(1.88, 0.51, -4.14);
@@ -520,8 +520,8 @@ export function buildZone2Bedroom(scene, tex, shell, registerInteractable, colli
     slip.rotation.y = idx === 0 ? 0.35 : -0.15;
   });
   // 침대 북동쪽 투명 수납박스 & 가방
-  addBox(0.42, 0.20, 0.30, boxPlasticMat, 4.72, 0.62, -3.76, bedClutterGroup, true, true);
-  addBox(0.30, 0.12, 0.24, blackMatteMat, 4.78, 0.58, -3.30, bedClutterGroup, true, true);
+  addBox(0.42, 0.20, 0.30, boxPlasticMat, 4.72, 0.62, -3.76, bedClutterGroup, false, true);
+  addBox(0.30, 0.12, 0.24, blackMatteMat, 4.78, 0.58, -3.30, bedClutterGroup, false, true);
   // 남쪽 바닥 흰색 멀티탭 2개 + 얇은 흰색 케이블 (사진 536·537!)
   addBox(0.07, 0.026, 0.28, whiteDeskMat, 3.05, 0.013, -0.52, bedClutterGroup, false, true);
   addBox(0.07, 0.026, 0.24, whiteDeskMat, 0.58, 0.013, -0.62, bedClutterGroup, false, true);

@@ -52,7 +52,7 @@ export function createMarbleCounterWithOvalHole(wX, dZ, thickness, holeOffsetX, 
   geom.computeVertexNormals();
   const mesh = new THREE.Mesh(geom, mat);
   mesh.receiveShadow = true;
-  mesh.castShadow = true;
+  mesh.castShadow = false;
   return mesh;
 }
 
@@ -128,7 +128,7 @@ export function createSculptedToilet(whitePorcelainMat, chromeMat, lidOpen = fal
   pedGeom.computeVertexNormals();
   const pedMesh = new THREE.Mesh(pedGeom, bowlMat);
   pedMesh.position.set(0, 0, 0.05);
-  pedMesh.castShadow = true;
+  pedMesh.castShadow = false;
   pedMesh.receiveShadow = true;
   g.add(pedMesh);
 
@@ -159,12 +159,12 @@ export function createSculptedToilet(whitePorcelainMat, chromeMat, lidOpen = fal
   // 3) 후면 스마트 비데 본체 하우징 (벽쪽에 딱 붙는 매끈한 곡선 블록)
   const rear = new THREE.Mesh(createSmoothRoundedBox(0.37, 0.42, 0.24, 0.045, 2, 4), whitePorcelainMat);
   rear.position.set(0, 0.21, -0.21);
-  rear.castShadow = true;
+  rear.castShadow = false;
   rear.receiveShadow = true;
   g.add(rear);
   const bidetDeck = new THREE.Mesh(createSmoothRoundedBox(0.38, 0.085, 0.19, 0.032, 2, 4), whitePorcelainMat);
   bidetDeck.position.set(0, 0.435, -0.19);
-  bidetDeck.castShadow = true;
+  bidetDeck.castShadow = false;
   g.add(bidetDeck);
   const chromeStrip = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.012, 0.018), chromeMat);
   chromeStrip.position.set(0, 0.468, -0.105);
@@ -183,7 +183,7 @@ export function createSculptedToilet(whitePorcelainMat, chromeMat, lidOpen = fal
   seatGeom.computeVertexNormals();
   const seatMesh = new THREE.Mesh(seatGeom, whitePorcelainMat);
   seatMesh.position.set(0, 0.402, 0.07);
-  seatMesh.castShadow = true;
+  seatMesh.castShadow = false;
   g.add(seatMesh);
 
   // 5) 얇고 매끈한 곡면 변기 뚜껑 (사진 1000014522 게스트는 열림 / 1000014551 메인은 닫힘!)
@@ -199,7 +199,7 @@ export function createSculptedToilet(whitePorcelainMat, chromeMat, lidOpen = fal
   lidGeom.computeVertexNormals();
   const lidMesh = new THREE.Mesh(lidGeom, whitePorcelainMat);
   lidMesh.position.set(0, 0, 0.18);
-  lidMesh.castShadow = true;
+  lidMesh.castShadow = false;
   lidPivot.add(lidMesh);
   if (lidOpen) lidPivot.rotation.x = -1.42; // 세워진 상태!
 
@@ -259,7 +259,7 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
     return m;
   }
 
-  function addRounded(w, h, d, r, mat, x, y, z, parent = z34Group, cast = true, recv = true) {
+  function addRounded(w, h, d, r, mat, x, y, z, parent = z34Group, cast = false, recv = true) {
     const m = new THREE.Mesh(createSmoothRoundedBox(w, h, d, r), mat);
     m.position.set(x, y, z);
     m.castShadow = cast;
@@ -440,7 +440,7 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
     const dw = 0.71;
     const leaf = new THREE.Mesh(new THREE.BoxGeometry(dw, FCL_H - 0.04, 0.036), closetWoodMat);
     leaf.position.x = sign * (dw / 2);
-    leaf.castShadow = true;
+    leaf.castShadow = false;
     pv.add(leaf);
     const hnd = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.14, 0.022), chromeMat);
     hnd.position.set(sign * (dw - 0.05), -0.05, 0.024);
@@ -505,9 +505,9 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
   vertBanMesh.position.set(7.44, 1.46, Z_DIV - 0.14);
   z34Group.add(vertBanMesh);
 
-  addBox(0.98, 0.04, 0.34, blackGlossMat, 7.45, 0.76, 5.52, z34Group, true, true);
+  addBox(0.98, 0.04, 0.34, blackGlossMat, 7.45, 0.76, 5.52, z34Group, false, true);
   [[7.02, 5.40], [7.88, 5.40], [7.02, 5.64], [7.88, 5.64]].forEach(([lx, lz]) => {
-    addBox(0.038, 0.74, 0.038, darkWoodMat, lx, 0.37, lz, z34Group, true, true);
+    addBox(0.038, 0.74, 0.038, darkWoodMat, lx, 0.37, lz, z34Group, false, true);
   });
   colliders.push({ minX: 6.92, maxX: 7.98, minZ: 5.30, maxZ: 5.76 });
 
@@ -546,7 +546,7 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
     ug.add(new THREE.Mesh(jHookGeom, darkWoodMat));
     z34ClutterGroup.add(ug);
   });
-  addBox(0.24, 0.22, 0.18, new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.7 }), 5.95, 0.11, 4.38, z34ClutterGroup, true, true);
+  addBox(0.24, 0.22, 0.18, new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.7 }), 5.95, 0.11, 4.38, z34ClutterGroup, false, true);
 
   // 8단 반투명 격자 포켓 미닫이문 (매립 손잡이 ~13.5cm 한계!)
   const latLeafW = 0.96;

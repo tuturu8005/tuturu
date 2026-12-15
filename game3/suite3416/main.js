@@ -41,7 +41,7 @@ const yieldUI = (ms = 18) =>
   });
 
 const bootTelemetry = {
-  version: "v29",
+  version: "v30",
   startedAt: Date.now(),
   stage: "init",
   pct: 0,
@@ -200,8 +200,10 @@ const lights = {
 // ★ 구역별 실시간 거울 컬링 (현재 위치한 방의 거울만 활성!) ★
 let isPerfMode = false;
 
-function updateMirrorCulling(px, pz) {
+// ★ v30 엄격한 문-연동 거울 컬링: 메인룸↔침실 이동 중에는 불투명 욕실문/현관 뒤 거울 0회 실행 (멈춤 현상 원천 차단!) ★
+function updateMirrorCulling(px, pz, z2Obj = null) {
   const on1F = px > 80.0;
+  const bathDoorOpen = !!(z2Obj && z2Obj.bathDoors && z2Obj.bathDoors.some((d) => Math.abs(d.angle) > 0.18));
   for (let i = 0; i < REAL_MIRRORS.length; i++) {
     const m = REAL_MIRRORS[i];
     if (on1F || isPerfMode) {
@@ -209,18 +211,24 @@ function updateMirrorCulling(px, pz) {
       continue;
     }
     const z = m.userData.mirrorZone;
-    if (z === "zone34") m.userData.mirrorActive = px > 4.2 && px < 8.7 && pz > 3.2 && pz < 7.8;
-    else if (z === "zone5") m.userData.mirrorActive = px > 4.5 && px < 8.6 && pz < 3.6;
-    else if (z === "zone6") m.userData.mirrorActive = px > 9.2 && pz > 14.2 && pz < 25.2;
+    // ZONE 3·4 현관/게스트 화장실 거울: 실제로 현관 영역(X > 5.32)에 진입했을 때만 활성!
+    if (z === "zone34") m.userData.mirrorActive = px > 5.32 && px < 8.65 && pz > 3.90 && pz < 7.80;
+    // ZONE 5 메인 욕실 거울 2기: 실제 욕실 진입(X > 5.32) OR 욕실문이 열린 상태에서 침실 우측(X > 4.45)일 때만 활성!
+    else if (z === "zone5") m.userData.mirrorActive = px < 8.65 && pz < 3.40 && (px > 5.32 || (bathDoorOpen && px > 4.45));
+    // ZONE 6 34F 엘리베이터 홀 거울: 실제 엘리베이터 홀 진입(X > 10.1) 시에만 활성!
+    else if (z === "zone6") m.userData.mirrorActive = px > 10.10 && pz > 15.40 && pz < 24.40;
     else m.userData.mirrorActive = true;
   }
 }
 
-// ★ 층간 + 34F 실내/복도 스마트 가시성 컬링 (백그라운드 로드 전 null 안전!) ★
-function updateZoneGroupVisibility(px, pz, groups) {
+// ★ v30 초정밀 구역별 가시성 컬링: 메인룸/침실/욕실 내부에 있을 때 보이지 않는 77m 복도(ZONE 6, 400+ 메시) 완전 OFF! ★
+function updateZoneGroupVisibility(px, pz, groups, z34Obj = null) {
   const on1F = px > 80.0;
   const deepInCorridor = !on1F && (px > 10.6 || pz < -6.2 || pz > 9.4);
   const farFromDoor = !on1F && (px > 11.4 || pz < -8.0 || pz > 11.5);
+  const entryOpen = !!(z34Obj && z34Obj.mainEntryDoor && Math.abs(z34Obj.mainEntryDoor.angle) > 0.08);
+  const canSeeCorridor = !on1F && (px >= 6.6 || (entryOpen && px >= 4.2 && pz >= 3.2));
+
   if (groups.shell) groups.shell.visible = !on1F && !farFromDoor;
   if (groups.core) groups.core.visible = !on1F && !deepInCorridor;
   if (groups.lab) groups.lab.visible = !on1F && !deepInCorridor;
@@ -228,7 +236,7 @@ function updateZoneGroupVisibility(px, pz, groups) {
   if (groups.zone2) groups.zone2.visible = !on1F && !deepInCorridor;
   if (groups.zone34) groups.zone34.visible = !on1F && !farFromDoor;
   if (groups.zone5) groups.zone5.visible = !on1F && !deepInCorridor;
-  if (groups.zone6) groups.zone6.visible = !on1F;
+  if (groups.zone6) groups.zone6.visible = canSeeCorridor;
   if (groups.zone7) groups.zone7.visible = on1F;
 }
 
@@ -632,7 +640,7 @@ async function boot() {
       interactMgr.sfx.play("click");
       loadingOverlay.classList.add("fade-out");
       setTimeout(() => loadingOverlay.classList.add("hidden"), 420);
-      showToast(`✨ SUITE 3416 v29 입장! (${formatSec(readyMs)} 초고속 부트 · 나머지 구역 자동 스트리밍)`, 4200);
+      showToast(`✨ SUITE 3416 v30 입장! (${formatSec(readyMs)} 초고속 부트 · 나머지 구역 자동 스트리밍)`, 4200);
     };
   }
 
@@ -647,11 +655,11 @@ async function boot() {
     const moved = interactMgr.updateAnimations(dt, elapsed, props);
     tick++;
     bumpMirrorFrame();
-    if (moved && !isPerfMode && camera.position.x < 9.0 && tick % 4 === 0) renderer.shadowMap.needsUpdate = true;
+    if (moved && !isPerfMode && camera.position.x < 5.6 && camera.position.z > -0.5 && tick % 12 === 0) renderer.shadowMap.needsUpdate = true;
     if (tick % 3 === 0) {
       updateLightPool(camera.position.x, camera.position.z);
-      updateZoneGroupVisibility(camera.position.x, camera.position.z, zoneGroups);
-      updateMirrorCulling(camera.position.x, camera.position.z);
+      updateZoneGroupVisibility(camera.position.x, camera.position.z, zoneGroups, zone34);
+      updateMirrorCulling(camera.position.x, camera.position.z, zone2);
       if (!isAnyModalOpen()) interactMgr.updateRaycast();
     }
     if (elevRiding) {
@@ -672,6 +680,12 @@ async function boot() {
       await loadExtraTexturesAsync(renderer, tex, (ratio, done, total) => {
         setBgBadge(true, `⚙️ 확장 텍스처 디코딩 (${done}/${total}) · 1/6`);
       });
+      // ★ v30 GPU 텍스처 분산 사전 업로드 (1장씩 양보 -> 침실/욕실 첫 진입 시 gl.texImage2D 멈춤 0ms!) ★
+      const extraTexList = Object.values(tex).filter((t) => t && t.isTexture);
+      for (let ti = 0; ti < extraTexList.length; ti++) {
+        try { renderer.initTexture(extraTexList[ti]); } catch (_) {}
+        if (ti % 2 === 1) await yieldUI(14);
+      }
 
       // ZONE 2 침실
       setBgBadge(true, "⚙️ 백그라운드 빌드: ZONE 2 침실 (2/6)...");
@@ -686,7 +700,6 @@ async function boot() {
       tempBedDoorGuard.disabled = true;
       interactMgr.attachZone("zone2", zone2);
       flushPendingInteractables();
-      renderer.shadowMap.needsUpdate = true;
 
       // ZONE 3·4 현관 & 게스트 화장실
       setBgBadge(true, "⚙️ 백그라운드 빌드: ZONE 3·4 현관/화장실 (3/6)...");
@@ -699,7 +712,6 @@ async function boot() {
       tempFoyerDoorGuard.disabled = true;
       interactMgr.attachZone("zone34", zone34);
       flushPendingInteractables();
-      renderer.shadowMap.needsUpdate = true;
 
       // ZONE 5 메인 욕실
       setBgBadge(true, "⚙️ 백그라운드 빌드: ZONE 5 메인 욕실 (4/6)...");

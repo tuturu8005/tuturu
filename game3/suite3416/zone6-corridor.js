@@ -998,14 +998,8 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
           { minX: ex - 0.98, maxX: ex + 0.98, minZ: wallZ - 1.96, maxZ: wallZ - 1.80 }
         );
       } else {
-        // 남측 2기는 외관 내부 장식용
-        buildLotteElevatorCabin(z6Group, tex, {
-          x: ex, y: 0, z: wallZ + 0.90,
-          rotY: Math.PI,
-          width: 1.84, depth: 1.66, height: 2.54,
-          currentFloor: 34,
-          cabinId: `elev_34f_s_${idx}`
-        });
+        // ★ v30 최적화: 비개방 남측 2기는 단 1개 밀폐 백킹 박스로 대체 (200+ 불필요 메시 & 대형 캔버스 4장 절감!) ★
+        addBox(ew, eh, 0.08, darkWoodMat, ex, eh / 2, wallZ + 0.14);
       }
 
       // ★ v27 솔리드 3D BoxGeometry 엘리베이터 양문 (단면 PlaneGeometry 폐기 -> 캐빈 안쪽에서도 닫힌 문 100% 보임!) ★

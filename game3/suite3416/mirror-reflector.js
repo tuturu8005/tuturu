@@ -16,8 +16,10 @@ const _virtualCamera = new THREE.PerspectiveCamera();
 export const REAL_MIRRORS = [];
 
 let _mirrorTick = 0;
+let _mirrorRenderedThisFrame = false;
 export function bumpMirrorFrame() {
   _mirrorTick++;
+  _mirrorRenderedThisFrame = false;
 }
 
 export function createRealMirror(width, height, options = {}) {
@@ -77,11 +79,17 @@ export function createRealMirror(width, height, options = {}) {
 
   // Three.js는 카메라 프러스텀(화면 안)에 들어온 거울에 대해서만 onBeforeRender를 호출함!
   // -> 정면 + 거리 내면 구역 경계와 무관하게 매 프레임 즉시 갱신되어 멈춤/깨짐/왜곡 0%!
+  const mirrorSlot = REAL_MIRRORS.length;
+  mesh.userData.mirrorSlot = mirrorSlot;
   mesh.userData.mirrorRenderedOnce = false;
   mesh.onBeforeRender = function (renderer, scene, camera) {
     if (!mesh.userData.mirrorActive || renderer.userData?.isRenderingMirror) return;
-    // ★ v27 최적화: 첫 렌더 후에는 2프레임당 1회(30Hz) 반사 갱신 -> 메인 60fps 유지 & 거울 GPU 부하 50% 절감! ★
-    if (mesh.userData.mirrorRenderedOnce && (_mirrorTick & 1) !== 0) return;
+    // ★ v30 초부드러움 라운드로빈 거울 예산: 프레임당 최대 1기만, 3프레임당 1회(20Hz) 교차 갱신 -> PC/모바일 멈춤 0%! ★
+    if (mesh.userData.mirrorRenderedOnce) {
+      if (_mirrorRenderedThisFrame) return;
+      if ((_mirrorTick + mirrorSlot) % 3 !== 0) return;
+    }
+    _mirrorRenderedThisFrame = true;
     mesh.userData.mirrorRenderedOnce = true;
 
     _reflectorWorldPosition.setFromMatrixPosition(mesh.matrixWorld);
@@ -145,11 +153,13 @@ export function createRealMirror(width, height, options = {}) {
     const currentRenderTarget = renderer.getRenderTarget();
     const currentXrEnabled = renderer.xr.enabled;
     const currentShadowAutoUpdate = renderer.shadowMap.autoUpdate;
+    const currentShadowEnabled = renderer.shadowMap.enabled;
 
     if (!renderer.userData) renderer.userData = {};
     renderer.userData.isRenderingMirror = true;
     renderer.xr.enabled = false;
     renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.enabled = false;
 
     renderer.setRenderTarget(renderTarget);
     renderer.state.buffers.depth.setMask(true);
@@ -159,6 +169,7 @@ export function createRealMirror(width, height, options = {}) {
     renderer.userData.isRenderingMirror = false;
     renderer.xr.enabled = currentXrEnabled;
     renderer.shadowMap.autoUpdate = currentShadowAutoUpdate;
+    renderer.shadowMap.enabled = currentShadowEnabled;
     renderer.setRenderTarget(currentRenderTarget);
     mesh.visible = true;
   };

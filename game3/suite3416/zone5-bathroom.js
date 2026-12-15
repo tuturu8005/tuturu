@@ -75,7 +75,7 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
     return m;
   }
 
-  function addRounded(w, h, d, r, mat, x, y, z, parent = bathGroup, cast = true, recv = true) {
+  function addRounded(w, h, d, r, mat, x, y, z, parent = bathGroup, cast = false, recv = true) {
     const m = new THREE.Mesh(createSmoothRoundedBox(w, h, d, r), mat);
     m.position.set(x, y, z);
     m.castShadow = cast;
@@ -190,7 +190,7 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
   addBox(0.012, 0.78, 0.095, mirrorLedMat, -0.028, 0, -0.78, mainMirG, false, false);
 
   // 남쪽 보조 화장대 데스크 (Z: -0.75 .. +0.02, 높이 0.74m) + 보조 세로 블랙 프레임 거울 + 검은 키보드 (사진 544·545!)
-  addBox(0.58, 0.045, 0.76, blackMarbleMat, 8.05, 0.74, -0.37, bathGroup, true, true);
+  addBox(0.58, 0.045, 0.76, blackMarbleMat, 8.05, 0.74, -0.37, bathGroup, false, true);
   addBox(0.54, 0.72, 0.04, darkWoodMat, 8.05, 0.36, -0.01);
   // 보조 세로 거울
   const subMirG = new THREE.Group();
@@ -202,7 +202,7 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
   subGlass.position.set(-0.025, 0, 0);
   subMirG.add(subGlass);
   // 보조 화장대 위 검은 키보드 ([LAB] 포인트!)
-  addBox(0.14, 0.018, 0.40, blackFrameMat, 7.98, 0.775, -0.44, bathGroup, true, true);
+  addBox(0.14, 0.018, 0.40, blackFrameMat, 7.98, 0.775, -0.44, bathGroup, false, true);
 
   // ★ 스텐 3단 롤링 카트 + 주황색 플라스틱 박스 + 회색 천 덮개 ★ (사진 543·544·545·549!)
   // 위치: X=7.22, Z=-1.68 (서쪽 통로 X=5.80..6.85 시원하게 1m 확보!)
@@ -210,7 +210,7 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
   cartG.position.set(7.24, 0, -1.68);
   bathGroup.add(cartG);
   // 3단 선반 + 4개 기둥 + 핸들 + 바퀴
-  [0.14, 0.44, 0.74].forEach((sy) => addBox(0.44, 0.024, 0.66, steelMat, 0, sy, 0, cartG, true, true));
+  [0.14, 0.44, 0.74].forEach((sy) => addBox(0.44, 0.024, 0.66, steelMat, 0, sy, 0, cartG, false, true));
   [[-0.20, -0.31], [0.20, -0.31], [-0.20, 0.31], [0.20, 0.31]].forEach(([px, pz]) => {
     const p = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.84, 24), steelMat);
     p.position.set(px, 0.44, pz);
@@ -221,7 +221,7 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
     cartG.add(wh);
   });
   // 상단 주황색 플라스틱 박스 + 회색 천 덮개
-  const oCrate = addBox(0.38, 0.22, 0.52, orangeCrateMat, 0, 0.86, 0, cartG, true, true);
+  const oCrate = addBox(0.38, 0.22, 0.52, orangeCrateMat, 0, 0.86, 0, cartG, false, true);
   const greyCloth = createDrapedClothMesh(0.46, 0.50, 0.09, greyFabricMat, 14.2);
   greyCloth.position.set(0.02, 1.00, 0.03);
   greyCloth.rotation.z = -0.10;
@@ -246,18 +246,18 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
   robeHook.position.set(-0.02, 0.36, 0);
   robeG.add(robeHook);
   addRounded(0.09, 0.78, 0.22, 0.035, whiteTowelMat, 0.03, -0.02, 0, robeG);
-  addBox(0.24, 0.44, 0.26, paperBagMat, 5.74, 0.22, -2.74, bathClutterGroup, true, true);
+  addBox(0.24, 0.44, 0.26, paperBagMat, 5.74, 0.22, -2.74, bathClutterGroup, false, true);
 
   // 서벽 남쪽: 이동식 테이블 + 베이지 천 + 쇼핑백 + ★노란 플라스틱 박스★ (사진 545·546!)
   const yCartG = new THREE.Group();
   yCartG.position.set(5.86, 0, -0.44);
   bathGroup.add(yCartG);
-  addBox(0.46, 0.03, 0.62, whiteTowelMat, 0, 0.56, 0, yCartG, true, true);
+  addBox(0.46, 0.03, 0.62, whiteTowelMat, 0, 0.56, 0, yCartG, false, true);
   [[-0.20, -0.28], [0.20, -0.28], [-0.20, 0.28], [0.20, 0.28]].forEach(([px, pz]) => {
-    addBox(0.028, 0.54, 0.028, blackFrameMat, px, 0.27, pz, yCartG, true, true);
+    addBox(0.028, 0.54, 0.028, blackFrameMat, px, 0.27, pz, yCartG, false, true);
   });
-  addBox(0.36, 0.24, 0.44, paperBagMat, 0, 0.70, 0, yCartG, true, true);
-  const yCrate = addBox(0.38, 0.19, 0.54, yellowCrateMat, 0.02, 0.91, 0, yCartG, true, true);
+  addBox(0.36, 0.24, 0.44, paperBagMat, 0, 0.70, 0, yCartG, false, true);
+  const yCrate = addBox(0.38, 0.19, 0.54, yellowCrateMat, 0.02, 0.91, 0, yCartG, false, true);
   addBox(0.34, 0.015, 0.48, whitePorcelainMat, 0.02, 0.89, 0, yCartG, false, false);
   colliders.push({ minX: 5.56, maxX: 6.16, minZ: -0.82, maxZ: -0.04 });
 
@@ -284,8 +284,8 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
     bathClutterGroup.add(tp);
   });
   // 바닥 종이 쇼핑백 2개 (사진 545·546·549!)
-  addBox(0.28, 0.32, 0.18, paperBagMat, 6.45, 0.16, -0.25, bathClutterGroup, true, true);
-  addBox(0.24, 0.28, 0.20, paperBagMat, 7.45, 0.14, -1.10, bathClutterGroup, true, true);
+  addBox(0.28, 0.32, 0.18, paperBagMat, 6.45, 0.16, -0.25, bathClutterGroup, false, true);
+  addBox(0.24, 0.28, 0.20, paperBagMat, 7.45, 0.14, -1.10, bathClutterGroup, false, true);
 
   // =========================================================================
   // 3. 남쪽 습식 샤워·욕조 부스 (Z: +0.05 .. +3.00, X: 6.20 .. 8.35 — 사진 545~549!)
@@ -426,7 +426,7 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
   addBox(0.06, 0.55, 0.48, wallTileNarrowMat, X_E - 0.02, 1.48, 1.62, bathGroup, false, true); // 매립 니치
 
   // 하단 블랙 대리석 턱 (X: 7.98..8.34, Y: 0..0.28, Z: 0.28..1.72) + ★샤워부스 검은 컴퓨터 모니터★
-  addBox(0.36, 0.28, 1.44, blackMarbleMat, 8.16, 0.14, 1.00, bathGroup, true, true);
+  addBox(0.36, 0.28, 1.44, blackMarbleMat, 8.16, 0.14, 1.00, bathGroup, false, true);
   // 바닥 사각 배수구 (사진 548!)
   addBox(0.14, 0.008, 0.14, chromeMat, 7.82, 0.006, 0.42, bathGroup, false, false);
 
@@ -434,9 +434,9 @@ export function buildZone5Bathroom(scene, tex, shell, registerInteractable, coll
   bMonG.position.set(8.14, 0.28, 0.96);
   bMonG.rotation.y = Math.PI * 0.5; // 사진 547·548대로 검은 뒷판이 서쪽(부스 안쪽)을 향하고 화면이 동벽을 향함!
   bathGroup.add(bMonG);
-  addBox(0.24, 0.016, 0.18, blackFrameMat, 0, 0.008, 0, bMonG, true, true);
-  addBox(0.036, 0.24, 0.028, blackFrameMat, 0, 0.13, -0.04, bMonG, true, true);
-  const bMonBody = addBox(0.64, 0.37, 0.028, blackFrameMat, 0, 0.31, 0, bMonG, true, true);
+  addBox(0.24, 0.016, 0.18, blackFrameMat, 0, 0.008, 0, bMonG, false, true);
+  addBox(0.036, 0.24, 0.028, blackFrameMat, 0, 0.13, -0.04, bMonG, false, true);
+  const bMonBody = addBox(0.64, 0.37, 0.028, blackFrameMat, 0, 0.31, 0, bMonG, false, true);
   // 바닥으로 늘어진 검은 전원 케이블 코일
   const mCable = new THREE.CatmullRomCurve3([
     new THREE.Vector3(8.12, 0.44, 0.88),

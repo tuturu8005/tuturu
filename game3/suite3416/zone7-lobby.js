@@ -1215,13 +1215,13 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
   addFloorBorderRect(129.2, 137.2,  19.0, 32.5);
   addFloorBorderRect(129.2, 137.2,  34.0, 49.5);
 
-  // ★ v23 비겹침 천장 들보 그리드 (세로 2줄 X=129.2 / 137.4, 가로 5줄은 세로 들보 사이 3구간 정확 분할 -> 교차 0건!) ★
-  addBox(0.90, BEAM_H, 73.0, teakMat, 129.2, COL_TOP + BEAM_H / 2, 15.5); // X: 128.75..129.65
-  addBox(0.90, BEAM_H, 73.0, teakMat, 137.4, COL_TOP + BEAM_H / 2, 15.5); // X: 136.95..137.85
+  // ★ v30 미터-타일링 천장 들보 그리드 (73m 들보 텍스처 늘어짐 0.000%!) ★
+  addTiledWall(0.90, BEAM_H, 73.0, teakMat, 129.2, COL_TOP + BEAM_H / 2, 15.5, 0.55, 0.55); // X: 128.75..129.65
+  addTiledWall(0.90, BEAM_H, 73.0, teakMat, 137.4, COL_TOP + BEAM_H / 2, 15.5, 0.55, 0.55); // X: 136.95..137.85
   [-4.6, 4.6, 17.6, 29.6, 41.6].forEach((bz) => {
-    addBox(6.75, BEAM_H, 0.90, teakMat, 125.375, COL_TOP + BEAM_H / 2, bz); // X: 122.00..128.75
-    addBox(7.30, BEAM_H, 0.90, teakMat, 133.30,  COL_TOP + BEAM_H / 2, bz); // X: 129.65..136.95
-    addBox(3.15, BEAM_H, 0.90, teakMat, 139.425, COL_TOP + BEAM_H / 2, bz); // X: 137.85..141.00
+    addTiledWall(6.75, BEAM_H, 0.90, teakMat, 125.375, COL_TOP + BEAM_H / 2, bz, 0.55, 0.55);
+    addTiledWall(7.30, BEAM_H, 0.90, teakMat, 133.30,  COL_TOP + BEAM_H / 2, bz, 0.55, 0.55);
+    addTiledWall(3.15, BEAM_H, 0.90, teakMat, 139.425, COL_TOP + BEAM_H / 2, bz, 0.55, 0.55);
   });
 
   // ★ v23 곡면 리브 우물천장(들보 안쪽 베이 X=129.75..136.85 딱 수납!) + 6기 드럼 샹들리에 정중앙 배치(들보 관통 0%!) ★
@@ -1380,10 +1380,17 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
   // ★ B1 계단실 서측 지하벽까지 한 번에 밀폐 (Y = -2.35 .. +4.15 -> 1.87m 지하 구멍 0%!) ★
   const fullBackH = H_LOBBY + 2.35; // 6.50m
   addBox(0.28, fullBackH, 11.00, darkWoodMat, X_LOB_W - 0.14, (-2.35 + H_LOBBY) / 2, -9.80);
-  const loungeBackWf = new THREE.Mesh(new THREE.PlaneGeometry(10.80, H_LOBBY), new THREE.MeshBasicMaterial({ map: tex.lobbyWaterfallMap }));
-  loungeBackWf.rotation.y = Math.PI / 2;
-  loungeBackWf.position.set(X_LOB_W + 0.02, H_LOBBY / 2, -9.80);
-  z7Group.add(loungeBackWf);
+  // ★ v30 3분할 멀리온 폭포 창 (가로 2.6배 늘어짐 제거 -> 각 3.3m×4.15m 자연 비율 + 허니티크 기둥 분할!) ★
+  const wfBayMat = new THREE.MeshBasicMaterial({ map: tex.lobbyWaterfallMap });
+  [-13.40, -9.80, -6.20].forEach((wzBay) => {
+    const wfBay = new THREE.Mesh(new THREE.PlaneGeometry(3.32, H_LOBBY), wfBayMat);
+    wfBay.rotation.y = Math.PI / 2;
+    wfBay.position.set(X_LOB_W + 0.02, H_LOBBY / 2, wzBay);
+    z7Group.add(wfBay);
+  });
+  [-15.16, -11.60, -8.00, -4.46].forEach((mzBay) => {
+    addTiledWall(0.28, H_LOBBY, 0.30, teakMat, X_LOB_W + 0.14, H_LOBBY / 2, mzBay, 0.55, 0.35);
+  });
   // 엘베홀 포탈 북/상/남 허니 티크 프레임 (X = 122.00 .. 122.45)
   addTiledWall(0.45, H_LOBBY, 1.00, teakMat, X_LOB_W + 0.225, H_LOBBY / 2, -3.90, 0.55, 0.35);
   addTiledWall(0.45, H_LOBBY - H_HALL, 6.80, teakMat, X_LOB_W + 0.225, H_HALL + (H_LOBBY - H_HALL) / 2, 0, 0.55, 0.35);
@@ -1526,11 +1533,11 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
   const escTruss = addBox(1.54, 0.68, 7.70, steelMat, 0, 1.52, 0.10, escG);
   escTruss.rotation.x = -0.455;
   // 하부 기계실 석재 마감 벽체 (폭 1.52m, Z_local = 2.00..4.00 -> truss와 비겹침 높이)
-  addBox(1.52, 2.50, 2.00, stoneMat, 0, 1.25, 3.10, escG);
+  addTiledWall(1.52, 2.50, 2.00, stoneMat, 0, 1.25, 3.10, 0.55, 0.35, escG);
   // 2F 상부 착지 하우징 (Y = 3.18 .. 3.68 -> 천장 들보 Y=3.69 아래에 1cm 여유로 깔끔히 정지!)
-  addBox(1.74, 0.50, 2.60, teakMat, 0, 3.43, 3.40, escG);
+  addTiledWall(1.74, 0.50, 2.60, teakMat, 0, 3.43, 3.40, 0.55, 0.55, escG);
   // 동벽 쪽 밀폐 마감 필러 (X = 140.15..141.00 -> 벽 사이 어두운 틈새 제거!)
-  addBox(0.84, 3.68, 8.60, stoneMat, 1.22, 1.84, 0.40, escG);
+  addTiledWall(0.84, 3.68, 8.60, stoneMat, 1.22, 1.84, 0.40, 0.55, 0.35, escG);
   for (let s = 0; s < 16; s++) {
     addBox(1.46, 0.16, 0.46, steelMat, 0, 0.220 * s + 0.08, -3.20 + s * 0.45, escG);
   }
@@ -1570,7 +1577,7 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
   // ★ 동측 남부 부티크 쇼윈도우 (유리 앞 X=139.85 / 진열대 유리 뒤 X=140.45 정확 반전 교정 + 충돌체 추가!) ★
   [34.2, 42.0].forEach((sz) => {
     addBox(1.15, 0.34, 5.40, plinthMarbleMat, 140.42, 0.17, sz);
-    addBox(1.15, 0.42, 5.40, stoneMat,        140.42, 3.48, sz);
+    addTiledWall(1.15, 0.42, 5.40, stoneMat, 140.42, 3.48, sz, 0.55, 0.35);
     addBox(0.06, 2.94, 5.20, glassLobbyMat,   139.88, 1.81, sz);
     addBox(0.70, 0.82, 2.20, plinthMarbleMat, 140.45, 0.75, sz);
     addBox(0.18, 0.26, 0.18, amberLampMat,    140.45, 1.29, sz);
