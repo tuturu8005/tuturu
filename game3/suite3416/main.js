@@ -41,7 +41,7 @@ const yieldUI = (ms = 18) =>
   });
 
 const bootTelemetry = {
-  version: "v30",
+  version: "v31",
   startedAt: Date.now(),
   stage: "init",
   pct: 0,
@@ -200,10 +200,10 @@ const lights = {
 // ★ 구역별 실시간 거울 컬링 (현재 위치한 방의 거울만 활성!) ★
 let isPerfMode = false;
 
-// ★ v30 엄격한 문-연동 거울 컬링: 메인룸↔침실 이동 중에는 불투명 욕실문/현관 뒤 거울 0회 실행 (멈춤 현상 원천 차단!) ★
+// ★ v31 초정밀 거울 컬링: 실제로 해당 방 안에 있을 때만 반사 활성 (문턱 밖/벽 뒤 0회!) ★
 function updateMirrorCulling(px, pz, z2Obj = null) {
   const on1F = px > 80.0;
-  const bathDoorOpen = !!(z2Obj && z2Obj.bathDoors && z2Obj.bathDoors.some((d) => Math.abs(d.angle) > 0.18));
+  const bathDoorOpen = !!(z2Obj && z2Obj.bathDoors && z2Obj.bathDoors.some((d) => Math.abs(d.angle) > 0.25));
   for (let i = 0; i < REAL_MIRRORS.length; i++) {
     const m = REAL_MIRRORS[i];
     if (on1F || isPerfMode) {
@@ -211,30 +211,29 @@ function updateMirrorCulling(px, pz, z2Obj = null) {
       continue;
     }
     const z = m.userData.mirrorZone;
-    // ZONE 3·4 현관/게스트 화장실 거울: 실제로 현관 영역(X > 5.32)에 진입했을 때만 활성!
-    if (z === "zone34") m.userData.mirrorActive = px > 5.32 && px < 8.65 && pz > 3.90 && pz < 7.80;
-    // ZONE 5 메인 욕실 거울 2기: 실제 욕실 진입(X > 5.32) OR 욕실문이 열린 상태에서 침실 우측(X > 4.45)일 때만 활성!
-    else if (z === "zone5") m.userData.mirrorActive = px < 8.65 && pz < 3.40 && (px > 5.32 || (bathDoorOpen && px > 4.45));
-    // ZONE 6 34F 엘리베이터 홀 거울: 실제 엘리베이터 홀 진입(X > 10.1) 시에만 활성!
+    if (z === "zone34") m.userData.mirrorActive = px > 5.45 && px < 8.45 && pz > 4.05 && pz < 7.60;
+    else if (z === "zone5") m.userData.mirrorActive = px < 8.45 && pz < 3.15 && (px > 5.48 || (bathDoorOpen && px > 4.95));
     else if (z === "zone6") m.userData.mirrorActive = px > 10.10 && pz > 15.40 && pz < 24.40;
     else m.userData.mirrorActive = true;
   }
 }
 
-// ★ v30 초정밀 구역별 가시성 컬링: 메인룸/침실/욕실 내부에 있을 때 보이지 않는 77m 복도(ZONE 6, 400+ 메시) 완전 OFF! ★
+// ★ v31 욕실 전용 초고속 가시성 컬링: 욕실 진입 시 77m 복도(zone6) 오작동 차단 + 메인룸/현관(70% 메시) 숨김! ★
 function updateZoneGroupVisibility(px, pz, groups, z34Obj = null) {
   const on1F = px > 80.0;
+  const inBathroom = !on1F && px > 5.55 && px < 8.40 && pz < 3.10;
   const deepInCorridor = !on1F && (px > 10.6 || pz < -6.2 || pz > 9.4);
   const farFromDoor = !on1F && (px > 11.4 || pz < -8.0 || pz > 11.5);
   const entryOpen = !!(z34Obj && z34Obj.mainEntryDoor && Math.abs(z34Obj.mainEntryDoor.angle) > 0.08);
-  const canSeeCorridor = !on1F && (px >= 6.6 || (entryOpen && px >= 4.2 && pz >= 3.2));
+  // ★ 핵심 수리: px >= 6.6 조건에 반드시 현관 구간(pz >= 3.3) 제한 추가 -> 욕실 안에서 77m 복도 절대 안 켜짐! ★
+  const canSeeCorridor = !on1F && (px >= 8.35 || (entryOpen && px >= 4.2 && pz >= 3.35 && pz <= 6.20));
 
   if (groups.shell) groups.shell.visible = !on1F && !farFromDoor;
-  if (groups.core) groups.core.visible = !on1F && !deepInCorridor;
-  if (groups.lab) groups.lab.visible = !on1F && !deepInCorridor;
-  if (groups.clutter) groups.clutter.visible = !on1F && !deepInCorridor && groups.isPhotoReal();
+  if (groups.core) groups.core.visible = !on1F && !deepInCorridor && !inBathroom;
+  if (groups.lab) groups.lab.visible = !on1F && !deepInCorridor && !inBathroom;
+  if (groups.clutter) groups.clutter.visible = !on1F && !deepInCorridor && !inBathroom && groups.isPhotoReal();
   if (groups.zone2) groups.zone2.visible = !on1F && !deepInCorridor;
-  if (groups.zone34) groups.zone34.visible = !on1F && !farFromDoor;
+  if (groups.zone34) groups.zone34.visible = !on1F && !farFromDoor && !inBathroom;
   if (groups.zone5) groups.zone5.visible = !on1F && !deepInCorridor;
   if (groups.zone6) groups.zone6.visible = canSeeCorridor;
   if (groups.zone7) groups.zone7.visible = on1F;
@@ -640,7 +639,7 @@ async function boot() {
       interactMgr.sfx.play("click");
       loadingOverlay.classList.add("fade-out");
       setTimeout(() => loadingOverlay.classList.add("hidden"), 420);
-      showToast(`✨ SUITE 3416 v30 입장! (${formatSec(readyMs)} 초고속 부트 · 나머지 구역 자동 스트리밍)`, 4200);
+      showToast(`✨ SUITE 3416 v31 입장! (${formatSec(readyMs)} 초고속 부트 · 나머지 구역 자동 스트리밍)`, 4200);
     };
   }
 

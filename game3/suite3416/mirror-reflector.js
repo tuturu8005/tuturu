@@ -33,8 +33,8 @@ export function createRealMirror(width, height, options = {}) {
   } = options;
 
   const geometry = new THREE.PlaneGeometry(width, height);
-  const rw = Math.min(textureWidth, 256);
-  const rh = Math.min(textureHeight, 256);
+  const rw = Math.min(textureWidth, 192);
+  const rh = Math.min(textureHeight, 192);
   const renderTarget = new THREE.WebGLRenderTarget(rw, rh, {
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
@@ -82,15 +82,22 @@ export function createRealMirror(width, height, options = {}) {
   const mirrorSlot = REAL_MIRRORS.length;
   mesh.userData.mirrorSlot = mirrorSlot;
   mesh.userData.mirrorRenderedOnce = false;
+  const _lastCamPos = new THREE.Vector3(1e9, 1e9, 1e9);
+  const _lastCamQuat = new THREE.Quaternion();
   mesh.onBeforeRender = function (renderer, scene, camera) {
     if (!mesh.userData.mirrorActive || renderer.userData?.isRenderingMirror) return;
-    // ★ v30 초부드러움 라운드로빈 거울 예산: 프레임당 최대 1기만, 3프레임당 1회(20Hz) 교차 갱신 -> PC/모바일 멈춤 0%! ★
+    // ★ v31 초저부하 거울 엔진: 정지 시 재렌더 0회 + 이동 시 프레임당 최대 1기 · 4프레임당 1회(15Hz) 교차 갱신! ★
     if (mesh.userData.mirrorRenderedOnce) {
+      const movedPos = _lastCamPos.distanceToSquared(camera.position) > 0.0004;
+      const movedRot = Math.abs(_lastCamQuat.dot(camera.quaternion)) < 0.99996;
+      if (!movedPos && !movedRot) return;
       if (_mirrorRenderedThisFrame) return;
-      if ((_mirrorTick + mirrorSlot) % 3 !== 0) return;
+      if ((_mirrorTick + mirrorSlot) % 4 !== 0) return;
     }
     _mirrorRenderedThisFrame = true;
     mesh.userData.mirrorRenderedOnce = true;
+    _lastCamPos.copy(camera.position);
+    _lastCamQuat.copy(camera.quaternion);
 
     _reflectorWorldPosition.setFromMatrixPosition(mesh.matrixWorld);
     _cameraWorldPosition.setFromMatrixPosition(camera.matrixWorld);

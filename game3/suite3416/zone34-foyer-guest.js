@@ -13,7 +13,7 @@ export function createConcaveBasin(rx, rz, depth, mat) {
     new THREE.Vector2(1.00, 0.0),
     new THREE.Vector2(1.04, 0.005)
   ];
-  const geom = new THREE.LatheGeometry(pts, 48);
+  const geom = new THREE.LatheGeometry(pts, 24);
   geom.scale(rx, 1, rz);
   geom.computeVertexNormals();
   const matDouble = mat.clone();
@@ -39,7 +39,7 @@ export function createMarbleCounterWithOvalHole(wX, dZ, thickness, holeOffsetX, 
   const geom = new THREE.ExtrudeGeometry(shape, {
     depth: thickness,
     bevelEnabled: false,
-    curveSegments: 48
+    curveSegments: 24
   });
   geom.rotateX(-Math.PI / 2);
   // UV 스케일을 미터 단위로 정규화해 대리석 결이 자연스럽게 이어지도록 보정
@@ -79,7 +79,7 @@ export function createMarbleDeckWithRoundedHole(wX, dZ, thickness, holeOffsetX, 
   hole.quadraticCurveTo(hx - hw, hy - hd, hx - hw + r, hy - hd);
   shape.holes.push(hole);
 
-  const geom = new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false, curveSegments: 32 });
+  const geom = new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false, curveSegments: 16 });
   geom.rotateX(-Math.PI / 2);
   const pos = geom.attributes.position;
   const uv = geom.attributes.uv;
@@ -103,7 +103,7 @@ export function createFrostedGlassMaterial(tex, opacity = 0.89, tint = 0xe8efec)
     envMapIntensity: 1.15,
     transparent: true,
     opacity,
-    side: THREE.DoubleSide
+    side: THREE.FrontSide
   });
 }
 
@@ -123,7 +123,7 @@ export function createSculptedToilet(whitePorcelainMat, chromeMat, lidOpen = fal
     new THREE.Vector2(0.200, 0.395),
     new THREE.Vector2(0.170, 0.395)
   ];
-  const pedGeom = new THREE.LatheGeometry(pedPts, 48);
+  const pedGeom = new THREE.LatheGeometry(pedPts, 24);
   pedGeom.scale(0.95, 1, 1.38);
   pedGeom.computeVertexNormals();
   const pedMesh = new THREE.Mesh(pedGeom, bowlMat);
@@ -140,7 +140,7 @@ export function createSculptedToilet(whitePorcelainMat, chromeMat, lidOpen = fal
     new THREE.Vector2(0.155, 0.32),
     new THREE.Vector2(0.168, 0.392)
   ];
-  const innerGeom = new THREE.LatheGeometry(innerPts, 48);
+  const innerGeom = new THREE.LatheGeometry(innerPts, 24);
   innerGeom.scale(0.92, 1, 1.28);
   innerGeom.computeVertexNormals();
   const innerMesh = new THREE.Mesh(innerGeom, bowlMat);
@@ -177,7 +177,7 @@ export function createSculptedToilet(whitePorcelainMat, chromeMat, lidOpen = fal
   seatHole.absellipse(0, -0.012, 0.118, 0.162, 0, Math.PI * 2, true, 0);
   seatOuter.holes.push(seatHole);
   const seatGeom = new THREE.ExtrudeGeometry(seatOuter, {
-    depth: 0.016, bevelEnabled: true, bevelSegments: 4, bevelSize: 0.010, bevelThickness: 0.008, curveSegments: 40
+    depth: 0.016, bevelEnabled: true, bevelSegments: 2, bevelSize: 0.010, bevelThickness: 0.008, curveSegments: 20
   });
   seatGeom.rotateX(-Math.PI / 2);
   seatGeom.computeVertexNormals();
@@ -193,7 +193,7 @@ export function createSculptedToilet(whitePorcelainMat, chromeMat, lidOpen = fal
   const lidShape = new THREE.Shape();
   lidShape.absellipse(0, 0, 0.185, 0.240, 0, Math.PI * 2, false, 0);
   const lidGeom = new THREE.ExtrudeGeometry(lidShape, {
-    depth: 0.012, bevelEnabled: true, bevelSegments: 4, bevelSize: 0.009, bevelThickness: 0.007, curveSegments: 40
+    depth: 0.012, bevelEnabled: true, bevelSegments: 2, bevelSize: 0.009, bevelThickness: 0.007, curveSegments: 20
   });
   lidGeom.rotateX(-Math.PI / 2);
   lidGeom.computeVertexNormals();
@@ -675,7 +675,7 @@ export function buildZone34FoyerGuest(scene, tex, shell, registerInteractable, c
     new THREE.Vector2(0.001, 0), new THREE.Vector2(0.092, 0), new THREE.Vector2(0.110, 0.26),
     new THREE.Vector2(0.102, 0.26), new THREE.Vector2(0.086, 0.012), new THREE.Vector2(0.001, 0.012)
   ];
-  const gBin = new THREE.Mesh(new THREE.LatheGeometry(gBinPts, 48), blackGlossMat);
+  const gBin = new THREE.Mesh(new THREE.LatheGeometry(gBinPts, 24), blackGlossMat);
   gBin.position.set(6.74, 0.002, 6.66);
   z34Group.add(gBin);
 
