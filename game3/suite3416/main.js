@@ -228,7 +228,7 @@ async function boot() {
     [6.22, 1.56,  6.25, 6.2, 1.5, 7.31],
     [6.50, 1.56, -1.72, 8.3, 1.6, -1.80],
     [9.49, 1.56,  5.00, 9.49, 1.5, 25.0],
-    [14.3, 1.56, 17.00, 18.3, 1.8, 17.00]
+    [14.3, 1.56, 19.80, 18.3, 1.8, 19.80]
   ];
   for (let w = 0; w < warmupShots.length; w++) {
     const [cx, cy, cz, tx, ty, tz] = warmupShots[w];
@@ -249,6 +249,7 @@ async function boot() {
     zone2.bedClutterGroup.visible = isPhotoReal;
     zone34.z34ClutterGroup.visible = isPhotoReal;
     zone5.bathClutterGroup.visible = isPhotoReal;
+    if (zone6.z6ClutterGroup) zone6.z6ClutterGroup.visible = isPhotoReal;
     renderer.shadowMap.needsUpdate = true;
     if (btnPreset) {
       btnPreset.textContent = isPhotoReal ? "📸실사" : "🧪깔끔";
@@ -328,7 +329,7 @@ async function boot() {
       interactMgr.sfx.play("click");
       loadingOverlay.classList.add("fade-out");
       setTimeout(() => loadingOverlay.classList.add("hidden"), 460);
-      showToast("✨ SUITE 3416 v17 입장! 복도 양끝 화물·비상 엘베 & 쓰레기 수거 양문 공간 2곳 신설 · 카펫 문양 균일화 완료!", 4600);
+      showToast("✨ SUITE 3416 v18 입장! 17장 실사 사진 1:1 통합 34층 복도(좌측 끝 원복 · 3418 맞은편 직원 큰 문 · 남측 끝 화물/쓰레기실) 완비!", 4600);
     };
   }
 

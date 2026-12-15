@@ -174,8 +174,8 @@ export function createPlayerControls({ camera, canvas, colliders, isModalOpen, o
     if (posReadout) posReadout.textContent = `X: ${state.x.toFixed(1)} · Z: ${state.z.toFixed(1)}`;
     if (zoneLabel) {
       if (state.x > 8.35) {
-        if (state.x > 10.35) {
-          zoneLabel.textContent = state.z < 0 ? "ZONE 6 · 북측 화물·서비스 홀" : (state.z > 50 ? "ZONE 6 · 남측 화물·서비스 홀" : "ZONE 6 · 엘리베이터 홀");
+        if (state.x > 10.58) {
+          zoneLabel.textContent = state.z < 15.0 ? "ZONE 6 · 직원 비상계단실" : (state.z > 45.0 ? "ZONE 6 · 남측 화물·서비스 홀" : "ZONE 6 · 엘리베이터 홀");
         } else {
           zoneLabel.textContent = "ZONE 6 · 34층 복도";
         }
