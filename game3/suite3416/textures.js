@@ -361,12 +361,12 @@ export async function loadCoreTexturesAsync(renderer, onProgress) {
   return tex;
 }
 
-// ★ v28 2단계: ZONE 2~7 확장 텍스처 23종 백그라운드 분할 디코딩 (프레임 양보!) ★
+// ★ v32 2단계: ZONE 2~7 확장 텍스처 23종 고속 분할 디코딩 (8장 배치 -> yield 횟수 반감 + 신규 23종만 반환!) ★
 export async function loadExtraTexturesAsync(renderer, tex, onProgress) {
   const loader = new THREE.TextureLoader();
   const maxAniso = Math.min((window.innerWidth < 820 ? 1 : 2), renderer.capabilities.getMaxAnisotropy());
-  await decodeSpecList(loader, maxAniso, EXTRA_TEX_SPECS, tex, onProgress, 4);
-  return tex;
+  await decodeSpecList(loader, maxAniso, EXTRA_TEX_SPECS, tex, onProgress, 8);
+  return EXTRA_TEX_SPECS.map(([key]) => tex[key]).filter((t) => t && t.isTexture);
 }
 
 // 하위호환 전체 로더

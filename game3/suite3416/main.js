@@ -41,13 +41,14 @@ const yieldUI = (ms = 18) =>
   });
 
 const bootTelemetry = {
-  version: "v31",
+  version: "v32",
   startedAt: Date.now(),
   stage: "init",
   pct: 0,
   readyMs: null,
   bgDoneMs: null,
   steps: [],
+  bgSteps: [],
   error: null
 };
 window.__SUITE3416_BOOT__ = bootTelemetry;
@@ -633,21 +634,25 @@ async function boot() {
   }
   setLoadStatus(100, `✅ 3416호 핵심 구역 준비 완료! (${formatSec(readyMs)})`);
 
+  let hasEnteredRoom = false;
+
   if (btnEnter) {
     btnEnter.classList.remove("hidden");
     btnEnter.onclick = () => {
+      hasEnteredRoom = true;
       interactMgr.sfx.play("click");
       loadingOverlay.classList.add("fade-out");
       setTimeout(() => loadingOverlay.classList.add("hidden"), 420);
-      showToast(`✨ SUITE 3416 v31 입장! (${formatSec(readyMs)} 초고속 부트 · 나머지 구역 자동 스트리밍)`, 4200);
+      showToast(`✨ SUITE 3416 v32 입장! (${formatSec(readyMs)} 초고속 부트 · 전 구역 초고속 스트리밍)`, 4200);
     };
   }
 
-  // 렌더 루프 즉시 가동!
+  // ★ v32 핵심 가속: 입장 전 불투명 로딩 화면이 떠 있는 동안은 3D 렌더 루프 일시 정지 -> CPU/GPU 100% 백그라운드 빌드에 집중! ★
   const clock = new THREE.Clock();
   let tick = 0;
   function animate() {
     requestAnimationFrame(animate);
+    if (!hasEnteredRoom) return;
     const dt = Math.min(clock.getDelta(), 0.05);
     const elapsed = clock.elapsedTime;
     controls.update(dt);
@@ -668,27 +673,37 @@ async function boot() {
   }
   animate();
 
+  // ★ v32 적응형 양보: 입장 전에는 4ms 매크로태스크로 즉시 진행, 입장 후에는 20ms 프레임 양보로 60fps 유지! ★
+  const yieldBg = () => (hasEnteredRoom ? yieldUI(20) : new Promise((r) => setTimeout(r, 4)));
+
   // =========================================================================
-  // 4. ★ 비차단 백그라운드 스트리밍 빌드 (ZONE 2 → ZONE 3·4 → ZONE 5 → ZONE 6 → ZONE 7) ★
-  //    매 단계 yieldUI(45)로 양보하므로 입장 후 걸어다니는 중에도 프레임 드랍 최소화!
+  // 4. ★ v32 초고속 비차단 백그라운드 스트리밍 빌드 (ZONE 2 → 3·4 → 5 → 6 → 7) ★
   // =========================================================================
   (async function buildBackgroundZones() {
+    const recBg = (label, tStart) => {
+      bootTelemetry.bgSteps.push({ label, ms: Math.round(performance.now() - tStart) });
+    };
     try {
+      let bt = performance.now();
       setBgBadge(true, "⚙️ 백그라운드 준비 중: 확장 텍스처 (1/6)...");
-      await yieldUI(45);
-      await loadExtraTexturesAsync(renderer, tex, (ratio, done, total) => {
+      await yieldBg();
+      const newExtraTexList = await loadExtraTexturesAsync(renderer, tex, (ratio, done, total) => {
         setBgBadge(true, `⚙️ 확장 텍스처 디코딩 (${done}/${total}) · 1/6`);
       });
-      // ★ v30 GPU 텍스처 분산 사전 업로드 (1장씩 양보 -> 침실/욕실 첫 진입 시 gl.texImage2D 멈춤 0ms!) ★
-      const extraTexList = Object.values(tex).filter((t) => t && t.isTexture);
-      for (let ti = 0; ti < extraTexList.length; ti++) {
-        try { renderer.initTexture(extraTexList[ti]); } catch (_) {}
-        if (ti % 2 === 1) await yieldUI(14);
+      recBg("확장 텍스처 23종", bt);
+
+      // ★ v32 신규 23종만 8장씩 3배치로 GPU 사전 업로드 (기존 45종 22회 양보 -> 23종 3회 양보로 90% 단축!) ★
+      bt = performance.now();
+      for (let ti = 0; ti < newExtraTexList.length; ti++) {
+        try { renderer.initTexture(newExtraTexList[ti]); } catch (_) {}
+        if ((ti + 1) % 8 === 0) await yieldBg();
       }
+      recBg("GPU 텍스처 업로드", bt);
 
       // ZONE 2 침실
+      bt = performance.now();
       setBgBadge(true, "⚙️ 백그라운드 빌드: ZONE 2 침실 (2/6)...");
-      await yieldUI(45);
+      await yieldBg();
       zone2 = buildZone2Bedroom(scene, tex, shell, registerInteractable, colliders, {
         openPhoneModal: () => openModal("modal-phone"),
         toggleBathVanity: () => interactMgr.toggleBathVanity(),
@@ -699,10 +714,12 @@ async function boot() {
       tempBedDoorGuard.disabled = true;
       interactMgr.attachZone("zone2", zone2);
       flushPendingInteractables();
+      recBg("ZONE 2 침실", bt);
 
       // ZONE 3·4 현관 & 게스트 화장실
+      bt = performance.now();
       setBgBadge(true, "⚙️ 백그라운드 빌드: ZONE 3·4 현관/화장실 (3/6)...");
-      await yieldUI(45);
+      await yieldBg();
       zone34 = buildZone34FoyerGuest(scene, tex, shell, registerInteractable, colliders, {
         toggleGuestLight: () => interactMgr.toggleGuestLight()
       });
@@ -711,19 +728,23 @@ async function boot() {
       tempFoyerDoorGuard.disabled = true;
       interactMgr.attachZone("zone34", zone34);
       flushPendingInteractables();
+      recBg("ZONE 3·4 현관", bt);
 
       // ZONE 5 메인 욕실
+      bt = performance.now();
       setBgBadge(true, "⚙️ 백그라운드 빌드: ZONE 5 메인 욕실 (4/6)...");
-      await yieldUI(45);
+      await yieldBg();
       zone5 = buildZone5Bathroom(scene, tex, shell, registerInteractable, colliders);
       if (zone5.bathClutterGroup) zone5.bathClutterGroup.visible = isPhotoReal;
       zoneGroups.zone5 = zone5.bathGroup;
       interactMgr.attachZone("zone5", zone5);
       flushPendingInteractables();
+      recBg("ZONE 5 욕실", bt);
 
       // ZONE 6 34층 복도 & 34F 엘베홀
+      bt = performance.now();
       setBgBadge(true, "⚙️ 백그라운드 빌드: ZONE 6 34층 복도·엘베홀 (5/6)...");
-      await yieldUI(50);
+      await yieldBg();
       zone6 = buildZone6Corridor(scene, tex, shell, registerInteractable, colliders, {
         openElevatorPanel,
         onDoorOpen: handleCabinDoorOpen,
@@ -733,10 +754,12 @@ async function boot() {
       zoneGroups.zone6 = zone6.z6Group;
       interactMgr.attachZone("zone6", zone6);
       flushPendingInteractables();
+      recBg("ZONE 6 34F 복도", bt);
 
       // ZONE 7 1층 8기 엘베홀 & 73m 그랜드 로비
+      bt = performance.now();
       setBgBadge(true, "⚙️ 백그라운드 빌드: ZONE 7 1F 그랜드 로비 (6/6)...");
-      await yieldUI(55);
+      await yieldBg();
       zone7 = buildZone7Lobby(scene, tex, shell, registerInteractable, colliders, {
         openElevatorPanel,
         onDoorOpen: handleCabinDoorOpen,
@@ -745,6 +768,7 @@ async function boot() {
       zoneGroups.zone7 = zone7.z7Group;
       interactMgr.attachZone("zone7", zone7);
       flushPendingInteractables();
+      recBg("ZONE 7 1F 로비", bt);
 
       const totalMs = performance.now() - BOOT_T0;
       bootTelemetry.bgDoneMs = Math.round(totalMs);
