@@ -1,6 +1,7 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { createSmoothRoundedBox } from "./furniture-core.js";
 import { createRealMirror } from "./mirror-reflector.js";
+import { buildLotteElevatorCabin } from "./zone7-lobby.js";
 
 function makeRoomPlaqueTex(roomNum) {
   const c = document.createElement("canvas");
@@ -127,7 +128,7 @@ function makeUtilityTileTex() {
   return t;
 }
 
-export function buildZone6Corridor(scene, tex, shell, registerInteractable, colliders) {
+export function buildZone6Corridor(scene, tex, shell, registerInteractable, colliders, callbacks = {}) {
   const z6Group = new THREE.Group();
   z6Group.name = "ZONE6_CORRIDOR_HALL";
   scene.add(z6Group);
@@ -1032,16 +1033,36 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
       addBox(ew, 0.22, 0.26, blackMarbleMat, ex, eh + 0.11, wallZ + faceDirZ * 0.04);
       addTiledWall(ew + 0.52, H - (eh + 0.22), 0.22, zebrawoodMat, ex, eh + 0.22 + (H - (eh + 0.22)) / 2, wallZ + faceDirZ * 0.03, 0.85, 0.5);
 
-      const cabDepth = 1.32;
-      const cabZ = wallZ - faceDirZ * (cabDepth / 2 + 0.08);
-      const cabWallMat = new THREE.MeshStandardMaterial({ color: 0x4b3626, roughness: 0.42, metalness: 0.15, emissive: 0x3b2818, emissiveIntensity: 0.55 });
-      addBox(ew, 0.04, cabDepth, hallMarbleMat, ex, 0.02, cabZ, z6Group, false, true);
-      addBox(ew, 0.04, cabDepth, ceilMat, ex, eh - 0.02, cabZ, z6Group, false, false);
-      addBox(ew, eh, 0.05, cabWallMat, ex, eh / 2, wallZ - faceDirZ * (cabDepth + 0.07), z6Group, false, true);
-      addBox(0.05, eh, cabDepth, cabWallMat, ex - ew / 2 + 0.02, eh / 2, cabZ, z6Group, false, true);
-      addBox(0.05, eh, cabDepth, cabWallMat, ex + ew / 2 - 0.02, eh / 2, cabZ, z6Group, false, true);
-      addBox(0.70, 0.02, 0.65, coveGlowMat, ex, eh - 0.05, cabZ, z6Group, false, false);
-      addBox(0.03, 0.38, 0.14, brassMat, ex + ew / 2 - 0.05, 1.15, wallZ - faceDirZ * 0.38, z6Group, false, false);
+      // ★ v19 실사 1:1 미쓰비시/롯데호텔 마호가니·골드 엘리베이터 내부 캐빈 (북측 1·2호기 직접 탑승 가능!) ★
+      let doorCol = null;
+      if (bankId === "north") {
+        doorCol = { minX: ex - ew / 2 - 0.04, maxX: ex + ew / 2 + 0.04, minZ: wallZ - 0.14, maxZ: wallZ + 0.14, disabled: false };
+        colliders.push(doorCol);
+        buildLotteElevatorCabin(z6Group, tex, {
+          x: ex, y: 0, z: wallZ - 0.88,
+          rotY: 0, // 로컬 +Z(문)가 남쪽(+Z, 34F 홀 방향)을 향하도록!
+          width: 1.66, depth: 1.62, height: 2.34,
+          currentFloor: 34,
+          cabinId: `elev_34f_${idx}`,
+          registerInteractable,
+          onOpenPanel: callbacks && callbacks.openElevatorPanel
+        });
+        // 캐빈 3면 외벽 충돌체
+        colliders.push(
+          { minX: ex - 0.90, maxX: ex - 0.78, minZ: wallZ - 1.74, maxZ: wallZ },
+          { minX: ex + 0.78, maxX: ex + 0.90, minZ: wallZ - 1.74, maxZ: wallZ },
+          { minX: ex - 0.90, maxX: ex + 0.90, minZ: wallZ - 1.80, maxZ: wallZ - 1.62 }
+        );
+      } else {
+        // 남측 2기는 외관 내부 장식용
+        buildLotteElevatorCabin(z6Group, tex, {
+          x: ex, y: 0, z: wallZ + 0.88,
+          rotY: Math.PI,
+          width: 1.66, depth: 1.62, height: 2.34,
+          currentFloor: 34,
+          cabinId: `elev_34f_s_${idx}`
+        });
+      }
 
       const leafW = ew / 2;
       const lGeom = new THREE.PlaneGeometry(leafW, eh);
@@ -1056,7 +1077,7 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
       rMesh.position.set(ex + leafW / 2, eh / 2, wallZ - faceDirZ * 0.02);
       z6Group.add(lMesh, rMesh);
 
-      elevatorDoors.push({ id: `${bankId}_${idx}`, lMesh, rMesh, ex, leafW, open: 0, target: 0 });
+      elevatorDoors.push({ id: `${bankId}_${idx}`, lMesh, rMesh, ex, leafW, open: 0, target: 0, colBox: doorCol });
     });
 
     const midPierX = 14.19;
@@ -1166,9 +1187,20 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
     // 북/남 끝 마감벽 & 중앙 엘베홀 북/남벽
     { minX: 8.40, maxX: 10.70, minZ: Z_CORR_N - 0.3, maxZ: Z_CORR_N + 0.14 },
     { minX: 8.40, maxX: 10.70, minZ: Z_CORR_S - 0.14, maxZ: Z_CORR_S + 0.3 },
-    { minX: X_E_COR, maxX: X_HALL_E + 0.3, minZ: Z_HALL_N - 0.3, maxZ: Z_HALL_N + 0.24 },
+    { minX: X_E_COR, maxX: 12.04, minZ: Z_HALL_N - 0.3, maxZ: Z_HALL_N + 0.24 },
+    { minX: 13.24,   maxX: 15.14, minZ: Z_HALL_N - 0.3, maxZ: Z_HALL_N + 0.24 },
+    { minX: 16.34,   maxX: X_HALL_E + 0.3, minZ: Z_HALL_N - 0.3, maxZ: Z_HALL_N + 0.24 },
     { minX: X_E_COR, maxX: X_HALL_E + 0.3, minZ: Z_HALL_S - 0.24, maxZ: Z_HALL_S + 0.20 }
   );
 
-  return { z6Group, z6ClutterGroup, elevatorDoors, serviceDoors, serviceElevators, zone6Lights: [] };
+  return {
+    z6Group, z6ClutterGroup, elevatorDoors, serviceDoors, serviceElevators, zone6Lights: [],
+    setNorthElevOpen(idx, openFlag) {
+      if (idx === 0) elevDownOpen = openFlag;
+      else elevUpOpen = openFlag;
+      if (elevatorDoors[idx]) elevatorDoors[idx].target = openFlag ? 0.88 : 0.0;
+      if (idx === 0) downLedMats.forEach((m) => m.color.setHex(openFlag ? 0xf97316 : 0xfde68a));
+      else upLedMats.forEach((m) => m.color.setHex(openFlag ? 0x38bdf8 : 0xfde68a));
+    }
+  };
 }

@@ -283,7 +283,14 @@ export function loadTexturesAsync(renderer, onProgress) {
     ["hallRugMap",         "hall_rug.jpg",          1,   1,   true,  false],
     ["hallMarbleMap",      "hall_marble.jpg",       3.5, 3.2, true,  true],
     ["door3416ExtMap",     "door_3416_ext.jpg",     1,   1,   true,  false],
-    ["zebrawoodHallMap",   "zebrawood_hall.jpg",    1.5, 1.0, true,  true]
+    ["zebrawoodHallMap",   "zebrawood_hall.jpg",    1.5, 1.0, true,  true],
+    ["elevFloorMap",       "elev_floor_real.jpg",      1,   1,   true,  false],
+    ["elevCeilMap",        "elev_ceil_real.jpg",       1,   1,   true,  false],
+    ["elevWallMap",        "elev_wall_real.jpg",       1,   1,   true,  false],
+    ["lobbyTeakMap",       "lobby_teak_real.jpg",      1,   1,   true,  true],
+    ["lobbyStoneMap",      "lobby_stone_real.jpg",     1,   1,   true,  true],
+    ["lobbyWaterfallMap",  "lobby_waterfall_real.jpg", 1,   1,   true,  false],
+    ["cheyulWindowMap",    "cheyul_window_real.jpg",   1,   1,   true,  false]
   ];
 
   const tex = {

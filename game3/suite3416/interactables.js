@@ -64,7 +64,7 @@ const CURTAIN_CHANNELS = [
   { code: "1234", dots: [1, 2, 3, 4], desc: "CH 1+2+3+4 · 3416호 전체 커튼 동시 제어" }
 ];
 
-export function createInteractionManager({ scene, camera, shell, core, zone2, zone34, zone5, zone6, lights, showToast }) {
+export function createInteractionManager({ scene, camera, shell, core, zone2, zone34, zone5, zone6, zone7, lights, showToast, onElevatorRide }) {
   const sfx = createSfx();
   const raycaster = new THREE.Raycaster();
   const centerNDC = new THREE.Vector2(0, 0);
@@ -433,6 +433,29 @@ export function createInteractionManager({ scene, camera, shell, core, zone2, zo
       };
     });
 
+    // ★ v19 롯데호텔 서울 미쓰비시 엘리베이터 층수 버튼 모달 바인딩 ★
+    document.querySelectorAll(".elev-fl-btn").forEach((btn) => {
+      btn.onclick = () => {
+        const fl = btn.dataset.floor;
+        if (fl === "1" || fl === "34") {
+          sfx.play("beep");
+          if (onElevatorRide) onElevatorRide(Number(fl));
+        } else {
+          sfx.play("click");
+          const infoMap = {
+            "38": "🍽️ [38F 무궁화 · 모모야마] 한식/일식 파인다이닝 — 사전 예약 투숙객 전용 층입니다.",
+            "37": "🥢 [37F 도림 · 연회장] 중식당 도림 & 스위트 연회장 — 현재 영업 준비 중입니다.",
+            "36": "🏛️ [36F 벨뷰 · 아스터 스위트] 프라이빗 연회장 — 행사 관계자 외 출입 제한.",
+            "4":  "🏋️ [4F 피트니스 · 사우나] 투숙객 전용 웰니스 층 (추후 개방 가능).",
+            "3":  "✨ [3F 사파이어 볼룸] 행사 진행 중으로 출입이 제한됩니다.",
+            "2":  "✨ [2F 크리스탈 볼룸] 대형 연회장 — 현재 비공개 행사 중.",
+            "B1": "🅿️ [B1 아케이드 · 지하 주차장] 현재는 1F 로비와 34F 스위트만 운행 중입니다."
+          };
+          showToast(infoMap[fl] || `🔒 [${fl}F 객실층] 3416호 카드키로는 34층과 1층 로비만 이동할 수 있습니다.`);
+        }
+      };
+    });
+
     syncCurtainUI();
     applyLighting();
   }
@@ -627,20 +650,27 @@ export function createInteractionManager({ scene, camera, shell, core, zone2, zo
       }
     }
 
-    // ZONE 6 엘리베이터 문 포켓 마스킹 슬라이딩 (프레임 밖으로 절대 안 튀어나옴!)
-    if (zone6 && zone6.elevatorDoors) {
-      zone6.elevatorDoors.forEach((ed) => {
-        const diff = ed.target - ed.open;
-        if (Math.abs(diff) > 0.002) {
-          ed.open += diff * Math.min(1, dt * 3.8);
-          const vis = Math.max(0.06, 1.0 - ed.open);
-          const curW = ed.leafW * vis;
-          ed.lMesh.scale.x = vis;
-          ed.rMesh.scale.x = vis;
-          ed.lMesh.position.x = (ed.ex - ed.leafW) + curW / 2;
-          ed.rMesh.position.x = (ed.ex + ed.leafW) - curW / 2;
-        }
-      });
+    // ZONE 6 & ZONE 7(1F) 승객용 엘리베이터 문 포켓 마스킹 슬라이딩 + 동적 탑승 충돌체 연동!
+    const allPassElevs = [
+      ...(zone6 && zone6.elevatorDoors ? zone6.elevatorDoors : []),
+      ...(zone7 && zone7.lobbyElevDoors ? zone7.lobbyElevDoors : [])
+    ];
+    allPassElevs.forEach((ed) => {
+      const diff = ed.target - ed.open;
+      if (Math.abs(diff) > 0.002) {
+        ed.open += diff * Math.min(1, dt * 3.8);
+        const vis = Math.max(0.06, 1.0 - ed.open);
+        const curW = ed.leafW * vis;
+        ed.lMesh.scale.x = vis;
+        ed.rMesh.scale.x = vis;
+        ed.lMesh.position.x = (ed.ex - ed.leafW) + curW / 2;
+        ed.rMesh.position.x = (ed.ex + ed.leafW) - curW / 2;
+      }
+      if (ed.colBox) ed.colBox.disabled = ed.open > 0.62;
+    });
+    // ZONE 7 1층 로비 메인 회전문 부드러운 회전
+    if (zone7 && zone7.revWings && zone7.z7Group.visible) {
+      zone7.revWings.rotation.y += dt * 0.32;
     }
     // ZONE 6 북·남 서비스 양문 & 화물/비상 엘리베이터 애니메이션
     if (zone6 && zone6.serviceDoors) {

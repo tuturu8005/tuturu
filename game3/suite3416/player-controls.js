@@ -173,9 +173,11 @@ export function createPlayerControls({ camera, canvas, colliders, isModalOpen, o
     syncCamera();
     if (posReadout) posReadout.textContent = `X: ${state.x.toFixed(1)} · Z: ${state.z.toFixed(1)}`;
     if (zoneLabel) {
-      if (state.x > 8.35) {
+      if (state.x > 80.0) {
+        zoneLabel.textContent = state.x < 122.0 ? "ZONE 7 · 1F 엘리베이터 홀" : "ZONE 7 · 1F 그랜드 로비";
+      } else if (state.x > 8.35) {
         if (state.x > 10.58) {
-          zoneLabel.textContent = state.z < 15.0 ? "ZONE 6 · 직원 비상계단실" : (state.z > 45.0 ? "ZONE 6 · 남측 화물·서비스 홀" : "ZONE 6 · 엘리베이터 홀");
+          zoneLabel.textContent = state.z < 15.0 ? "ZONE 6 · 직원 비상계단실" : (state.z > 45.0 ? "ZONE 6 · 남측 화물·서비스 홀" : "ZONE 6 · 34F 엘리베이터 홀");
         } else {
           zoneLabel.textContent = "ZONE 6 · 34층 복도";
         }
@@ -187,5 +189,14 @@ export function createPlayerControls({ camera, canvas, colliders, isModalOpen, o
     }
   }
 
-  return { update, resetToEntrance, state };
+  function teleportTo(x, z, yaw = 0, pitch = -0.02) {
+    state.x = x;
+    state.z = z;
+    state.yaw = yaw;
+    state.pitch = pitch;
+    state.bobPhase = 0;
+    syncCamera();
+  }
+
+  return { update, resetToEntrance, teleportTo, state };
 }
