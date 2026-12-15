@@ -6,7 +6,7 @@ import {
   adminDeleteData,
   adminGrantCoins
 } from './firebase.js';
-import { KART_CATALOG, getKartById, DEFAULT_KART_ID } from './kartData.js';
+import { KART_CATALOG, getKartById, DEFAULT_KART_ID, SPEED_TO_KMH } from './kartData.js';
 import { createLobbyWorld } from './lobby.js';
 import { createQuizController } from './quiz.js';
 import { createRaceController } from './racing.js';
@@ -534,7 +534,7 @@ function renderShop() {
         <div class="kart-swatch" style="background:${k.color};"></div>
         <div class="kart-title-wrap">
           <div class="kart-name">${k.name}</div>
-          <div class="kart-tier">${k.tier} · 최고 ${Math.round(k.maxSpeed * 55)} km/h</div>
+          <div class="kart-tier">${k.tier} · 최고 ${Math.round(k.maxSpeed * SPEED_TO_KMH)} km/h</div>
         </div>
       </div>
       <div class="kart-desc">${k.desc}</div>
@@ -601,7 +601,7 @@ function renderGarage() {
         <div class="kart-swatch" style="background:${k.color};"></div>
         <div class="kart-title-wrap">
           <div class="kart-name">${k.name}</div>
-          <div class="kart-tier">${k.tier} · 최고 ${Math.round(k.maxSpeed * 55)} km/h</div>
+          <div class="kart-tier">${k.tier} · 최고 ${Math.round(k.maxSpeed * SPEED_TO_KMH)} km/h</div>
         </div>
       </div>
       <div class="kart-desc">${k.desc}</div>

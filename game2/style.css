@@ -1593,3 +1593,24 @@ body.sgb-kb-open .sgb-chat-log { max-height: 28px; }
   font-weight: 900;
   letter-spacing: 0.5px;
 }
+
+.race-create-grid {
+  flex-wrap: wrap;
+}
+#select-race-track {
+  flex: 1 1 155px;
+  padding: 10px 8px;
+  border-radius: 9px;
+  border: 2px solid #94a3b8;
+  font-size: 13px;
+  font-weight: 800;
+  background: #fff;
+}
+#race-speedlines {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 4;
+}

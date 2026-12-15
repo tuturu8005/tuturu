@@ -9,7 +9,7 @@ import {
   buildKartModel,
   animateLimbs
 } from './models.js';
-import { getKartById, stepKartPhysics, getKartWheelWorldPoints } from './kartData.js';
+import { getKartById, stepKartPhysics, getKartWheelWorldPoints, SPEED_TO_KMH } from './kartData.js';
 
 // 0번 슬롯을 중앙 앞쪽에 두어 세로 화면에서도 첫 카트가 바로 보이도록 배치
 const PARKING_SLOTS = [
@@ -494,7 +494,7 @@ export function createLobbyWorld(renderer) {
           spawnExhaust(activeKart.x, activeKart.z, activeKart.angle, col);
         }
       }
-      callbacks.onSpeedUpdate(Math.round(Math.abs(playerState.speed) * 55), Math.round(spec.maxSpeed * 55));
+      callbacks.onSpeedUpdate(Math.round(Math.abs(playerState.speed) * SPEED_TO_KMH), Math.round(spec.maxSpeed * SPEED_TO_KMH));
     }
 
     for (let i = exhaustParticles.length - 1; i >= 0; i--) {

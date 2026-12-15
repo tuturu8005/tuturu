@@ -5,26 +5,30 @@ import {
 import { db, getServerNow, updateUserProfile } from './firebase.js';
 import { renderAvatarSVG } from './avatar2d.js';
 import {
-  toonGradientMap,
   createToonMat,
   addOutlinedMesh,
-  createCheckeredTexture,
   buildAvatarModel,
   buildKartModel
 } from './models.js';
 import {
   KART_CATALOG,
+  SPEED_TO_KMH,
   getKartById,
   getKartWheelWorldPoints,
   stepKartPhysics
 } from './kartData.js';
+import {
+  ROAD_HALF,
+  WALL_OUTER,
+  TRACK_SAMPLES,
+  TRACK_LIST,
+  getTrackDef,
+  pickRandomTrackId,
+  buildRaceTrackWorld
+} from './raceTracks.js';
 
 const TOTAL_LAPS = 3;
-const ROAD_HALF = 22;
-const CURB_OUTER = 25;
-const WALL_OUTER = 29;
-const TRACK_SAMPLES = 400;
-const RETIRE_COUNTDOWN_MS = 10000; // 1등 골인 후 10초 리타이어 카운트다운
+const RETIRE_COUNTDOWN_MS = 10000;
 
 const BOT_PROFILES = [
   { nick: '질주공룡', avatar: { style: 'blocky', species: 'dino',   color: '#10b981' }, laneBias:  3.0, skill: 1.02, linePrecision: 0.98 },
@@ -42,10 +46,9 @@ const ITEM_META = {
 };
 
 function computeRaceFov(aspect) {
-  // 모바일 세로(Portrait)는 답답하지 않게 시야각 확장(최대 76도), PC 가로는 시원한 58도
   return aspect < 0.9
-    ? Math.min(76, 62 / Math.pow(Math.max(0.4, aspect), 0.30))
-    : 58;
+    ? Math.min(78, 65 / Math.pow(Math.max(0.4, aspect), 0.28))
+    : 60;
 }
 
 export function createRaceController(deps) {
@@ -63,6 +66,7 @@ export function createRaceController(deps) {
   const waitTitleEl    = document.getElementById('race-wait-title');
   const waitInfoEl     = document.getElementById('race-wait-info');
   const waitSlotsEl    = document.getElementById('race-wait-slots');
+  const waitTrackTagEl = document.getElementById('race-wait-track-tag');
   const waitRuleTagEl  = document.getElementById('race-wait-rule-tag');
   const btnWaitStart   = document.getElementById('btn-race-wait-start');
   const btnWaitReady   = document.getElementById('btn-race-wait-ready');
@@ -73,6 +77,9 @@ export function createRaceController(deps) {
   const modePill       = document.getElementById('race-mode-pill');
   const btnSfx         = document.getElementById('race-btn-sfx');
   const btnStageLeave  = document.getElementById('race-btn-leave');
+
+  const speedLinesCanvas = document.getElementById('race-speedlines');
+  const speedLinesCtx    = speedLinesCanvas.getContext('2d');
 
   const lightsOverlay  = document.getElementById('race-lights-overlay');
   const lightDots      = [0, 1, 2, 3, 4].map(i => document.getElementById(`race-light-${i}`));
@@ -99,13 +106,17 @@ export function createRaceController(deps) {
   const resultListEl   = document.getElementById('race-result-list');
 
   // =========================================================
-  // 2. Web Audio 합성 엔진음 & 쿵쿵 타격음 / 레이스 효과음
+  // 2. Web Audio 듀얼 엔진음 + 고속 바람소리(Wind Rush) + 타격/점프 효과음
   // =========================================================
   let sfxOn = true;
   let audioCtx = null;
   let engineOsc = null;
+  let engineSubOsc = null;
   let engineGain = null;
   let engineFilter = null;
+  let windNode = null;
+  let windFilter = null;
+  let windGain = null;
 
   function unlockAudio() {
     if (!audioCtx) {
@@ -120,46 +131,86 @@ export function createRaceController(deps) {
     if (!sfxOn) return;
     const ctx = unlockAudio();
     if (!ctx || engineOsc) return;
+
+    // 1) 듀얼 레이어 F1 엔진 신스
     engineOsc = ctx.createOscillator();
+    engineSubOsc = ctx.createOscillator();
     engineFilter = ctx.createBiquadFilter();
     engineGain = ctx.createGain();
     engineOsc.type = 'sawtooth';
-    engineOsc.frequency.setValueAtTime(65, ctx.currentTime);
+    engineSubOsc.type = 'triangle';
+    engineOsc.frequency.setValueAtTime(68, ctx.currentTime);
+    engineSubOsc.frequency.setValueAtTime(136, ctx.currentTime);
     engineFilter.type = 'lowpass';
-    engineFilter.frequency.setValueAtTime(240, ctx.currentTime);
+    engineFilter.frequency.setValueAtTime(260, ctx.currentTime);
     engineGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+
     engineOsc.connect(engineFilter);
+    engineSubOsc.connect(engineFilter);
     engineFilter.connect(engineGain);
     engineGain.connect(ctx.destination);
     engineOsc.start();
+    engineSubOsc.start();
+
+    // 2) 100km/h+ 고속 바람소리(화이트 노이즈 밴드패스)
+    const bufSize = ctx.sampleRate * 1.5;
+    const noiseBuf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = noiseBuf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+    windNode = ctx.createBufferSource();
+    windNode.buffer = noiseBuf;
+    windNode.loop = true;
+    windFilter = ctx.createBiquadFilter();
+    windFilter.type = 'bandpass';
+    windFilter.frequency.setValueAtTime(520, ctx.currentTime);
+    windFilter.Q.setValueAtTime(0.9, ctx.currentTime);
+    windGain = ctx.createGain();
+    windGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    windNode.connect(windFilter);
+    windFilter.connect(windGain);
+    windGain.connect(ctx.destination);
+    windNode.start();
   }
 
-  function updateEngineAudio(speedNorm, boostActive, slipstream, isRacing) {
+  function updateEngineAudio(kmh, speedNorm, boostActive, slipstream, isRacing) {
     if (!sfxOn || !isRacing) {
-      if (engineGain && audioCtx) {
-        engineGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.05);
-      }
+      if (engineGain && audioCtx) engineGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.05);
+      if (windGain && audioCtx) windGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.05);
       return;
     }
     if (!engineOsc) startEngineAudio();
     if (!engineOsc || !audioCtx) return;
     const now = audioCtx.currentTime;
-    const baseFreq = 62 + speedNorm * 132 + (boostActive ? 36 : 0) + slipstream * 16;
-    const cutoff = 220 + speedNorm * 620 + (boostActive ? 340 : 0);
-    const vol = 0.018 + speedNorm * 0.032 + (boostActive ? 0.014 : 0);
+    const baseFreq = 64 + speedNorm * 142 + (boostActive ? 42 : 0) + slipstream * 20;
+    const cutoff = 240 + speedNorm * 680 + (boostActive ? 380 : 0);
+    const vol = 0.017 + speedNorm * 0.030 + (boostActive ? 0.014 : 0);
     engineOsc.frequency.setTargetAtTime(baseFreq, now, 0.05);
+    engineSubOsc.frequency.setTargetAtTime(baseFreq * 2.01, now, 0.05);
     engineFilter.frequency.setTargetAtTime(cutoff, now, 0.05);
     engineGain.gain.setTargetAtTime(vol, now, 0.06);
+
+    // 75 km/h 이상부터 바람 가르는 소리(Wind Rush)가 웅장하게 올라옴!
+    if (windGain && windFilter) {
+      const windLevel = Math.max(0, Math.min(1, (kmh - 70) / 85)) + (boostActive ? 0.35 : 0);
+      windFilter.frequency.setTargetAtTime(420 + windLevel * 760, now, 0.08);
+      windGain.gain.setTargetAtTime(Math.min(0.055, windLevel * 0.036), now, 0.08);
+    }
   }
 
   function stopEngineAudio() {
-    if (engineOsc) {
-      try { engineOsc.stop(); } catch {}
-      try { engineOsc.disconnect(); } catch {}
-      engineOsc = null;
-      engineFilter = null;
-      engineGain = null;
-    }
+    [engineOsc, engineSubOsc, windNode].forEach(n => {
+      if (n) {
+        try { n.stop(); } catch {}
+        try { n.disconnect(); } catch {}
+      }
+    });
+    engineOsc = null;
+    engineSubOsc = null;
+    engineFilter = null;
+    engineGain = null;
+    windNode = null;
+    windFilter = null;
+    windGain = null;
   }
 
   function tone(freq, dur, type = 'sine', vol = 0.14, delay = 0) {
@@ -180,20 +231,16 @@ export function createRaceController(deps) {
   }
 
   const SFX = {
-    // 묵직한 "쿵!" 충돌 효과음 (바퀴 벽 충돌 & 카트 몸싸움)
     thump(strength = 1.0, kind = 'wall') {
       if (!sfxOn) return;
       const ctx = unlockAudio();
       if (!ctx) return;
       const t0 = ctx.currentTime;
       const s = Math.max(0.45, Math.min(1.6, strength));
-
-      // 저음 펀치 (쿵!)
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = kind === 'kart' ? 'triangle' : 'sine';
-      const startFreq = kind === 'kart' ? (155 + s * 35) : (125 + s * 25);
-      osc.frequency.setValueAtTime(startFreq, t0);
+      osc.frequency.setValueAtTime(kind === 'kart' ? (155 + s * 35) : (125 + s * 25), t0);
       osc.frequency.exponentialRampToValueAtTime(38, t0 + 0.14);
       gain.gain.setValueAtTime(Math.min(0.32, 0.16 * s), t0);
       gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.16);
@@ -201,17 +248,36 @@ export function createRaceController(deps) {
       gain.connect(ctx.destination);
       osc.start(t0);
       osc.stop(t0 + 0.17);
-
-      // 카트 간 몸싸움엔 고무/범퍼 타격감 레이어 추가
-      if (kind === 'kart') {
-        tone(280 + s * 60, 0.06, 'square', Math.min(0.12, 0.06 * s), 0);
-      }
+      if (kind === 'kart') tone(280 + s * 60, 0.06, 'square', Math.min(0.12, 0.06 * s), 0);
+    },
+    jumpWhoosh() {
+      if (!sfxOn) return;
+      const ctx = unlockAudio();
+      if (!ctx) return;
+      const t0 = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(240, t0);
+      osc.frequency.exponentialRampToValueAtTime(860, t0 + 0.35);
+      gain.gain.setValueAtTime(0.16, t0);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.4);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.42);
+    },
+    fallSplash() {
+      tone(420, 0.16, 'sine', 0.16, 0.0);
+      tone(240, 0.22, 'sawtooth', 0.16, 0.14);
+      tone(95,  0.34, 'sawtooth', 0.2,  0.32);
     },
     lightBeep()  { tone(440, 0.14, 'square', 0.12, 0); },
     goBeep()     { tone(880, 0.36, 'triangle', 0.2, 0); tone(1174, 0.36, 'triangle', 0.16, 0.05); },
     retireTick(urgent) { tone(urgent ? 920 : 580, urgent ? 0.16 : 0.09, 'square', urgent ? 0.15 : 0.1, 0); },
     lapBell()    { tone(660, 0.12, 'triangle', 0.16, 0); tone(990, 0.24, 'triangle', 0.18, 0.1); },
     padBoost()   { tone(480, 0.1, 'triangle', 0.16, 0); tone(760, 0.14, 'triangle', 0.18, 0.06); tone(1120, 0.2, 'sine', 0.16, 0.12); },
+    shortcutWin(){ tone(587, 0.1, 'triangle', 0.16, 0); tone(880, 0.12, 'triangle', 0.18, 0.08); tone(1318, 0.25, 'triangle', 0.2, 0.16); },
     itemPick()   { tone(520, 0.07, 'sine', 0.12, 0); tone(740, 0.07, 'sine', 0.12, 0.07); tone(1040, 0.15, 'triangle', 0.15, 0.14); },
     turbo()      { tone(260, 0.18, 'sawtooth', 0.14, 0); tone(520, 0.28, 'sawtooth', 0.14, 0.09); },
     shield()     { tone(480, 0.16, 'sine', 0.14, 0); tone(720, 0.24, 'sine', 0.14, 0.08); },
@@ -228,703 +294,84 @@ export function createRaceController(deps) {
   };
 
   // =========================================================
-  // 3. 3D 「빌리지 손가락 GP」 서킷 (5연속 꼬불꼬불 손가락 헤어핀 + S자 시케인 + 최적 레코드라인)
+  // 3. 멀티 트랙 씬 캐시 & 카메라
   // =========================================================
-  const raceScene = new THREE.Scene();
-  raceScene.background = new THREE.Color(0x60a5fa);
-  raceScene.fog = new THREE.Fog(0xbae6fd, 420, 1250);
+  const trackCache = new Map();
+  let curTrack = null;
+
+  function ensureTrackLoaded(trackId) {
+    const id = getTrackDef(trackId).id;
+    if (curTrack && curTrack.def.id === id) return curTrack;
+    clearRacers();
+    clearAllHazards();
+    let world = trackCache.get(id);
+    if (!world) {
+      world = buildRaceTrackWorld(id);
+      trackCache.set(id, world);
+    }
+    curTrack = world;
+    // 자석 빔을 현재 씬에 연결
+    curTrack.scene.add(magnetBeam);
+    return curTrack;
+  }
 
   const initAspect = (window.innerWidth || 1) / (window.innerHeight || 1);
-  const raceCamera = new THREE.PerspectiveCamera(computeRaceFov(initAspect), initAspect, 4, 1400);
+  const raceCamera = new THREE.PerspectiveCamera(computeRaceFov(initAspect), initAspect, 4, 1450);
 
-  // 무진동 앵커 카메라 상태 (카트 위치 직결 + 각도/거리/높이만 지수 감쇠 + 단발 쿵 임펄스)
   let camYaw = 0;
-  let camDist = 40;
-  let camHeight = 26;
+  let camDist = 31;
+  let camHeight = 18.5;
   let camHitThump = 0;
   let camHitDirX = 0;
   let camHitDirZ = 0;
 
-  raceScene.add(new THREE.AmbientLight(0xffffff, 0.82));
-  const sun = new THREE.DirectionalLight(0xfffbeb, 0.98);
-  sun.position.set(170, 310, 180);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.camera.left = -520;
-  sun.shadow.camera.right = 520;
-  sun.shadow.camera.top = 520;
-  sun.shadow.camera.bottom = -520;
-  sun.shadow.camera.near = 20;
-  sun.shadow.camera.far = 1000;
-  raceScene.add(sun);
-
-  // 검증 완료된 빌리지 손가락 3D 폐곡선 스플라인
-  // - 총 길이 3667u (~25~30초/바퀴), 손가락 간격 최소 134.5u (벽 겹침 0%), 최소 회전반경 53.7u (리본 뒤틀림 0%)
-  const CONTROL_PTS = [
-    // Start/Finish 스트레이트 (하단 z=+320, +X 주행)
-    [-140,  0,  320],
-    [  80,  0,  320],
-    [ 245,  0,  320],
-    // 1번 손가락 진입 (북쪽 오르막)
-    [ 335,  2,  290],
-    [ 370,  6,  205],
-    [ 360, 10,   20],
-    [ 360, 12, -135],
-    // 상단 유턴 #1 (좌회전 180도)
-    [ 335, 12, -200],
-    [ 287, 12, -222],
-    [ 240, 12, -200],
-    // 2번 손가락 (남쪽 내리막 + 가속 패드)
-    [ 215, 10, -135],
-    [ 215,  5,   65],
-    // 하단 유턴 #2 (우회전 180도)
-    [ 190,  2,  130],
-    [ 142,  2,  152],
-    [  95,  2,  130],
-    // 3번 손가락 (북쪽 오르막)
-    [  70,  5,   65],
-    [  70, 10, -135],
-    // 상단 유턴 #3 (좌회전 180도)
-    [  45, 12, -200],
-    [  -2, 12, -222],
-    [ -50, 12, -200],
-    // 4번 손가락 (남쪽 내리막 + 가속 패드)
-    [ -75, 10, -135],
-    [ -75,  5,   65],
-    // 하단 유턴 #4 (우회전 180도)
-    [-100,  2,  130],
-    [-147,  2,  152],
-    [-195,  2,  130],
-    // 5번 손가락 (북쪽 탈출 -> 서쪽 S자 시케인)
-    [-220,  6,   60],
-    [-220, 10, -135],
-    // 서쪽 광폭 커브 + S자 시케인 + 파이널 부스트 코너
-    [-265, 12, -215],
-    [-355, 10, -210],
-    [-405,  6, -120],
-    [-355,  3,   15],
-    [-410,  1,  150],
-    [-345,  0,  275],
-    [-250,  0,  320]
-  ].map(([x, y, z]) => new THREE.Vector3(x, y, z));
-
-  const trackCurve = new THREE.CatmullRomCurve3(CONTROL_PTS, true, 'catmullrom', 0.5);
-  const spacedPts = trackCurve.getSpacedPoints(TRACK_SAMPLES);
-  const trackSamples = [];
-  let totalTrackLen = 0;
-
-  for (let i = 0; i < TRACK_SAMPLES; i++) {
-    const cur = spacedPts[i];
-    const next = spacedPts[(i + 1) % TRACK_SAMPLES];
-    const prev = spacedPts[(i - 1 + TRACK_SAMPLES) % TRACK_SAMPLES];
-    const cy = Math.max(0, cur.y);
-    const ny = Math.max(0, next.y);
-    const py = Math.max(0, prev.y);
-
-    const segLen = Math.hypot(next.x - cur.x, next.z - cur.z);
-    const dx = next.x - prev.x;
-    const dz = next.z - prev.z;
-    const len = Math.hypot(dx, dz) || 1;
-    const tx = dx / len;
-    const tz = dz / len;
-    const nx = -tz;
-    const nz = tx;
-    const slope = (ny - py) / Math.max(1, len);
-
-    trackSamples.push({
-      idx: i,
-      x: cur.x,
-      y: cy,
-      z: cur.z,
-      tx,
-      tz,
-      nx,
-      nz,
-      slope,
-      angle: Math.atan2(tx, tz),
-      cumDist: totalTrackLen,
-      segLen,
-      curv: 0,
-      optLane: 0,
-      targetSpeedRatio: 1.05
-    });
-    totalTrackLen += segLen;
-  }
-
-  // 부호 있는 곡률(rad/unit) & 최적 Out-In-Out 레코드라인 & 역방향 브레이킹 속도 프로파일 사전 계산!
-  for (let i = 0; i < TRACK_SAMPLES; i++) {
-    const prev = trackSamples[(i - 2 + TRACK_SAMPLES) % TRACK_SAMPLES];
-    const next = trackSamples[(i + 2) % TRACK_SAMPLES];
-    let da = next.angle - prev.angle;
-    while (da > Math.PI) da -= Math.PI * 2;
-    while (da < -Math.PI) da += Math.PI * 2;
-    trackSamples[i].curv = da / Math.max(1, 4 * trackSamples[i].segLen);
-  }
-
-  // 1) 최적 Out-In-Out 레코드라인 생성 및 14회 스무딩
-  let optLaneArr = trackSamples.map(s => Math.max(-14.5, Math.min(14.5, -s.curv * 920)));
-  for (let pass = 0; pass < 14; pass++) {
-    optLaneArr = optLaneArr.map((_, i) =>
-      0.25 * optLaneArr[(i - 1 + TRACK_SAMPLES) % TRACK_SAMPLES] +
-      0.50 * optLaneArr[i] +
-      0.25 * optLaneArr[(i + 1) % TRACK_SAMPLES]
-    );
-  }
-  for (let i = 0; i < TRACK_SAMPLES; i++) {
-    trackSamples[i].optLane = optLaneArr[i];
-  }
-
-  // 2) 레코드라인 곡률 기반 물리 최대 코너 속도 + 역방향 브레이킹 엔벨로프 계산
-  const optPts = trackSamples.map(s => ({
-    x: s.x + s.nx * s.optLane,
-    z: s.z + s.nz * s.optLane
+  // 2D 라디얼 스피드라인 (100+ km/h 속도감 핵심!)
+  const speedStreaks = Array.from({ length: 28 }, (_, i) => ({
+    angle: (i / 28) * Math.PI * 2 + Math.random() * 0.18,
+    phase: Math.random(),
+    speed: 1.4 + Math.random() * 1.4,
+    width: 1.4 + Math.random() * 1.8
   }));
-  const vLimit = new Array(TRACK_SAMPLES).fill(1.05);
-  for (let i = 0; i < TRACK_SAMPLES; i++) {
-    const p0 = optPts[(i - 2 + TRACK_SAMPLES) % TRACK_SAMPLES];
-    const p1 = optPts[i];
-    const p2 = optPts[(i + 2) % TRACK_SAMPLES];
-    const v1x = p1.x - p0.x, v1z = p1.z - p0.z;
-    const v2x = p2.x - p1.x, v2z = p2.z - p1.z;
-    const l1 = Math.hypot(v1x, v1z) || 1;
-    const l2 = Math.hypot(v2x, v2z) || 1;
-    const dot = Math.max(-1, Math.min(1, (v1x * v2x + v1z * v2z) / (l1 * l2)));
-    const cOpt = Math.acos(dot) / Math.max(1, 0.5 * (l1 + l2));
-    if (cOpt > 0.002) {
-      vLimit[i] = Math.max(0.68, Math.min(1.05, 0.0175 / cOpt));
-    }
-  }
-  for (let pass = 0; pass < 2; pass++) {
-    for (let i = TRACK_SAMPLES - 1; i >= 0; i--) {
-      const nxt = vLimit[(i + 1) % TRACK_SAMPLES];
-      vLimit[i] = Math.min(vLimit[i], Math.sqrt(nxt * nxt + 0.055));
-    }
-  }
-  for (let i = 0; i < TRACK_SAMPLES; i++) {
-    trackSamples[i].targetSpeedRatio = vLimit[i];
-  }
 
-  let minTX = Infinity, maxTX = -Infinity, minTZ = Infinity, maxTZ = -Infinity;
-  trackSamples.forEach(s => {
-    if (s.x < minTX) minTX = s.x;
-    if (s.x > maxTX) maxTX = s.x;
-    if (s.z < minTZ) minTZ = s.z;
-    if (s.z > maxTZ) maxTZ = s.z;
-  });
+  function drawSpeedLines(kmh, boostActive, slipstream, dt) {
+    const W = speedLinesCanvas.width;
+    const H = speedLinesCanvas.height;
+    const ctx = speedLinesCtx;
+    ctx.clearRect(0, 0, W, H);
 
-  function createAsphaltTexture() {
-    const c = document.createElement('canvas');
-    c.width = 256; c.height = 256;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#3b485c';
-    ctx.fillRect(0, 0, 256, 256);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.18)';
-    ctx.fillRect(86, 0, 84, 256);
-    for (let i = 0; i < 450; i++) {
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.045)';
-      ctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
-    }
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(8, 0, 8, 256);
-    ctx.fillRect(240, 0, 8, 256);
-    ctx.fillStyle = 'rgba(250, 204, 21, 0.85)';
-    ctx.fillRect(124, 16, 8, 96);
-    ctx.fillRect(124, 148, 8, 88);
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
+    // 80 km/h부터 서서히 나타나고 110+ / 부스트 시 강력하게 뻗어나감
+    const raw = Math.max(0, (kmh - 78) / 72) + (boostActive ? 0.55 : 0) + slipstream * 0.42;
+    const intensity = Math.min(1, raw);
+    if (intensity <= 0.03) return;
 
-  function createCurbTexture() {
-    const c = document.createElement('canvas');
-    c.width = 64; c.height = 128;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#ef4444';
-    ctx.fillRect(0, 0, 64, 64);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 64, 64, 64);
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
+    const cx = W * 0.5;
+    const cy = H * 0.46;
+    const maxR = Math.hypot(cx, cy);
 
-  // ★ 부스트존 정방향 텍스처 수정 완료!
-  // PlaneGeometry + rotation.x=-PI/2 + rotation.y=s.angle에서 캔버스 아래쪽(v=0)이 월드 주행 전방(+tx, +tz)!
-  // 따라서 화살표 꼭짓점을 아래쪽(y가 큰 쪽)으로 그리고, 매 프레임 offset.y를 증가시켜 앞쪽으로 흐르게 함!
-  function createBoostPadTexture() {
-    const c = document.createElement('canvas');
-    c.width = 128; c.height = 256;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(0, 0, 128, 256);
+    ctx.save();
+    speedStreaks.forEach((st, idx) => {
+      st.phase = (st.phase + dt * st.speed * (1.2 + intensity * 1.8)) % 1;
+      const innerR = maxR * (0.46 - intensity * 0.10 + st.phase * 0.18);
+      const outerR = innerR + maxR * (0.18 + intensity * 0.24);
+      const cosA = Math.cos(st.angle);
+      const sinA = Math.sin(st.angle);
 
-    // 좌우 네온 레일
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(4, 0, 8, 256);
-    ctx.fillRect(116, 0, 8, 256);
-
-    // 아래쪽(주행 정방향!)을 향하는 3단 V자 가속 화살표
-    const cols = ['#22d3ee', '#fde047', '#f97316'];
-    for (let k = 0; k < 3; k++) {
-      const yTop = 18 + k * 82;
+      const alpha = Math.sin(st.phase * Math.PI) * intensity * (boostActive ? 0.72 : 0.48);
+      ctx.strokeStyle = boostActive
+        ? (idx % 2 === 0 ? `rgba(56, 189, 248, ${alpha.toFixed(2)})` : `rgba(253, 224, 71, ${alpha.toFixed(2)})`)
+        : (slipstream > 0.25 ? `rgba(125, 211, 252, ${alpha.toFixed(2)})` : `rgba(255, 255, 255, ${alpha.toFixed(2)})`);
+      ctx.lineWidth = st.width * (0.8 + intensity * 0.6);
       ctx.beginPath();
-      ctx.moveTo(22, yTop);            // 왼쪽 날개 (뒤쪽)
-      ctx.lineTo(64, yTop + 42);       // 중앙 앞쪽 꼭짓점 (전방!)
-      ctx.lineTo(106, yTop);           // 오른쪽 날개 (뒤쪽)
-      ctx.lineTo(106, yTop + 24);
-      ctx.lineTo(64, yTop + 66);       // 중앙 앞쪽 끝 (전방!)
-      ctx.lineTo(22, yTop + 24);
-      ctx.closePath();
-      ctx.fillStyle = cols[k];
-      ctx.fill();
-    }
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = THREE.ClampToEdgeWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
-
-  function createSignTexture(text, bg = '#0f172a', fg = '#fde047', border = '#ef4444') {
-    const c = document.createElement('canvas');
-    c.width = 256; c.height = 128;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, 256, 128);
-    ctx.strokeStyle = border;
-    ctx.lineWidth = 12;
-    ctx.strokeRect(6, 6, 244, 116);
-    ctx.fillStyle = fg;
-    ctx.font = '900 72px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, 128, 68);
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
-
-  function buildElevatedRibbon(innerOffset, outerOffset, yBias, uvRepeatPerUnit) {
-    const positions = [];
-    const normals = [];
-    const uvs = [];
-    const indices = [];
-    const count = TRACK_SAMPLES;
-    for (let i = 0; i <= count; i++) {
-      const s = trackSamples[i % count];
-      const vCoord = (i === count ? totalTrackLen : s.cumDist) * uvRepeatPerUnit;
-      const y = s.y + yBias;
-      const x1 = s.x + s.nx * innerOffset;
-      const z1 = s.z + s.nz * innerOffset;
-      const x2 = s.x + s.nx * outerOffset;
-      const z2 = s.z + s.nz * outerOffset;
-
-      positions.push(x1, y, z1, x2, y, z2);
-      normals.push(0, 1, 0, 0, 1, 0);
-      uvs.push(0, vCoord, 1, vCoord);
-
-      if (i < count) {
-        const base = i * 2;
-        indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
-      }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    geo.setIndex(indices);
-    return geo;
-  }
-
-  function buildDeckSideWall(offset) {
-    const positions = [];
-    const indices = [];
-    const count = TRACK_SAMPLES;
-    for (let i = 0; i <= count; i++) {
-      const s = trackSamples[i % count];
-      const wx = s.x + s.nx * offset;
-      const wz = s.z + s.nz * offset;
-      positions.push(wx, s.y + 0.1, wz, wx, -1.5, wz);
-      if (i < count) {
-        const base = i * 2;
-        indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
-      }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geo.setIndex(indices);
-    geo.computeVertexNormals();
-    return geo;
-  }
-
-  // 트랙 위 4개 전략 가속 패드 (정방향 + 실시간 스크롤 애니메이션)
-  const BOOST_PAD_SPECS = [
-    { sampleIdx: 134, lateral:  0 },  // 손가락 1 유턴 탈출 -> 2번 손가락 내리막!
-    { sampleIdx: 234, lateral:  0 },  // 손가락 3 유턴 탈출 -> 4번 손가락 내리막!
-    { sampleIdx: 316, lateral: -5 },  // 손가락 5 탈출 -> 서쪽 S자 진입!
-    { sampleIdx: 386, lateral:  0 }   // 파이널 코너 탈출 -> 결승선 스퍼트!
-  ];
-  const boostPads = [];
-  const sharedBoostTex = createBoostPadTexture();
-
-  function buildCircuitWorld() {
-    // 1) 화사한 빌리지 초원 바닥
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), createToonMat('#65a30d'));
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -1.2;
-    ground.receiveShadow = true;
-    raceScene.add(ground);
-
-    // 2) 아스팔트 도로 + 빨강/하양 연석 + 입체 언덕 측벽
-    const roadMesh = new THREE.Mesh(
-      buildElevatedRibbon(-ROAD_HALF, ROAD_HALF, 0.0, 0.026),
-      new THREE.MeshToonMaterial({ map: createAsphaltTexture(), gradientMap: toonGradientMap, side: THREE.DoubleSide })
-    );
-    roadMesh.receiveShadow = true;
-    raceScene.add(roadMesh);
-
-    const curbMat = new THREE.MeshToonMaterial({ map: createCurbTexture(), gradientMap: toonGradientMap, side: THREE.DoubleSide });
-    raceScene.add(new THREE.Mesh(buildElevatedRibbon(-CURB_OUTER, -ROAD_HALF, 0.14, 0.06), curbMat));
-    raceScene.add(new THREE.Mesh(buildElevatedRibbon(ROAD_HALF, CURB_OUTER, 0.14, 0.06), curbMat));
-
-    const deckSideMat = createToonMat('#475569', { side: THREE.DoubleSide });
-    raceScene.add(new THREE.Mesh(buildDeckSideWall(-CURB_OUTER), deckSideMat));
-    raceScene.add(new THREE.Mesh(buildDeckSideWall(CURB_OUTER), deckSideMat));
-
-    // 3) 촘촘한 외곽 안전 벽(가드레일/타이어 배리어) -> 바퀴가 닿으면 쿵쿵 튕기는 실제 벽 위치(±WALL_OUTER)
-    const wallMatA = createToonMat('#facc15');
-    const wallMatB = createToonMat('#ef4444');
-    const wallMatC = createToonMat('#f8fafc');
-    const barGeo = new THREE.BoxGeometry(2.4, 4.4, 9.6);
-
-    for (let i = 0; i < TRACK_SAMPLES; i++) {
-      const s = trackSamples[i];
-      const isTightTurn = Math.abs(s.curv) > 0.0085;
-      const mat = isTightTurn
-        ? (i % 2 === 0 ? wallMatB : wallMatC)
-        : (i % 2 === 0 ? wallMatA : wallMatC);
-      [-1, 1].forEach(side => {
-        const lat = side * (WALL_OUTER + 0.6);
-        const m = new THREE.Mesh(barGeo, mat);
-        m.position.set(s.x + s.nx * lat, s.y + 2.2, s.z + s.nz * lat);
-        m.rotation.y = s.angle;
-        raceScene.add(m);
-      });
-    }
-
-    // 4) 출발/결승선 체커 + 빌리지 스타팅 아치 + 관중석
-    const s0 = trackSamples[0];
-    const startGroup = new THREE.Group();
-    startGroup.position.set(s0.x, s0.y, s0.z);
-    startGroup.rotation.y = s0.angle;
-    raceScene.add(startGroup);
-
-    const checkLine = new THREE.Mesh(
-      new THREE.PlaneGeometry(ROAD_HALF * 2, 10),
-      new THREE.MeshBasicMaterial({ map: createCheckeredTexture() })
-    );
-    checkLine.rotation.x = -Math.PI / 2;
-    checkLine.position.y = 0.25;
-    startGroup.add(checkLine);
-
-    const archMat = createToonMat('#1e293b');
-    const bannerMat = createToonMat('#ef4444');
-    [-ROAD_HALF - 4, ROAD_HALF + 4].forEach(px => {
-      const pillar = addOutlinedMesh(startGroup, new THREE.BoxGeometry(4.0, 28, 4.0), archMat, 0.25);
-      pillar.position.set(px, 14, 0);
+      ctx.moveTo(cx + cosA * innerR, cy + sinA * innerR);
+      ctx.lineTo(cx + cosA * outerR, cy + sinA * outerR);
+      ctx.stroke();
     });
-    const crossBar = addOutlinedMesh(startGroup, new THREE.BoxGeometry(ROAD_HALF * 2 + 12, 6.8, 4.2), bannerMat, 0.28);
-    crossBar.position.set(0, 27, 0);
-
-    // 중간 체크 아치 (손가락 3 진입 & 서쪽 S자 진입)
-    [186, 336].forEach((aIdx, k) => {
-      const s = trackSamples[aIdx];
-      const ag = new THREE.Group();
-      ag.position.set(s.x, s.y, s.z);
-      ag.rotation.y = s.angle;
-      const archCol = k === 0 ? '#2563eb' : '#f59e0b';
-      [-ROAD_HALF - 3, ROAD_HALF + 3].forEach(px => {
-        const p = new THREE.Mesh(new THREE.BoxGeometry(3.2, 22, 3.2), createToonMat('#f8fafc'));
-        p.position.set(px, 11, 0);
-        ag.add(p);
-      });
-      const topB = addOutlinedMesh(ag, new THREE.BoxGeometry(ROAD_HALF * 2 + 9, 4.8, 3.2), createToonMat(archCol), 0.22, false);
-      topB.position.set(0, 22, 0);
-      raceScene.add(ag);
-    });
-
-    // 관중석 (출발선 바깥쪽)
-    const stand = new THREE.Group();
-    stand.position.set(-20, -1, 385);
-    const standBase = addOutlinedMesh(stand, new THREE.BoxGeometry(150, 18, 28), createToonMat('#e2e8f0'), 0.35, false);
-    standBase.position.y = 9;
-    const standRoof = addOutlinedMesh(stand, new THREE.BoxGeometry(156, 4, 34), createToonMat('#2563eb'), 0.35, false);
-    standRoof.position.set(0, 32, 2);
-    raceScene.add(stand);
-
-    // 5) 모든 손가락 헤어핀 & S자 커브 바깥쪽에 밝은 화살표 표지판(<<< / >>>) 자동 배치
-    const chevronRightTex = createSignTexture('>>>', '#0f172a', '#fde047', '#ef4444');
-    const chevronLeftTex  = createSignTexture('<<<', '#0f172a', '#fde047', '#ef4444');
-
-    function placeCornerChevron(sampleIdx, isLeftTurn) {
-      const s = trackSamples[sampleIdx];
-      // 좌회전이면 바깥쪽은 +nx(+1), 우회전이면 바깥쪽은 -nx(-1)
-      const outSide = isLeftTurn ? 1 : -1;
-      const lat = outSide * (WALL_OUTER + 3.2);
-      const sg = new THREE.Group();
-      sg.position.set(s.x + s.nx * lat, s.y, s.z + s.nz * lat);
-      sg.rotation.y = s.angle + Math.PI;
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 9, 6), createToonMat('#334155'));
-      post.position.y = 4.5;
-      sg.add(post);
-      const face = new THREE.Mesh(
-        new THREE.BoxGeometry(13, 6.2, 0.8),
-        new THREE.MeshBasicMaterial({ map: isLeftTurn ? chevronLeftTex : chevronRightTex })
-      );
-      face.position.y = 9.2;
-      sg.add(face);
-      raceScene.add(sg);
-    }
-
-    // 4개 손가락 180도 유턴 + 서쪽 S커브 + 파이널 코너 화살표
-    [
-      [106, true],  [113, true],  [120, true],   // 상단 유턴 #1 (좌)
-      [158, false], [164, false], [170, false],  // 하단 유턴 #2 (우)
-      [208, true],  [214, true],  [220, true],   // 상단 유턴 #3 (좌)
-      [258, false], [264, false], [270, false],  // 하단 유턴 #4 (우)
-      [308, true],  [318, true],                 // 서쪽 진입 커브 (좌)
-      [348, false], [362, true],  [376, true]    // S자 시케인 & 파이널 코너
-    ].forEach(([idx, isLeft]) => placeCornerChevron(idx, isLeft));
-
-    // 6) 4개 정방향 가속 패드 배치
-    const boostMat = new THREE.MeshBasicMaterial({ map: sharedBoostTex, side: THREE.DoubleSide });
-    const boostGeo = new THREE.PlaneGeometry(11, 24);
-
-    BOOST_PAD_SPECS.forEach(spec => {
-      const s = trackSamples[spec.sampleIdx];
-      const bx = s.x + s.nx * spec.lateral;
-      const bz = s.z + s.nz * spec.lateral;
-      const by = s.y + 0.26;
-      const mesh = new THREE.Mesh(boostGeo, boostMat);
-      mesh.position.set(bx, by, bz);
-      mesh.rotation.order = 'YXZ';
-      mesh.rotation.y = s.angle;
-      mesh.rotation.x = -Math.PI / 2 - Math.atan(s.slope);
-      raceScene.add(mesh);
-      boostPads.push({ mesh, x: bx, y: by, z: bz, sampleIdx: spec.sampleIdx, lateral: spec.lateral });
-    });
-
-    // 7) 손가락 사이사이 녹지 & 외곽에 카트라이더풍 빌리지 집 + 풍차 + 나무 배치
-    function isClearOfTrack(x, z, minClear = 44) {
-      for (let i = 0; i < TRACK_SAMPLES; i += 2) {
-        const s = trackSamples[i];
-        if (Math.hypot(x - s.x, z - s.z) < minClear) return false;
-      }
-      return true;
-    }
-
-    function placeVillageHouse(x, z, rotY, roofCol, scale = 1) {
-      const h = new THREE.Group();
-      h.position.set(x, -1.0, z);
-      h.rotation.y = rotY;
-      h.scale.setScalar(scale);
-      const wall = addOutlinedMesh(h, new THREE.BoxGeometry(28, 18, 22), createToonMat('#fef3c7'), 0.3, false);
-      wall.position.y = 9;
-      const roof = addOutlinedMesh(h, new THREE.ConeGeometry(23, 14, 4), createToonMat(roofCol), 0.3, false);
-      roof.position.y = 25;
-      roof.rotation.y = Math.PI / 4;
-      roof.scale.set(1.15, 1, 0.85);
-      const win = new THREE.Mesh(new THREE.BoxGeometry(7, 7, 1.2), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-      win.position.set(0, 10, 11.1);
-      h.add(win);
-      raceScene.add(h);
-    }
-
-    // 손가락 사이 녹지 섬 & 외곽 마을 주택
-    const houseSpots = [
-      [287, -30, 0, '#ef4444', 1.05],
-      [142, -55, 0.2, '#2563eb', 1.0],
-      [ -2, -30, -0.1, '#f59e0b', 1.05],
-      [-147, -55, 0.3, '#ea580c', 1.0],
-      [-295, -55, 0.5, '#ec4899', 1.0],
-      [ 460,  30, -1.4, '#ef4444', 1.25],
-      [ 460, -160, -1.2, '#10b981', 1.15],
-      [-495, -40, 1.5, '#2563eb', 1.25],
-      [-480, 180, 1.1, '#ea580c', 1.2],
-      [ 150, -320, 0, '#f59e0b', 1.2],
-      [-150, -320, 0.1, '#ef4444', 1.2]
-    ];
-    houseSpots.forEach(([x, z, r, c, sc]) => {
-      if (isClearOfTrack(x, z, 46)) placeVillageHouse(x, z, r, c, sc);
-    });
-
-    // 중앙 빌리지 시계탑/풍차 랜드마크 (트랙 상단 중앙 바깥)
-    const tower = new THREE.Group();
-    tower.position.set(0, -1, -330);
-    const tBody = addOutlinedMesh(tower, new THREE.CylinderGeometry(14, 19, 68, 8), createToonMat('#fef3c7'), 0.35, false);
-    tBody.position.y = 34;
-    const tRoof = addOutlinedMesh(tower, new THREE.ConeGeometry(20, 22, 8), createToonMat('#dc2626'), 0.35, false);
-    tRoof.position.y = 78;
-    const bladeHub = new THREE.Group();
-    bladeHub.position.set(0, 56, 17);
-    const bladeMat = createToonMat('#facc15');
-    for (let k = 0; k < 4; k++) {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(4.5, 28, 1.2), bladeMat);
-      b.position.set(Math.sin(k * Math.PI / 2) * 14, Math.cos(k * Math.PI / 2) * 14, 0);
-      b.rotation.z = -k * Math.PI / 2;
-      bladeHub.add(b);
-    }
-    tower.add(bladeHub);
-    tower.userData.bladeHub = bladeHub;
-    raceScene.add(tower);
-    raceScene.userData.windmill = bladeHub;
-
-    // 나무 배치
-    function placeTree(x, z, sc = 1) {
-      const t = new THREE.Group();
-      t.position.set(x, -1.0, z);
-      t.scale.setScalar(sc);
-      const trunk = addOutlinedMesh(t, new THREE.CylinderGeometry(2.0, 2.8, 13, 8), createToonMat('#92400e'), 0.18, false);
-      trunk.position.y = 6.5;
-      const crown = addOutlinedMesh(t, new THREE.SphereGeometry(9.0, 10, 10), createToonMat('#22c55e'), 0.24, false);
-      crown.position.y = 16.5;
-      raceScene.add(t);
-    }
-
-    let seed = 9187;
-    function nextRand() {
-      seed = (seed * 16807) % 2147483647;
-      return (seed - 1) / 2147483646;
-    }
-    for (let i = 0; i < 200; i++) {
-      const x = -580 + nextRand() * 1160;
-      const z = -420 + nextRand() * 880;
-      if (isClearOfTrack(x, z, 44) && Math.hypot(x - (-20), z - 385) > 95) {
-        let tooCloseHouse = false;
-        for (const [hx, hz] of houseSpots) {
-          if (Math.hypot(x - hx, z - hz) < 34) { tooCloseHouse = true; break; }
-        }
-        if (!tooCloseHouse) placeTree(x, z, 0.85 + nextRand() * 0.5);
-      }
-    }
-
-    // 뭉게구름
-    const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    [[-320, 180, -380], [160, 195, -420], [460, 175, -180], [-460, 185, 220], [280, 190, 420]].forEach(([cx, cy, cz]) => {
-      const cg = new THREE.Group();
-      cg.position.set(cx, cy, cz);
-      [0, 18, -18].forEach((ox, idx) => {
-        const puff = new THREE.Mesh(new THREE.SphereGeometry(idx === 0 ? 22 : 14, 10, 10), cloudMat);
-        puff.position.set(ox, idx === 0 ? 4 : 0, 0);
-        cg.add(puff);
-      });
-      raceScene.add(cg);
-    });
-  }
-
-  buildCircuitWorld();
-
-  // 트랙 위 3D 투영 (병렬 손가락 간 스냅 방지를 위해 로컬 창 ±22 엄격 유지)
-  function projectToTrack(x, z, hintIdx = -1) {
-    let bestIdx = 0;
-    let bestDistSq = Infinity;
-
-    if (hintIdx >= 0 && hintIdx < TRACK_SAMPLES) {
-      for (let off = -22; off <= 22; off++) {
-        const idx = (hintIdx + off + TRACK_SAMPLES) % TRACK_SAMPLES;
-        const s = trackSamples[idx];
-        const d2 = (x - s.x) * (x - s.x) + (z - s.z) * (z - s.z);
-        if (d2 < bestDistSq) {
-          bestDistSq = d2;
-          bestIdx = idx;
-        }
-      }
-    }
-    if (bestDistSq > 4800) {
-      for (let i = 0; i < TRACK_SAMPLES; i++) {
-        const s = trackSamples[i];
-        const d2 = (x - s.x) * (x - s.x) + (z - s.z) * (z - s.z);
-        if (d2 < bestDistSq) {
-          bestDistSq = d2;
-          bestIdx = i;
-        }
-      }
-    }
-
-    const s = trackSamples[bestIdx];
-    const nextS = trackSamples[(bestIdx + 1) % TRACK_SAMPLES];
-    const prevS = trackSamples[(bestIdx - 1 + TRACK_SAMPLES) % TRACK_SAMPLES];
-
-    const dx = x - s.x;
-    const dz = z - s.z;
-    const lateral = dx * s.nx + dz * s.nz;
-    const along = dx * s.tx + dz * s.tz;
-
-    let elevY = s.y;
-    if (along >= 0) {
-      const frac = Math.min(1, along / Math.max(0.1, s.segLen));
-      elevY = s.y + (nextS.y - s.y) * frac;
-    } else {
-      const frac = Math.min(1, (-along) / Math.max(0.1, prevS.segLen));
-      elevY = s.y + (prevS.y - s.y) * frac;
-    }
-
-    const rawDist = (s.cumDist + along + totalTrackLen) % totalTrackLen;
-    const t = rawDist / totalTrackLen;
-    const absLat = Math.abs(lateral);
-    const surface = absLat <= ROAD_HALF - 0.5 ? 'asphalt' : (absLat <= CURB_OUTER ? 'curb' : 'grass');
-
-    return { sampleIdx: bestIdx, s, lateral, y: elevY, slope: s.slope, t, surface };
+    ctx.restore();
   }
 
   // =========================================================
-  // 4. 아이템 박스 / 바나나 / 미사일 / 스파크 & 파티클
+  // 4. 바나나 / 미사일 / 스파크 & 파티클
   // =========================================================
-  const ITEM_BOX_INDICES = [74, 178, 280, 354];
-  const itemBoxes = [];
-
-  function createItemBoxTexture() {
-    const c = document.createElement('canvas');
-    c.width = 128; c.height = 128;
-    const ctx = c.getContext('2d');
-    const g = ctx.createLinearGradient(0, 0, 128, 128);
-    g.addColorStop(0, '#fde047');
-    g.addColorStop(0.5, '#f59e0b');
-    g.addColorStop(1, '#ec4899');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 128, 128);
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 10;
-    ctx.strokeRect(5, 5, 118, 118);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 84px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('?', 64, 68);
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
-
-  const itemBoxMat = new THREE.MeshBasicMaterial({ map: createItemBoxTexture() });
-  const itemBoxGeo = new THREE.BoxGeometry(5.6, 5.6, 5.6);
-
-  ITEM_BOX_INDICES.forEach(sIdx => {
-    const s = trackSamples[sIdx];
-    [-11, 0, 11].forEach(lat => {
-      const m = new THREE.Mesh(itemBoxGeo, itemBoxMat);
-      const bx = s.x + s.nx * lat;
-      const bz = s.z + s.nz * lat;
-      const by = s.y + 4.8;
-      m.position.set(bx, by, bz);
-      m.visible = false;
-      raceScene.add(m);
-      itemBoxes.push({ mesh: m, x: bx, y: by, z: bz, respawnAt: 0 });
-    });
-  });
-
   const activeBananas = new Map();
   const activeMissiles = [];
   const raceParticles = [];
@@ -934,7 +381,6 @@ export function createRaceController(deps) {
   const magnetLineMat = new THREE.LineBasicMaterial({ color: 0xc084fc });
   const magnetBeam = new THREE.Line(magnetLineGeo, magnetLineMat);
   magnetBeam.visible = false;
-  raceScene.add(magnetBeam);
 
   function buildBananaMesh() {
     const g = new THREE.Group();
@@ -958,12 +404,13 @@ export function createRaceController(deps) {
   }
 
   function spawnRaceParticle(x, y, z, colorHex, size = 1.0, vx = 0, vy = 5, vz = 0, life = 0.7) {
+    if (!curTrack) return;
     const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.85 });
     const mesh = new THREE.Mesh(puffGeo, mat);
     mesh.position.set(x, y, z);
     mesh.scale.setScalar(size);
-    raceScene.add(mesh);
-    raceParticles.push({ mesh, vx, vy, vz, life, maxLife: life });
+    curTrack.scene.add(mesh);
+    raceParticles.push({ scene: curTrack.scene, mesh, vx, vy, vz, life, maxLife: life });
   }
 
   function spawnImpactSparks(x, y, z, isKartHit = false) {
@@ -984,31 +431,32 @@ export function createRaceController(deps) {
   }
 
   function clearAllHazards() {
-    activeBananas.forEach(b => raceScene.remove(b.mesh));
+    activeBananas.forEach(b => b.scene && b.scene.remove(b.mesh));
     activeBananas.clear();
     while (activeMissiles.length > 0) {
-      raceScene.remove(activeMissiles.pop().mesh);
+      const m = activeMissiles.pop();
+      if (m.scene) m.scene.remove(m.mesh);
     }
     while (raceParticles.length > 0) {
       const p = raceParticles.pop();
-      raceScene.remove(p.mesh);
+      if (p.scene) p.scene.remove(p.mesh);
       p.mesh.material.dispose();
     }
     magnetBeam.visible = false;
   }
 
   // =========================================================
-  // 5. 레이서 3D 엔티티 (0.50x 초컴팩트 카트 + 크고 귀여운 캐릭터!)
+  // 5. 레이서 3D 엔티티 관리 (0.50x 초컴팩트 카트 + 귀여운 캐릭터)
   // =========================================================
   const racers = new Map();
 
   function clearRacers() {
-    racers.forEach(r => raceScene.remove(r.mesh));
+    racers.forEach(r => r.scene && r.scene.remove(r.mesh));
     racers.clear();
   }
 
   function createRacerMesh(kartData, avatarCfg) {
-    const mesh = buildKartModel(kartData); // 0.50x 컴팩트 카트
+    const mesh = buildKartModel(kartData);
     const rider = buildAvatarModel(avatarCfg || { style: 'round', species: 'bear', color: '#ef4444' });
     rider.scale.setScalar(0.62);
     rider.position.set(0, 1.85, -0.55);
@@ -1032,23 +480,24 @@ export function createRaceController(deps) {
   }
 
   function spawnGridRacers() {
+    if (!curTrack) return;
     clearRacers();
     clearAllHazards();
 
     const g = roomData?.game;
     const gridList = g?.grid || [];
+    const { samples, totalTrackLen, scene } = curTrack;
 
     gridList.forEach((entry, slotIdx) => {
       const kartData = getKartById(entry.kartId);
       const { mesh, rider, shieldBubble } = createRacerMesh(kartData, entry.avatar);
 
-      // F1 2열 스태거드 스타팅 그리드
       const row = Math.floor(slotIdx / 2);
       const col = slotIdx % 2 === 0 ? -1 : 1;
       const backDist = 12 + row * 19 + (col > 0 ? 5 : 0);
       const latOffset = col * 8.0;
       const backIdx = (TRACK_SAMPLES - Math.round(backDist / (totalTrackLen / TRACK_SAMPLES)) + TRACK_SAMPLES) % TRACK_SAMPLES;
-      const sp = trackSamples[backIdx];
+      const sp = samples[backIdx];
 
       const sx = sp.x + sp.nx * latOffset;
       const sz = sp.z + sp.nz * latOffset;
@@ -1057,10 +506,11 @@ export function createRaceController(deps) {
       mesh.position.set(sx, sy, sz);
       mesh.rotation.order = 'YXZ';
       mesh.rotation.y = sp.angle;
-      raceScene.add(mesh);
+      scene.add(mesh);
 
       racers.set(entry.nick, {
         nick: entry.nick,
+        scene,
         isBot: !!entry.isBot,
         skill: entry.skill || 0.97,
         linePrecision: entry.linePrecision || 0.94,
@@ -1068,6 +518,7 @@ export function createRaceController(deps) {
         avoidOffset: 0,
         stuckTimer: 0,
         recoverTimer: 0,
+        aiShortcutId: null,
         kartId: kartData.id,
         kartData,
         avatar: entry.avatar,
@@ -1089,6 +540,12 @@ export function createRaceController(deps) {
         scrubIntensity: 0,
         wallHitCd: 0,
         bumpCd: 0,
+        activeShortcut: null,
+        airborne: false,
+        jumpFailed: false,
+        fallTimer: 0,
+        fallVy: 0,
+        respawnIdx: backIdx,
         targetX: sx,
         targetY: sy,
         targetZ: sz,
@@ -1119,8 +576,8 @@ export function createRaceController(deps) {
       speedKartEl.textContent = myRacer.kartData.name;
       const isPortrait = raceCamera.aspect < 0.9;
       camYaw = myRacer.angle;
-      camDist = isPortrait ? 48 : 38;
-      camHeight = isPortrait ? 36 : 25;
+      camDist = isPortrait ? 40 : 31;
+      camHeight = isPortrait ? 28 : 18.5;
       camHitThump = 0;
       raceCamera.position.set(
         myRacer.x - Math.sin(camYaw) * camDist,
@@ -1128,9 +585,9 @@ export function createRaceController(deps) {
         myRacer.z - Math.cos(camYaw) * camDist
       );
       raceCamera.lookAt(
-        myRacer.x + Math.sin(camYaw) * (isPortrait ? 38 : 34),
-        myRacer.y + (isPortrait ? 2.0 : 3.5),
-        myRacer.z + Math.cos(camYaw) * (isPortrait ? 38 : 34)
+        myRacer.x + Math.sin(camYaw) * (isPortrait ? 42 : 40),
+        myRacer.y + (isPortrait ? 2.5 : 4.2),
+        myRacer.z + Math.cos(camYaw) * (isPortrait ? 42 : 40)
       );
     }
   }
@@ -1201,7 +658,7 @@ export function createRaceController(deps) {
   });
 
   // =========================================================
-  // 7. 방 목록 / 대기방 / 멀티플레이 상태 관리
+  // 7. 방 목록 / 대기방 / 멀티플레이 상태
   // =========================================================
   let activeView = 'none';
   let roomsRef = null;
@@ -1273,6 +730,7 @@ export function createRaceController(deps) {
       wrongWayEl.style.display = 'none';
       toastEl.style.display = 'none';
       slipVignette.style.opacity = '0';
+      speedLinesCtx.clearRect(0, 0, speedLinesCanvas.width, speedLinesCanvas.height);
     }
     if (view === 'result') elResult.classList.add('active');
   }
@@ -1288,7 +746,7 @@ export function createRaceController(deps) {
     roomListEl.innerHTML = '';
     const entries = Object.entries(rooms).filter(([, r]) => r && r.meta && r.players && Object.keys(r.players).length > 0);
     if (entries.length === 0) {
-      roomListEl.innerHTML = `<div class="empty-room-msg">열려 있는 레이스 방이 없습니다.<br>방을 만들어 혼자 고도화 AI와 달리거나 친구와 함께 대결해보세요!</div>`;
+      roomListEl.innerHTML = `<div class="empty-room-msg">열려 있는 레이스 방이 없습니다.<br>3개 서킷 중 원하는 맵을 골라 혼자 프로 AI와 달리거나 친구와 대결해보세요!</div>`;
       return;
     }
     entries.forEach(([id, r]) => {
@@ -1296,12 +754,13 @@ export function createRaceController(deps) {
       const maxP = r.meta.maxPlayers || 6;
       const isPlaying = r.meta.status === 'playing';
       const modeText = r.meta.mode === 'item' ? '🎁 아이템전' : '🏎️ 스피드전';
+      const trackLabel = r.meta.trackId === 'random' ? '🎲 랜덤 트랙' : getTrackDef(r.meta.trackId).name;
       const card = document.createElement('div');
       card.className = 'room-card';
       card.innerHTML = `
         <div class="room-card-info">
-          <div class="room-card-title">${escapeHtml(r.meta.title || '빌리지 손가락 GP')}</div>
-          <div class="room-card-sub">${modeText} · 방장: ${escapeHtml(r.meta.host)} · 3바퀴 · ${pCount}/${maxP}명</div>
+          <div class="room-card-title">${escapeHtml(r.meta.title || '그랑프리 레이스')}</div>
+          <div class="room-card-sub">${modeText} · ${trackLabel} · 방장: ${escapeHtml(r.meta.host)} · ${pCount}/${maxP}명</div>
         </div>
         <button class="room-join-btn ${isPlaying || pCount >= maxP ? 'disabled' : ''}" ${isPlaying || pCount >= maxP ? 'disabled' : ''}>
           ${isPlaying ? '경기 중' : (pCount >= maxP ? '만원' : '참가')}
@@ -1319,13 +778,16 @@ export function createRaceController(deps) {
     const profile = getProfile();
     const titleInput = document.getElementById('input-race-room-title').value.trim();
     const mode = document.getElementById('select-race-mode')?.value === 'item' ? 'item' : 'speed';
+    const trackId = document.getElementById('select-race-track')?.value || 'village_fingers';
+    const trackShort = trackId === 'random' ? '랜덤 서킷' : getTrackDef(trackId).shortName;
     const roomId = 'rc_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 
     const payload = {
       meta: {
-        title: titleInput || `${nick}의 빌리지 손가락 GP`,
+        title: titleInput || `${nick}의 ${trackShort} GP`,
         host: nick,
         mode,
+        trackId,
         status: 'waiting',
         maxPlayers: 6,
         laps: TOTAL_LAPS,
@@ -1469,14 +931,14 @@ export function createRaceController(deps) {
     const isItem = meta.mode === 'item';
     const entries = Object.entries(players);
     const maxP = meta.maxPlayers || 6;
+    const trackInfo = meta.trackId === 'random'
+      ? { name: '🎲 랜덤 서킷', tag: '빌리지 · 화산 용암 · 네온 시티 중 무작위 추첨!' }
+      : getTrackDef(meta.trackId);
 
     waitTitleEl.textContent = meta.title;
-    waitInfoEl.textContent = `${isItem ? '🎁 아이템전' : '🏎️ 스피드전'} · 빌리지 손가락 GP 3바퀴 · ${entries.length}/${maxP}명`;
-    if (waitRuleTagEl) {
-      waitRuleTagEl.textContent = isItem
-        ? '🎁 5종 아이템 + 정방향 가속패드 + 쿵쿵 몸싸움'
-        : '🏎️ 5연속 꼬불꼬불 헤어핀 + 쿵쿵 몸싸움 + 10초 리타이어';
-    }
+    waitInfoEl.textContent = `${isItem ? '🎁 아이템전' : '🏎️ 스피드전'} · ${trackInfo.name} · 3바퀴 · ${entries.length}/${maxP}명`;
+    if (waitTrackTagEl) waitTrackTagEl.textContent = `${trackInfo.name} (3바퀴)`;
+    if (waitRuleTagEl) waitRuleTagEl.textContent = `⚡ ${trackInfo.tag}`;
 
     waitSlotsEl.innerHTML = '';
     for (let i = 0; i < maxP; i++) {
@@ -1531,6 +993,10 @@ export function createRaceController(deps) {
     const entries = Object.entries(players);
     const now = getServerNow();
 
+    const resolvedTrackId = roomData.meta.trackId === 'random'
+      ? pickRandomTrackId()
+      : getTrackDef(roomData.meta.trackId).id;
+
     const tierOrder = KART_CATALOG.map(k => k.id);
     const avgTier = Math.round(
       entries.reduce((acc, [, p]) => acc + Math.max(0, tierOrder.indexOf(p.kartId || 'scrap_box')), 0) / Math.max(1, entries.length)
@@ -1546,7 +1012,6 @@ export function createRaceController(deps) {
     const botsToAdd = Math.max(0, 4 - grid.length);
     for (let i = 0; i < botsToAdd; i++) {
       const bp = BOT_PROFILES[i % BOT_PROFILES.length];
-      // 1등 에이스 AI는 유저보다 1티어 높거나 같은 카트, 나머지는 동급 카트로 치열한 경쟁!
       const botTier = Math.max(0, Math.min(tierOrder.length - 1, avgTier + (i === 0 ? 1 : 0)));
       grid.push({
         nick: bp.nick,
@@ -1568,6 +1033,7 @@ export function createRaceController(deps) {
       raceHits: null,
       raceBumps: null,
       game: {
+        trackId: resolvedTrackId,
         startAt,
         grid,
         firstFinishedAt: 0,
@@ -1582,8 +1048,10 @@ export function createRaceController(deps) {
     if (!g) return;
     const nick = getNickname();
     const isItem = roomData.meta?.mode === 'item';
+    const trackId = g.trackId || roomData.meta?.trackId || 'village_fingers';
 
-    modePill.textContent = isItem ? '🎁 아이템전' : '🏎️ 스피드전';
+    ensureTrackLoaded(trackId);
+    modePill.textContent = `${curTrack.def.shortName} · ${isItem ? '🎁 아이템' : '🏎️ 스피드'}`;
 
     if (g.startAt !== lastRaceStartAt) {
       lastRaceStartAt = g.startAt;
@@ -1595,7 +1063,7 @@ export function createRaceController(deps) {
       itemRouletteEndAt = 0;
       itemRoulettePending = '';
       spawnGridRacers();
-      itemBoxes.forEach(b => {
+      curTrack.itemBoxes.forEach(b => {
         b.respawnAt = 0;
         b.mesh.visible = isItem;
       });
@@ -1623,7 +1091,6 @@ export function createRaceController(deps) {
       r.spinTimer = st.spin ? 0.5 : 0;
     });
 
-    // 멀티플레이어 간 몸싸움(쿵!) 넉백 동기화
     const bumps = roomData.raceBumps || {};
     Object.entries(bumps).forEach(([bid, b]) => {
       if (seenBumpIds.has(bid)) return;
@@ -1642,21 +1109,21 @@ export function createRaceController(deps) {
       }
     });
 
-    if (isItem) {
+    if (isItem && curTrack) {
       const remoteBananas = roomData.raceBananas || {};
       for (const [bid, b] of activeBananas.entries()) {
         if (!remoteBananas[bid]) {
-          raceScene.remove(b.mesh);
+          b.scene.remove(b.mesh);
           activeBananas.delete(bid);
         }
       }
       Object.entries(remoteBananas).forEach(([bid, b]) => {
         if (activeBananas.has(bid)) return;
         const mesh = buildBananaMesh();
-        const by = typeof b.y === 'number' ? b.y : projectToTrack(b.x, b.z).y;
+        const by = typeof b.y === 'number' ? b.y : curTrack.projectToTrack(b.x, b.z).y;
         mesh.position.set(b.x, by, b.z);
-        raceScene.add(mesh);
-        activeBananas.set(bid, { mesh, x: b.x, y: by, z: b.z, owner: b.owner, createdAt: b.ts || 0 });
+        curTrack.scene.add(mesh);
+        activeBananas.set(bid, { scene: curTrack.scene, mesh, x: b.x, y: by, z: b.z, owner: b.owner, createdAt: b.ts || 0 });
       });
 
       const hits = roomData.raceHits || {};
@@ -1721,13 +1188,13 @@ export function createRaceController(deps) {
   }
 
   // =========================================================
-  // 9. 아이템 획득 / 사용 / 피격 & 단발 카메라 쿵 임펄스
+  // 9. 아이템 / 피격 / 카메라 쿵 임펄스
   // =========================================================
   function triggerCameraThump(nx, nz, power = 1.0) {
     const len = Math.hypot(nx, nz) || 1;
     camHitDirX = nx / len;
     camHitDirZ = nz / len;
-    camHitThump = Math.min(2.4, Math.max(camHitThump, power * 1.35));
+    camHitThump = Math.min(2.2, Math.max(camHitThump, power * 1.25));
   }
 
   function pickWeightedItem(rank, totalCount) {
@@ -1742,7 +1209,7 @@ export function createRaceController(deps) {
   }
 
   function applyHitToRacer(r, attackerNick, kindLabel) {
-    if (!r || r.finishedAt > 0) return;
+    if (!r || r.finishedAt > 0 || r.fallTimer > 0) return;
     if (r.shieldTimer > 0) {
       r.shieldTimer = 0;
       if (r.nick === getNickname()) {
@@ -1755,7 +1222,7 @@ export function createRaceController(deps) {
     r.speed *= 0.34;
     if (r.nick === getNickname()) {
       SFX.hit();
-      triggerCameraThump(Math.cos(r.angle), -Math.sin(r.angle), 1.5);
+      triggerCameraThump(Math.cos(r.angle), -Math.sin(r.angle), 1.4);
       showToast(`💥 ${attackerNick ? attackerNick + '의 ' : ''}${kindLabel}에 맞았습니다!`, 1700);
     }
   }
@@ -1770,7 +1237,7 @@ export function createRaceController(deps) {
   }
 
   function useItemForRacer(r) {
-    if (!r || !r.heldItem || r.finishedAt > 0) return;
+    if (!r || !r.heldItem || r.finishedAt > 0 || r.fallTimer > 0 || !curTrack) return;
     const isMe = r.nick === getNickname();
     const item = r.heldItem;
     r.heldItem = '';
@@ -1803,8 +1270,9 @@ export function createRaceController(deps) {
       if (target) {
         const mMesh = buildMissileMesh();
         mMesh.position.set(r.x + Math.sin(r.angle) * 10, r.y + 4.0, r.z + Math.cos(r.angle) * 10);
-        raceScene.add(mMesh);
+        curTrack.scene.add(mMesh);
         activeMissiles.push({
+          scene: curTrack.scene,
           mesh: mMesh,
           x: mMesh.position.x,
           y: mMesh.position.y,
@@ -1838,18 +1306,39 @@ export function createRaceController(deps) {
   }
 
   // =========================================================
-  // 10. 프로 고도화 AI (Stanley 최적 레코드라인 + 역방향 브레이킹 + 슬립스트림/추월/회피/자가복구)
+  // 10. 프로 고도화 AI (최적 레코드라인 + 브레이킹 + 지름길 판단 + 회피/복구)
   // =========================================================
   function computeBotInput(bot, myRacer, dt) {
-    const sCur = trackSamples[bot.sampleIdx];
+    if (!curTrack || bot.fallTimer > 0) return { steerAnalog: 0, accel: false, brake: false };
+    const { samples, boostPads, shortcuts } = curTrack;
+
+    // 이미 지름길 주행 중이면 지름길 중심선 정밀 추종!
+    if (bot.activeShortcut) {
+      const sc = bot.activeShortcut;
+      const along = (bot.x - sc.x1) * sc.dx + (bot.z - sc.z1) * sc.dz;
+      const targetAlong = Math.min(sc.length + 12, along + 28);
+      const tx = sc.x1 + sc.dx * targetAlong;
+      const tz = sc.z1 + sc.dz * targetAlong;
+      const desAng = Math.atan2(tx - bot.x, tz - bot.z);
+      let diff = desAng - bot.angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      return {
+        steerAnalog: Math.max(-1, Math.min(1, diff * 2.5)),
+        accel: true,
+        brake: false
+      };
+    }
+
+    const sCur = samples[bot.sampleIdx];
     const latCur = (bot.x - sCur.x) * sCur.nx + (bot.z - sCur.z) * sCur.nz;
 
-    // 1) 자가 복구 체크 (역주행하거나 벽에 밀려 멈춰있으면 즉시 복구)
+    // 자가 복구 체크
     const headingDot = Math.sin(bot.angle) * sCur.tx + Math.cos(bot.angle) * sCur.tz;
-    if (bot.speed < 0.22 && bot.spinTimer <= 0) {
+    if (bot.speed < 0.28 && bot.spinTimer <= 0) {
       bot.stuckTimer += dt;
-      if (bot.stuckTimer > 0.75) {
-        bot.recoverTimer = 0.55;
+      if (bot.stuckTimer > 0.72) {
+        bot.recoverTimer = 0.5;
         bot.stuckTimer = 0;
       }
     } else {
@@ -1858,11 +1347,8 @@ export function createRaceController(deps) {
 
     if (bot.recoverTimer > 0) {
       bot.recoverTimer = Math.max(0, bot.recoverTimer - dt);
-      const steerToCenter = latCur > 0 ? 1 : -1;
-      return { steerAnalog: steerToCenter, accel: false, brake: true };
+      return { steerAnalog: latCur > 0 ? 1 : -1, accel: false, brake: true };
     }
-
-    // 역주행 상태면 트랙 정방향으로 급선회 복귀
     if (headingDot < 0.15) {
       let dBack = sCur.angle - bot.angle;
       while (dBack > Math.PI) dBack -= Math.PI * 2;
@@ -1870,37 +1356,45 @@ export function createRaceController(deps) {
       return { steerAnalog: dBack >= 0 ? 1 : -1, accel: true, brake: false };
     }
 
-    // 2) 동적 회피/추월/슬립스트림/가속패드 오프셋 계산
+    // 에이스 AI(뒤처졌을 때) 가끔 하이리스크 지름길 진입 시도!
+    if (myRacer && bot.skill >= 0.99 && bot.progress < myRacer.progress - 0.04) {
+      for (const sc of shortcuts) {
+        const distToEntry = (sc.entryIdx - bot.sampleIdx + TRACK_SAMPLES) % TRACK_SAMPLES;
+        if (distToEntry >= 1 && distToEntry <= 10) {
+          const tx = sc.x1 + sc.dx * 16;
+          const tz = sc.z1 + sc.dz * 16;
+          const desAng = Math.atan2(tx - bot.x, tz - bot.z);
+          let diff = desAng - bot.angle;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          return { steerAnalog: Math.max(-1, Math.min(1, diff * 2.2)), accel: true, brake: false };
+        }
+      }
+    }
+
     let desiredAvoid = bot.laneBias * (1 - bot.linePrecision * 0.6);
-    const fx = Math.sin(bot.angle);
-    const fz = Math.cos(bot.angle);
+    const fx = Math.sin(bot.angle), fz = Math.cos(bot.angle);
     const isStraight = Math.abs(sCur.curv) < 0.0035;
 
-    // 가속 패드 사냥 (전방 65u 이내)
     for (const pad of boostPads) {
-      const dx = pad.x - bot.x;
-      const dz = pad.z - bot.z;
+      const dx = pad.x - bot.x, dz = pad.z - bot.z;
       const fwd = dx * fx + dz * fz;
-      if (fwd > 6 && fwd < 65 && Math.hypot(dx, dz) < 68) {
+      if (fwd > 6 && fwd < 68 && Math.hypot(dx, dz) < 72) {
         desiredAvoid = pad.lateral - sCur.optLane;
         break;
       }
     }
 
-    // 직선 슬립스트림 사냥 & 근접 추월 판단
     for (const other of racers.values()) {
-      if (other === bot) continue;
-      const dx = other.x - bot.x;
-      const dz = other.z - bot.z;
+      if (other === bot || other.fallTimer > 0) continue;
+      const dx = other.x - bot.x, dz = other.z - bot.z;
       const fwd = dx * fx + dz * fz;
-      if (fwd > 5 && fwd < 72) {
+      if (fwd > 5 && fwd < 75) {
         const otherLat = (other.x - sCur.x) * sCur.nx + (other.z - sCur.z) * sCur.nz;
-        if (isStraight && fwd > 26 && fwd < 72 && Math.abs(otherLat - latCur) < 12) {
-          // 직선 중거리: 앞차 뒤에 붙어 슬립스트림 확보!
+        if (isStraight && fwd > 28 && fwd < 75 && Math.abs(otherLat - latCur) < 12) {
           desiredAvoid = otherLat - sCur.optLane;
           break;
-        } else if (fwd <= 28 && Math.abs(otherLat - latCur) < 9.5) {
-          // 근접 추월: 도로 여유가 더 넓은 쪽으로 깔끔하게 빠짐
+        } else if (fwd <= 30 && Math.abs(otherLat - latCur) < 9.5) {
           const passLane = otherLat > 0 ? Math.max(-ROAD_HALF + 6, otherLat - 12) : Math.min(ROAD_HALF - 6, otherLat + 12);
           desiredAvoid = passLane - sCur.optLane;
           break;
@@ -1908,16 +1402,13 @@ export function createRaceController(deps) {
       }
     }
 
-    // 바나나 회피 (최우선)
     for (const b of activeBananas.values()) {
-      const dx = b.x - bot.x;
-      const dz = b.z - bot.z;
+      const dx = b.x - bot.x, dz = b.z - bot.z;
       const fwd = dx * fx + dz * fz;
-      if (fwd > 4 && fwd < 48) {
+      if (fwd > 4 && fwd < 50) {
         const bLat = (b.x - sCur.x) * sCur.nx + (b.z - sCur.z) * sCur.nz;
         if (Math.abs(bLat - latCur) < 7.5) {
-          const dodgeLane = bLat > 0 ? -ROAD_HALF + 7 : ROAD_HALF - 7;
-          desiredAvoid = dodgeLane - sCur.optLane;
+          desiredAvoid = (bLat > 0 ? -ROAD_HALF + 7 : ROAD_HALF - 7) - sCur.optLane;
           break;
         }
       }
@@ -1925,8 +1416,7 @@ export function createRaceController(deps) {
 
     bot.avoidOffset += (desiredAvoid - bot.avoidOffset) * (1 - Math.exp(-5.0 * dt));
 
-    // 3) Stanley Path Tracking + 곡률 피드포워드 (15바퀴 시뮬레이션 무충돌 검증 완료!)
-    const sLook = trackSamples[(bot.sampleIdx + 3) % TRACK_SAMPLES];
+    const sLook = samples[(bot.sampleIdx + 3) % TRACK_SAMPLES];
     const targetLane = Math.max(-ROAD_HALF + 5.5, Math.min(ROAD_HALF - 5.5, sLook.optLane * bot.linePrecision + bot.avoidOffset));
 
     let headErr = sLook.angle - bot.angle;
@@ -1939,7 +1429,6 @@ export function createRaceController(deps) {
 
     const steerAnalog = Math.max(-1, Math.min(1, headErr * 2.15 + ctAngle * 1.38 + ff * 0.65));
 
-    // 4) 역방향 브레이킹 엔벨로프 기반 정밀 속도 제어 + 공정한 박빙 러버밴딩
     let paceMult = bot.skill;
     if (myRacer && myRacer.finishedAt === 0 && bot.finishedAt === 0) {
       const gap = bot.progress - myRacer.progress;
@@ -1947,31 +1436,173 @@ export function createRaceController(deps) {
       else if (gap < -0.14) paceMult *= 1.06;
     }
 
-    const sSpd = trackSamples[(bot.sampleIdx + 2) % TRACK_SAMPLES];
+    const sSpd = samples[(bot.sampleIdx + 3) % TRACK_SAMPLES];
     const desiredSpeed = bot.kartData.maxSpeed * Math.min(paceMult, sSpd.targetSpeedRatio * (0.96 + bot.linePrecision * 0.06));
-    const needBrake = bot.speed > desiredSpeed + 0.09;
-    const accel = !needBrake;
-
-    return { steerAnalog, accel, brake: needBrake };
+    const needBrake = bot.speed > desiredSpeed + 0.12;
+    return { steerAnalog, accel: !needBrake, brake: needBrake };
   }
 
   // =========================================================
-  // 11. 4바퀴 정밀 벽 충돌(쿵쿵 넉백) · 카트 몸싸움(쿵쿵 넉백) · 랩/가속패드
+  // 11. 하이리스크 지름길 진입/점프/추락 리스폰 + 4바퀴 벽 충돌 + 몸싸움
   // =========================================================
-  function updateRacerTrackLogic(r, dt, nowSrv, raceStarted) {
+  function triggerShortcutFall(r, sc) {
+    r.fallTimer = 1.25;
+    r.fallVy = 3.0;
+    r.respawnIdx = sc.entryIdx;
+    r.activeShortcut = null;
+    r.airborne = false;
+    r.jumpFailed = false;
+    r.speed *= 0.35;
+    r.knockVx = 0;
+    r.knockVz = 0;
+    spawnImpactSparks(r.x, r.y + 1, r.z, false);
+    if (r.nick === getNickname()) {
+      SFX.fallSplash();
+      triggerCameraThump(0, 1, 1.5);
+      showToast(`💥 ${sc.hazardText || '지름길 추락!'} 코스로 복귀 중...`, 1450);
+    }
+  }
+
+  function updateShortcutAndTrack(r, dt, nowSrv, raceStarted) {
+    if (!curTrack) return null;
+    const { samples, shortcuts, boostPads, isWallOpen, projectToTrack } = curTrack;
+
     if (r.wallHitCd > 0) r.wallHitCd = Math.max(0, r.wallHitCd - dt);
     if (r.bumpCd > 0) r.bumpCd = Math.max(0, r.bumpCd - dt);
+    if (r.padCooldown > 0) r.padCooldown = Math.max(0, r.padCooldown - dt);
 
+    // 0) 지름길 추락 & 드론 리스폰 진행 중
+    if (r.fallTimer > 0) {
+      r.fallTimer = Math.max(0, r.fallTimer - dt);
+      r.fallVy -= 48 * dt;
+      r.y += r.fallVy * dt;
+      r.spinVisualAngle += dt * 11;
+      if (r.fallTimer <= 0) {
+        // 안전하게 지름길 직전 메인 트랙 중앙으로 복귀!
+        const sp = samples[r.respawnIdx % TRACK_SAMPLES];
+        r.x = sp.x;
+        r.y = sp.y;
+        r.z = sp.z;
+        r.angle = sp.angle;
+        r.speed = r.kartData.maxSpeed * 0.42;
+        r.sampleIdx = sp.idx;
+        r.spinVisualAngle = 0;
+        r.knockVx = 0;
+        r.knockVz = 0;
+        r.airborne = false;
+      }
+      return null;
+    }
+
+    // 1) 지름길 진입 체크 (현재 메인 트랙 주행 중일 때)
+    if (!r.activeShortcut && raceStarted && r.finishedAt === 0) {
+      for (const sc of shortcuts) {
+        const along = (r.x - sc.x1) * sc.dx + (r.z - sc.z1) * sc.dz;
+        const lat = (r.x - sc.x1) * sc.nx + (r.z - sc.z1) * sc.nz;
+        const alignDot = Math.sin(r.angle) * sc.dx + Math.cos(r.angle) * sc.dz;
+        if (along >= -2 && along <= 26 && Math.abs(lat) <= sc.halfWidth + 2.8 && alignDot > 0.35) {
+          r.activeShortcut = sc;
+          r.jumpFailed = false;
+          if (sc.type === 'jump') {
+            const minSpd = r.kartData.maxSpeed * (sc.minSpeedRatio || 0.56);
+            if (r.speed < minSpd) {
+              r.jumpFailed = true; // 속도 부족! 점프 실패 예약
+            } else {
+              r.airborne = true;
+              r.speed = Math.max(r.speed, r.kartData.maxSpeed * 1.06);
+              if (r.nick === getNickname()) {
+                SFX.jumpWhoosh();
+                showToast(`🚀 ${sc.name} 점프!`, 1100);
+              }
+            }
+          } else if (r.nick === getNickname()) {
+            showToast(`⚠️ ${sc.name} 진입! 떨어지지 마세요!`, 1100);
+          }
+          break;
+        }
+      }
+    }
+
+    // 2) 지름길 주행 물리 (좁은 외나무다리 / 공중 점프 아크 / 추락 판정)
+    if (r.activeShortcut) {
+      const sc = r.activeShortcut;
+      const along = (r.x - sc.x1) * sc.dx + (r.z - sc.z1) * sc.dz;
+      const lat = (r.x - sc.x1) * sc.nx + (r.z - sc.z1) * sc.nz;
+      const u = along / sc.length;
+
+      // 뒤로 빠져나간 경우 취소
+      if (along < -8) {
+        r.activeShortcut = null;
+        r.airborne = false;
+        r.jumpFailed = false;
+      } else if (along >= sc.length - 4) {
+        // ★ 지름길 완주 성공! 하이리턴 보너스!
+        r.activeShortcut = null;
+        r.airborne = false;
+        r.jumpFailed = false;
+        r.sampleIdx = sc.exitIdx;
+        r.padBoostTimer = Math.max(r.padBoostTimer, 1.25);
+
+        // 지름길로 건너뛴 체크포인트 구간 보정 (랩 카운트 절대 누락 방지!)
+        const tEntry = sc.entryIdx / TRACK_SAMPLES;
+        const tExit = sc.exitIdx / TRACK_SAMPLES;
+        if (tEntry <= 0.65 && tExit >= 0.35) r.passedS2 = true;
+        if (r.passedS2 && tExit >= 0.65) r.passedS3 = true;
+        r.lastT = tExit;
+        r.progress = r.lap + tExit;
+
+        if (r.nick === getNickname()) {
+          SFX.shortcutWin();
+          showToast(`⚡ ${sc.name} 돌파! +부스트!`, 1400);
+        }
+        return projectToTrack(r.x, r.z, sc.exitIdx);
+      } else {
+        // 지름길 내부 진행 중
+        if (sc.type === 'bridge') {
+          r.airborne = false;
+          r.y = sc.y1 + (sc.y2 - sc.y1) * u + Math.sin(u * Math.PI) * 2.4;
+          r.slopePitch = 0;
+          // ★ 하이리스크: 가드레일 없음! 좁은 폭 벗어나면 즉시 추락!
+          if (u > 0.05 && u < 0.94 && Math.abs(lat) > sc.halfWidth + 1.4) {
+            triggerShortcutFall(r, sc);
+            return null;
+          }
+        } else {
+          // 점프대 숏컷
+          if (r.jumpFailed && u > 0.24) {
+            // 속도 부족으로 점프 실패 추락!
+            triggerShortcutFall(r, sc);
+            return null;
+          }
+          if (u > 0.08 && u < 0.92 && Math.abs(lat) > sc.halfWidth + 2.4) {
+            // 점프 각도 삐끗해 옆으로 벗어남!
+            triggerShortcutFall(r, sc);
+            return null;
+          }
+          r.airborne = u > 0.18 && u < 0.80;
+          const arc = Math.sin(Math.max(0, Math.min(1, u)) * Math.PI) * (sc.jumpArc || 16);
+          r.y = sc.y1 + (sc.y2 - sc.y1) * u + arc;
+          r.slopePitch = -Math.cos(Math.max(0, Math.min(1, u)) * Math.PI) * 0.22;
+        }
+
+        // 지름길 진행 중에도 순위 progress가 부드럽게 앞서가도록 보간
+        const tInterp = (sc.entryIdx + (sc.exitIdx - sc.entryIdx) * Math.max(0, Math.min(1, u))) / TRACK_SAMPLES;
+        r.progress = r.lap + tInterp;
+        return null;
+      }
+    }
+
+    // 3) 메인 트랙 투영 & 높이/경사 추적
     const proj = projectToTrack(r.x, r.z, r.sampleIdx);
     r.sampleIdx = proj.sampleIdx;
-
-    // 3D 트랙 높이 & 경사 피치 추적
     r.y = proj.y;
+    r.airborne = false;
+
     const forwardDot = Math.sin(r.angle) * proj.s.tx + Math.cos(r.angle) * proj.s.tz;
     const targetSlopePitch = -Math.atan(proj.slope * Math.sign(forwardDot || 1));
     r.slopePitch += (targetSlopePitch - r.slopePitch) * (1 - Math.exp(-10 * Math.min(dt, 0.05)));
 
-    // ★ 4개 바퀴 정밀 외곽 벽 충돌 판정 (바퀴 끝단만 닿아도 쿵쿵 넉백 + 스파크!)
+    // ★ 4바퀴 정밀 외곽 벽 충돌 (지름길 입출구가 열려있는 쪽은 통과 허용!)
     const wallLimit = WALL_OUTER - 1.1;
     const wheels = getKartWheelWorldPoints(r.x, r.z, r.angle);
     let maxPen = 0;
@@ -1980,59 +1611,52 @@ export function createRaceController(deps) {
 
     for (const w of wheels) {
       const wLat = (w.x - proj.s.x) * proj.s.nx + (w.z - proj.s.z) * proj.s.nz;
+      const side = wLat >= 0 ? 1 : -1;
+      if (isWallOpen(proj.sampleIdx, side)) continue; // 지름길 게이트 개방!
       const pen = Math.abs(wLat) - wallLimit;
       if (pen > maxPen) {
         maxPen = pen;
         worstWheel = w;
-        wallSign = wLat >= 0 ? 1 : -1;
+        wallSign = side;
       }
     }
 
     if (maxPen > 0 && worstWheel) {
       const inX = -wallSign * proj.s.nx;
       const inZ = -wallSign * proj.s.nz;
-
-      // 바퀴가 벽을 절대 뚫지 않도록 깔끔히 안쪽으로 보정
       r.x += inX * (maxPen + 0.15);
       r.z += inZ * (maxPen + 0.15);
 
       const vx = Math.sin(r.angle) * r.speed + r.knockVx;
       const vz = Math.cos(r.angle) * r.speed + r.knockVz;
-      // 벽을 향해 파고든 법선 충돌 속도
       const impactVn = Math.max(0, -(vx * inX + vz * inZ));
 
       if (r.wallHitCd <= 0) {
         r.wallHitCd = 0.16;
-        // 쿵! 탄성 넉백 반발
-        const bounce = Math.max(0.58, Math.min(2.1, impactVn * 0.92 + 0.48));
+        const bounce = Math.max(0.75, Math.min(2.6, impactVn * 0.90 + 0.58));
         r.knockVx = inX * bounce;
         r.knockVz = inZ * bounce;
-        r.hitRoll = wallSign * Math.min(0.28, 0.14 + impactVn * 0.12);
+        r.hitRoll = wallSign * Math.min(0.28, 0.14 + impactVn * 0.10);
 
-        // 앞바퀴가 벽을 쳤으면 자연스럽게 트랙 안쪽으로 차머리 유도
         const steerKick = worstWheel.isFront ? 0.24 : 0.12;
         let angDiff = proj.s.angle - r.angle;
         while (angDiff > Math.PI) angDiff -= Math.PI * 2;
         while (angDiff < -Math.PI) angDiff += Math.PI * 2;
         r.angle += angDiff * steerKick;
 
-        // 충돌 각도에 비례한 속도 손실 (스치면 적게, 정면 충돌이면 크게)
-        r.speed *= Math.max(0.60, 0.90 - impactVn * 0.14);
-
-        // 바퀴 접촉 지점에 불꽃 스파크!
+        r.speed *= Math.max(0.60, 0.90 - impactVn * 0.11);
         spawnImpactSparks(worstWheel.x, r.y + 1.6, worstWheel.z, false);
 
         if (r.nick === getNickname()) {
-          SFX.thump(0.7 + impactVn * 0.65, 'wall');
-          triggerCameraThump(inX, inZ, 0.65 + impactVn * 0.55);
+          SFX.thump(0.7 + impactVn * 0.55, 'wall');
+          triggerCameraThump(inX, inZ, 0.6 + impactVn * 0.48);
         }
       } else {
         r.speed *= 0.94;
       }
     }
 
-    // 가속 패드 체크 (스피드전/아이템전 공용)
-    if (r.padCooldown > 0) r.padCooldown = Math.max(0, r.padCooldown - dt);
+    // 4) 가속 패드 체크
     if (raceStarted && r.padCooldown <= 0 && r.finishedAt === 0) {
       for (const pad of boostPads) {
         if (Math.hypot(r.x - pad.x, r.z - pad.z) < 12.0) {
@@ -2047,7 +1671,7 @@ export function createRaceController(deps) {
       }
     }
 
-    // 체크포인트 & 랩 카운트
+    // 5) 체크포인트 & 랩 카운트
     if (raceStarted && r.finishedAt === 0) {
       const t = proj.t;
       if (t > 0.35 && t < 0.65) r.passedS2 = true;
@@ -2074,22 +1698,17 @@ export function createRaceController(deps) {
       r.progress = r.lap + normT;
     }
 
-    // F1 슬립스트림 계산
+    // 6) F1 슬립스트림
     let drafting = false;
-    if (raceStarted && r.finishedAt === 0 && r.speed > 0.95 && r.spinTimer <= 0) {
-      const fx = Math.sin(r.angle);
-      const fz = Math.cos(r.angle);
+    if (raceStarted && r.finishedAt === 0 && r.speed > 1.25 && r.spinTimer <= 0) {
+      const fx = Math.sin(r.angle), fz = Math.cos(r.angle);
       for (const other of racers.values()) {
-        if (other === r) continue;
-        const dx = other.x - r.x;
-        const dz = other.z - r.z;
+        if (other === r || other.fallTimer > 0) continue;
+        const dx = other.x - r.x, dz = other.z - r.z;
         const fwdDist = dx * fx + dz * fz;
-        if (fwdDist > 12 && fwdDist < 84) {
+        if (fwdDist > 12 && fwdDist < 88) {
           const latDist = Math.abs(dx * fz - dz * fx);
-          if (latDist < 10.0) {
-            drafting = true;
-            break;
-          }
+          if (latDist < 10.0) { drafting = true; break; }
         }
       }
     }
@@ -2099,16 +1718,16 @@ export function createRaceController(deps) {
     return proj;
   }
 
-  // ★ 카트 대 카트 바퀴/차체 쿵쿵 몸싸움 넉백!
   function resolveKartToKartCollisions(myRacer, nowSrv) {
     const arr = Array.from(racers.values());
-    const minDist = 11.4; // 0.50x 카트 바퀴 외곽 포함 정확한 충돌 거리
+    const minDist = 11.4;
     const nick = getNickname();
 
     for (let i = 0; i < arr.length; i++) {
       for (let j = i + 1; j < arr.length; j++) {
         const a = arr[i];
         const b = arr[j];
+        if (a.fallTimer > 0 || b.fallTimer > 0 || Math.abs(a.y - b.y) > 8) continue;
         const dx = a.x - b.x;
         const dz = a.z - b.z;
         const dist = Math.hypot(dx, dz);
@@ -2133,44 +1752,39 @@ export function createRaceController(deps) {
             const vbz = Math.cos(b.angle) * b.speed + b.knockVz;
             const relVn = Math.abs((vax - vbx) * nx + (vaz - vbz) * nz);
 
-            // 묵직하고 시원한 쿵! 탄성 넉백 임펄스
-            const baseImpulse = Math.max(0.75, Math.min(2.4, relVn * 0.95 + 0.68));
+            const baseImpulse = Math.max(0.95, Math.min(2.8, relVn * 0.90 + 0.85));
             const impA = baseImpulse * shareA * 2.0;
             const impB = baseImpulse * shareB * 2.0;
 
             if (a === myRacer || a.isBot) {
               a.knockVx += nx * impA;
               a.knockVz += nz * impA;
-              a.hitRoll = (nx >= 0 ? 1 : -1) * Math.min(0.28, 0.14 + impA * 0.10);
+              a.hitRoll = (nx >= 0 ? 1 : -1) * Math.min(0.28, 0.14 + impA * 0.09);
               a.speed *= 0.91;
               a.bumpCd = 0.18;
             }
             if (b === myRacer || b.isBot) {
               b.knockVx -= nx * impB;
               b.knockVz -= nz * impB;
-              b.hitRoll = (nx >= 0 ? -1 : 1) * Math.min(0.28, 0.14 + impB * 0.10);
+              b.hitRoll = (nx >= 0 ? -1 : 1) * Math.min(0.28, 0.14 + impB * 0.09);
               b.speed *= 0.91;
               b.bumpCd = 0.18;
             }
 
-            // 접촉점 스파크!
             spawnImpactSparks((a.x + b.x) * 0.5, (a.y + b.y) * 0.5 + 2.4, (a.z + b.z) * 0.5, true);
 
             if (a === myRacer || b === myRacer) {
-              SFX.thump(baseImpulse, 'kart');
+              SFX.thump(baseImpulse * 0.85, 'kart');
               const sign = a === myRacer ? 1 : -1;
-              triggerCameraThump(nx * sign, nz * sign, baseImpulse * 0.85);
+              triggerCameraThump(nx * sign, nz * sign, baseImpulse * 0.72);
 
-              // 상대가 다른 사람 유저면 서버로 넉백 임펄스 전달!
               const other = a === myRacer ? b : a;
               if (!other.isBot && currentRoomId) {
-                const kx = Number((-nx * sign * impB).toFixed(2));
-                const kz = Number((-nz * sign * impB).toFixed(2));
                 push(ref(db, `game2/raceRooms/${currentRoomId}/raceBumps`), {
                   from: nick,
                   target: other.nick,
-                  kx,
-                  kz,
+                  kx: Number((-nx * sign * impB).toFixed(2)),
+                  kz: Number((-nz * sign * impB).toFixed(2)),
                   ts: nowSrv
                 }).catch(() => {});
               }
@@ -2182,6 +1796,8 @@ export function createRaceController(deps) {
   }
 
   function drawMinimap() {
+    if (!curTrack) return;
+    const { samples, shortcuts, bounds } = curTrack;
     const ctx = minimapCtx;
     const W = minimapCanvas.width;
     const H = minimapCanvas.height;
@@ -2191,37 +1807,49 @@ export function createRaceController(deps) {
     ctx.fillRect(0, 0, W, H);
 
     const pad = 10;
-    const spanX = Math.max(1, maxTX - minTX);
-    const spanZ = Math.max(1, maxTZ - minTZ);
+    const spanX = Math.max(1, bounds.maxTX - bounds.minTX);
+    const spanZ = Math.max(1, bounds.maxTZ - bounds.minTZ);
     const scale = Math.min((W - pad * 2) / spanX, (H - pad * 2) / spanZ);
     const ox = (W - spanX * scale) * 0.5;
     const oz = (H - spanZ * scale) * 0.5;
 
-    const toMX = x => ox + (x - minTX) * scale;
-    const toMZ = z => oz + (z - minTZ) * scale;
+    const toMX = x => ox + (x - bounds.minTX) * scale;
+    const toMZ = z => oz + (z - bounds.minTZ) * scale;
 
+    // 메인 서킷
     ctx.beginPath();
-    trackSamples.forEach((s, idx) => {
-      const mx = toMX(s.x);
-      const mz = toMZ(s.z);
+    samples.forEach((s, idx) => {
+      const mx = toMX(s.x), mz = toMZ(s.z);
       if (idx === 0) ctx.moveTo(mx, mz);
       else ctx.lineTo(mx, mz);
     });
     ctx.closePath();
     ctx.strokeStyle = 'rgba(226, 232, 240, 0.78)';
-    ctx.lineWidth = 4.5;
+    ctx.lineWidth = 4.2;
     ctx.stroke();
 
-    const s0 = trackSamples[0];
+    // 하이리스크 지름길 (노랑/시안 점선으로 미니맵에 표시!)
+    ctx.save();
+    ctx.setLineDash([3, 3]);
+    ctx.lineWidth = 2.6;
+    shortcuts.forEach(sc => {
+      ctx.strokeStyle = sc.type === 'jump' ? '#38bdf8' : '#fde047';
+      ctx.beginPath();
+      ctx.moveTo(toMX(sc.x1), toMZ(sc.z1));
+      ctx.lineTo(toMX(sc.x2), toMZ(sc.z2));
+      ctx.stroke();
+    });
+    ctx.restore();
+
+    const s0 = samples[0];
     ctx.fillStyle = '#ef4444';
     ctx.fillRect(toMX(s0.x) - 3, toMZ(s0.z) - 3, 6, 6);
 
     const myNick = getNickname();
     racers.forEach(r => {
-      const mx = toMX(r.x);
-      const mz = toMZ(r.z);
+      const mx = toMX(r.x), mz = toMZ(r.z);
       ctx.beginPath();
-      ctx.arc(mx, mz, r.nick === myNick ? 4.4 : 3.1, 0, Math.PI * 2);
+      ctx.arc(mx, mz, r.nick === myNick ? 4.4 : 3.0, 0, Math.PI * 2);
       ctx.fillStyle = r.nick === myNick ? '#fde047' : (r.isBot ? '#38bdf8' : '#fb7185');
       ctx.fill();
       ctx.strokeStyle = '#0f172a';
@@ -2234,7 +1862,7 @@ export function createRaceController(deps) {
   // 12. 매 프레임 60fps 메인 레이스 틱
   // =========================================================
   function tick(dt, timeSec) {
-    if (activeView !== 'playing' || !roomData?.game) return;
+    if (activeView !== 'playing' || !roomData?.game || !curTrack) return;
     const safeDt = Math.min(dt, 0.05);
     const g = roomData.game;
     const nowSrv = getServerNow();
@@ -2244,10 +1872,12 @@ export function createRaceController(deps) {
     const isItem = roomData.meta?.mode === 'item';
     const myRacer = racers.get(nick);
 
-    // ★ 부스트 패드 화살표 정방향(앞쪽!) 스크롤 애니메이션 + 풍차 회전
-    sharedBoostTex.offset.y = (sharedBoostTex.offset.y + safeDt * 1.9) % 1;
-    if (raceScene.userData.windmill) {
-      raceScene.userData.windmill.rotation.z -= safeDt * 0.9;
+    // 정방향 부스트패드 & 지름길 데크 텍스처 스크롤 + 빌리지 풍차 회전
+    curTrack.animatedTextures.forEach(tex => {
+      tex.offset.y = (tex.offset.y + safeDt * 2.1) % 1;
+    });
+    if (curTrack.windmillHub) {
+      curTrack.windmillHub.rotation.z -= safeDt * 0.9;
     }
 
     if (toastEl.style.display !== 'none' && toastHideAt > 0 && nowPerf > toastHideAt) {
@@ -2284,7 +1914,7 @@ export function createRaceController(deps) {
       timerPill.textContent = `⏱ ${String(mins).padStart(2, '0')}:${secs}`;
     }
 
-    // 1.5) 1등 골인 후 10초 리타이어 카운트다운 배너
+    // 1.5) 1등 골인 후 10초 리타이어 배너
     if (g.firstFinishedAt > 0) {
       const remMs = Math.max(0, RETIRE_COUNTDOWN_MS - (nowSrv - g.firstFinishedAt));
       const remSecInt = Math.ceil(remMs / 1000);
@@ -2300,9 +1930,7 @@ export function createRaceController(deps) {
 
       if (remSecInt !== lastRetireSecBeep && remSecInt > 0 && remSecInt <= 10) {
         lastRetireSecBeep = remSecInt;
-        if (!myRacer || myRacer.finishedAt <= 0) {
-          SFX.retireTick(remSecInt <= 5);
-        }
+        if (!myRacer || myRacer.finishedAt <= 0) SFX.retireTick(remSecInt <= 5);
       }
     } else {
       retireBannerEl.style.display = 'none';
@@ -2322,7 +1950,7 @@ export function createRaceController(deps) {
       }
     }
 
-    // 3) 레이서 물리 & 고도화 AI 업데이트
+    // 3) 레이서 물리 & 고도화 AI & 지름길 업데이트
     let myProj = null;
     racers.forEach(r => {
       if (r.turboTimer > 0) r.turboTimer = Math.max(0, r.turboTimer - safeDt);
@@ -2332,28 +1960,34 @@ export function createRaceController(deps) {
       if (r.spinTimer > 0) {
         r.spinTimer = Math.max(0, r.spinTimer - safeDt);
         r.spinVisualAngle += safeDt * 16;
-      } else {
+      } else if (r.fallTimer <= 0) {
         r.spinVisualAngle = 0;
       }
 
       if (r === myRacer) {
         if (raceStarted) {
-          const curProj = projectToTrack(r.x, r.z, r.sampleIdx);
-          const inp = r.finishedAt > 0 ? computeBotInput(r, null, safeDt) : raceInput;
-          stepKartPhysics(r, r.kartData, inp, safeDt, { surface: curProj.surface, slope: curProj.slope });
-          myProj = updateRacerTrackLogic(r, safeDt, nowSrv, true);
+          if (r.fallTimer <= 0) {
+            const surface = r.activeShortcut ? 'asphalt' : curTrack.projectToTrack(r.x, r.z, r.sampleIdx).surface;
+            const slope = r.activeShortcut ? 0 : curTrack.samples[r.sampleIdx].slope;
+            const inp = r.finishedAt > 0 ? computeBotInput(r, null, safeDt) : raceInput;
+            stepKartPhysics(r, r.kartData, inp, safeDt, { surface, slope, airborne: r.airborne });
+          }
+          myProj = updateShortcutAndTrack(r, safeDt, nowSrv, true);
         } else {
-          myProj = projectToTrack(r.x, r.z, r.sampleIdx);
+          myProj = curTrack.projectToTrack(r.x, r.z, r.sampleIdx);
           r.y = myProj.y;
         }
       } else if (r.isBot && isHost) {
         if (raceStarted) {
-          const curProj = projectToTrack(r.x, r.z, r.sampleIdx);
-          const botInp = computeBotInput(r, myRacer, safeDt);
-          stepKartPhysics(r, r.kartData, botInp, safeDt, { surface: curProj.surface, slope: curProj.slope });
-          updateRacerTrackLogic(r, safeDt, nowSrv, true);
+          if (r.fallTimer <= 0) {
+            const surface = r.activeShortcut ? 'asphalt' : curTrack.projectToTrack(r.x, r.z, r.sampleIdx).surface;
+            const slope = r.activeShortcut ? 0 : curTrack.samples[r.sampleIdx].slope;
+            const botInp = computeBotInput(r, myRacer, safeDt);
+            stepKartPhysics(r, r.kartData, botInp, safeDt, { surface, slope, airborne: r.airborne });
+          }
+          updateShortcutAndTrack(r, safeDt, nowSrv, true);
 
-          if (isItem && r.heldItem && r.finishedAt === 0) {
+          if (isItem && r.heldItem && r.finishedAt === 0 && r.fallTimer <= 0) {
             r.botItemDelay -= safeDt;
             if (r.botItemDelay <= 0) {
               useItemForRacer(r);
@@ -2379,7 +2013,7 @@ export function createRaceController(deps) {
 
     // 4) 아이템 박스 / 바나나 / 미사일
     if (isItem) {
-      itemBoxes.forEach(box => {
+      curTrack.itemBoxes.forEach(box => {
         if (box.respawnAt > 0 && nowPerf >= box.respawnAt) {
           box.respawnAt = 0;
           box.mesh.visible = true;
@@ -2390,7 +2024,7 @@ export function createRaceController(deps) {
 
         racers.forEach(r => {
           if (r !== myRacer && !(r.isBot && isHost)) return;
-          if (!box.mesh.visible || r.finishedAt > 0) return;
+          if (!box.mesh.visible || r.finishedAt > 0 || r.fallTimer > 0) return;
           if (Math.hypot(r.x - box.x, r.z - box.z) < 10.5) {
             box.mesh.visible = false;
             box.respawnAt = nowPerf + 4000;
@@ -2413,10 +2047,10 @@ export function createRaceController(deps) {
 
       for (const [bid, b] of activeBananas.entries()) {
         b.mesh.rotation.y += safeDt * 2;
-        if (myRacer && myRacer.finishedAt === 0 && (nowSrv - b.createdAt > 700 || b.owner !== nick)) {
+        if (myRacer && myRacer.finishedAt === 0 && myRacer.fallTimer <= 0 && (nowSrv - b.createdAt > 700 || b.owner !== nick)) {
           if (Math.hypot(myRacer.x - b.x, myRacer.z - b.z) < 8.5) {
             applyHitToRacer(myRacer, b.owner === nick ? '' : b.owner, '바나나');
-            raceScene.remove(b.mesh);
+            b.scene.remove(b.mesh);
             activeBananas.delete(bid);
             if (currentRoomId) remove(ref(db, `game2/raceRooms/${currentRoomId}/raceBananas/${bid}`)).catch(() => {});
             continue;
@@ -2424,11 +2058,11 @@ export function createRaceController(deps) {
         }
         if (isHost) {
           for (const r of racers.values()) {
-            if (!r.isBot || r.finishedAt > 0) continue;
+            if (!r.isBot || r.finishedAt > 0 || r.fallTimer > 0) continue;
             if (nowSrv - b.createdAt <= 700 && b.owner === r.nick) continue;
             if (Math.hypot(r.x - b.x, r.z - b.z) < 8.5) {
               applyHitToRacer(r, b.owner, '바나나');
-              raceScene.remove(b.mesh);
+              b.scene.remove(b.mesh);
               activeBananas.delete(bid);
               if (currentRoomId) remove(ref(db, `game2/raceRooms/${currentRoomId}/raceBananas/${bid}`)).catch(() => {});
               break;
@@ -2442,7 +2076,7 @@ export function createRaceController(deps) {
         m.life -= safeDt;
         const target = racers.get(m.targetNick);
         if (!target || m.life <= 0) {
-          raceScene.remove(m.mesh);
+          m.scene.remove(m.mesh);
           activeMissiles.splice(i, 1);
           continue;
         }
@@ -2450,7 +2084,7 @@ export function createRaceController(deps) {
         const dy = (target.y + 4.0) - m.y;
         const dz = target.z - m.z;
         const dist = Math.hypot(dx, dz) || 1;
-        const speed = 235 * safeDt;
+        const speed = 290 * safeDt;
         m.x += (dx / dist) * speed;
         m.y += dy * Math.min(1, safeDt * 8);
         m.z += (dz / dist) * speed;
@@ -2470,7 +2104,7 @@ export function createRaceController(deps) {
             }).catch(() => {});
           }
           spawnImpactSparks(m.x, m.y + 1.5, m.z, true);
-          raceScene.remove(m.mesh);
+          m.scene.remove(m.mesh);
           activeMissiles.splice(i, 1);
         }
       }
@@ -2478,13 +2112,13 @@ export function createRaceController(deps) {
 
     // 5) 3D 카트 트랜스폼 + 파티클 + 자석 빔
     particleTimer += safeDt;
-    const emitPuff = particleTimer >= 0.065;
+    const emitPuff = particleTimer >= 0.055;
     if (emitPuff) particleTimer = 0;
 
     racers.forEach(r => {
       r.mesh.position.set(r.x, r.y, r.z);
       r.mesh.rotation.y = r.angle + r.spinVisualAngle;
-      r.mesh.rotation.z = r.bodyRoll;
+      r.mesh.rotation.z = r.bodyRoll + (r.fallTimer > 0 ? r.spinVisualAngle * 0.5 : 0);
       r.mesh.rotation.x = r.bodyPitch + r.slopePitch;
       r.shieldBubble.visible = r.shieldTimer > 0;
       if (r.shieldBubble.visible) r.shieldBubble.rotation.y += safeDt * 3;
@@ -2500,10 +2134,10 @@ export function createRaceController(deps) {
       }
 
       const boostOn = r.turboTimer > 0 || r.padBoostTimer > 0;
-      if (emitPuff && (boostOn || r.scrubIntensity > 0.36 || r.slipstream > 0.45)) {
+      if (emitPuff && r.fallTimer <= 0 && (boostOn || r.scrubIntensity > 0.36 || r.slipstream > 0.45 || r.airborne)) {
         const px = r.x - Math.sin(r.angle) * 7.6 + (Math.random() - 0.5) * 1.4;
         const pz = r.z - Math.cos(r.angle) * 7.6 + (Math.random() - 0.5) * 1.4;
-        const pCol = r.turboTimer > 0 ? '#f97316' : (r.padBoostTimer > 0 ? '#22d3ee' : (r.slipstream > 0.45 ? '#38bdf8' : '#cbd5e1'));
+        const pCol = r.turboTimer > 0 ? '#f97316' : (r.padBoostTimer > 0 || r.airborne ? '#22d3ee' : (r.slipstream > 0.45 ? '#38bdf8' : '#cbd5e1'));
         spawnRaceParticle(px, r.y + 2.4, pz, pCol, boostOn ? 1.15 : 0.78);
       }
     });
@@ -2529,7 +2163,7 @@ export function createRaceController(deps) {
       p.mesh.scale.addScalar(safeDt * 0.8);
       p.mesh.material.opacity = Math.max(0, (p.life / p.maxLife) * 0.8);
       if (p.life <= 0) {
-        raceScene.remove(p.mesh);
+        p.scene.remove(p.mesh);
         p.mesh.material.dispose();
         raceParticles.splice(i, 1);
       }
@@ -2579,7 +2213,7 @@ export function createRaceController(deps) {
       }
     }
 
-    // 7) 내 HUD + PC/모바일 최적화 광시야 무진동 앵커 카메라
+    // 7) 내 HUD + 100km/h+ 스피드라인 + 저중심 고속 무진동 앵커 카메라
     if (myRacer) {
       const ranked = getSortedRankList();
       const myRank = ranked.findIndex(r => r.nick === nick) + 1;
@@ -2587,74 +2221,78 @@ export function createRaceController(deps) {
       lapPill.textContent = `🏁 LAP ${shownLap}/${TOTAL_LAPS}`;
       rankPill.textContent = `${myRank === 1 ? '🥇' : (myRank === 2 ? '🥈' : (myRank === 3 ? '🥉' : '🏎️'))} ${myRank}/${ranked.length}위`;
 
-      const kmh = Math.round(Math.abs(myRacer.speed) * 55);
-      const maxKmh = Math.round(myRacer.kartData.maxSpeed * 55);
+      const kmh = Math.round(Math.abs(myRacer.speed) * SPEED_TO_KMH);
+      const maxKmh = Math.round(myRacer.kartData.maxSpeed * SPEED_TO_KMH);
       speedNumEl.textContent = String(kmh).padStart(3, '0');
       speedBarEl.style.width = `${Math.min(100, (kmh / Math.max(1, maxKmh)) * 100)}%`;
 
-      const anyBoost = myRacer.turboTimer > 0 || myRacer.padBoostTimer > 0;
+      const anyBoost = myRacer.turboTimer > 0 || myRacer.padBoostTimer > 0 || myRacer.airborne;
       const showSlip = myRacer.slipstream > 0.25 && myRacer.finishedAt === 0;
       slipBadgeEl.style.display = showSlip ? 'block' : 'none';
       slipVignette.style.opacity = anyBoost
-        ? '0.78'
-        : (showSlip ? String((myRacer.slipstream * 0.6).toFixed(2)) : '0');
+        ? '0.82'
+        : (showSlip ? String((myRacer.slipstream * 0.62).toFixed(2)) : '0');
 
-      if (myProj && raceStarted && myRacer.finishedAt === 0 && myRacer.speed > 0.35) {
+      // 2D 라디얼 스피드라인 렌더링!
+      drawSpeedLines(raceStarted && myRacer.fallTimer <= 0 ? kmh : 0, anyBoost, myRacer.slipstream, safeDt);
+
+      if (myProj && !myRacer.activeShortcut && raceStarted && myRacer.finishedAt === 0 && myRacer.fallTimer <= 0 && myRacer.speed > 0.45) {
         const dot = Math.sin(myRacer.angle) * myProj.s.tx + Math.cos(myRacer.angle) * myProj.s.tz;
         wrongWayEl.style.display = dot < -0.35 ? 'block' : 'none';
       } else {
         wrongWayEl.style.display = 'none';
       }
 
-      const speedNorm = Math.min(1.2, Math.abs(myRacer.speed) / Math.max(0.5, myRacer.kartData.maxSpeed));
-      updateEngineAudio(speedNorm, anyBoost, myRacer.slipstream, raceStarted && myRacer.finishedAt === 0);
+      const speedNorm = Math.min(1.3, Math.abs(myRacer.speed) / Math.max(0.5, myRacer.kartData.maxSpeed));
+      updateEngineAudio(kmh, speedNorm, anyBoost, myRacer.slipstream, raceStarted && myRacer.finishedAt === 0 && myRacer.fallTimer <= 0);
 
+      // 강력한 동적 FOV 서지 (100km/h+ 속도감 극대화!)
       const isPortrait = raceCamera.aspect < 0.9;
       const baseFov = computeRaceFov(raceCamera.aspect);
-      const targetFov = baseFov + speedNorm * 4.0 + (anyBoost ? 5.5 : 0) + myRacer.slipstream * 3.0;
-      const nextFov = raceCamera.fov + (targetFov - raceCamera.fov) * (1 - Math.exp(-5 * safeDt));
+      const targetFov = baseFov + speedNorm * 8.0 + (anyBoost ? 9.5 : 0) + myRacer.slipstream * 4.5;
+      const nextFov = raceCamera.fov + (targetFov - raceCamera.fov) * (1 - Math.exp(-5.5 * safeDt));
       if (Math.abs(nextFov - raceCamera.fov) > 0.08) {
         raceCamera.fov = nextFov;
         raceCamera.updateProjectionMatrix();
       }
 
-      // ★ 무진동 앵커 카메라 + PC/모바일 세로 시야 분리 (모바일에서도 다음 손가락 유턴이 훤히 보임!)
+      // ★ 저중심 고속 무진동 앵커 카메라 (노면이 눈앞으로 확 빨려들어오면서 전방 코너도 훤히 보임!)
       let dYaw = myRacer.angle - camYaw;
       while (dYaw > Math.PI) dYaw -= Math.PI * 2;
       while (dYaw < -Math.PI) dYaw += Math.PI * 2;
-      camYaw += dYaw * (1 - Math.exp(-7.8 * safeDt));
+      camYaw += dYaw * (1 - Math.exp(-8.2 * safeDt));
 
-      const targetDist = (isPortrait ? 48 : 38) + speedNorm * 4.5 + (anyBoost ? 3.2 : 0);
-      camDist += (targetDist - camDist) * (1 - Math.exp(-4.8 * safeDt));
+      const targetDist = (isPortrait ? 40 : 31) + speedNorm * 4.2 + (anyBoost ? 4.0 : 0);
+      camDist += (targetDist - camDist) * (1 - Math.exp(-5.0 * safeDt));
 
-      const targetHeight = (isPortrait ? 36 : 25) + (anyBoost ? -1.0 : 0);
-      camHeight += (targetHeight - camHeight) * (1 - Math.exp(-4.8 * safeDt));
+      const targetHeight = (isPortrait ? 28 : 18.5) + (anyBoost ? -1.4 : 0);
+      camHeight += (targetHeight - camHeight) * (1 - Math.exp(-5.0 * safeDt));
 
-      // 단발 쿵! 충격 감쇠 (떨림이 아니라 깨끗한 단발 타격감)
       camHitThump *= Math.exp(-16 * safeDt);
       if (camHitThump < 0.01) camHitThump = 0;
 
-      const lookAhead = isPortrait ? 38 : 34;
-      const lookY = isPortrait ? 2.0 : 3.5;
+      const lookAhead = isPortrait ? 42 : 40;
+      const lookY = isPortrait ? 2.5 : 4.2;
+      const anchorY = myRacer.fallTimer > 0 ? Math.max(-2, myRacer.y) : myRacer.y;
 
       raceCamera.position.set(
         myRacer.x - Math.sin(camYaw) * camDist + camHitDirX * camHitThump,
-        myRacer.y + camHeight + camHitThump * 0.45,
+        anchorY + camHeight + camHitThump * 0.45,
         myRacer.z - Math.cos(camYaw) * camDist + camHitDirZ * camHitThump
       );
       raceCamera.lookAt(
         myRacer.x + Math.sin(camYaw) * lookAhead,
-        myRacer.y + lookY,
+        anchorY + lookY,
         myRacer.z + Math.cos(camYaw) * lookAhead
       );
     }
 
     drawMinimap();
-    renderer.render(raceScene, raceCamera);
+    renderer.render(curTrack.scene, raceCamera);
   }
 
   // =========================================================
-  // 13. 최종 결과 & 코인 정산 (리타이어 표시)
+  // 13. 최종 결과 & 코인 정산
   // =========================================================
   function formatRaceTime(ms, retired) {
     if (retired || !ms || ms <= 0) return '<span class="res-retire-badge">RETIRE</span>';
@@ -2669,8 +2307,9 @@ export function createRaceController(deps) {
     const meta = roomData.meta || {};
     const results = roomData.game?.results || [];
     const isItem = meta.mode === 'item';
+    const trackDef = getTrackDef(roomData.game?.trackId || meta.trackId);
 
-    resultTitleEl.textContent = isItem ? '🎁 빌리지 손가락 아이템전 결과' : '🏎️ 빌리지 손가락 스피드전 결과';
+    resultTitleEl.textContent = `${trackDef.name} ${isItem ? '아이템전' : '스피드전'} 결과`;
     resultListEl.innerHTML = '';
 
     results.forEach(row => {
@@ -2758,7 +2397,10 @@ export function createRaceController(deps) {
     raceCamera.aspect = aspect;
     raceCamera.fov = computeRaceFov(aspect);
     raceCamera.updateProjectionMatrix();
+    speedLinesCanvas.width = w;
+    speedLinesCanvas.height = h;
   }
+  handleResize(window.innerWidth || 1, window.innerHeight || 1);
 
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));

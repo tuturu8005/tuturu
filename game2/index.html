@@ -311,16 +311,22 @@
     <div class="quiz-shell">
       <div class="quiz-header race-header">
         <button id="btn-race-back-lobby" class="q-back-btn">← 마이룸</button>
-        <h2>🏘️ 빌리지 손가락 GP</h2>
+        <h2>🏁 TUTURU 그랑프리 레이스</h2>
         <div class="q-header-spacer"></div>
       </div>
 
       <div class="create-room-bar">
         <input type="text" id="input-race-room-title" placeholder="방 제목 (비우면 자동 생성)" maxlength="22" autocomplete="off">
-        <div class="create-room-actions">
+        <div class="create-room-actions race-create-grid">
+          <select id="select-race-track">
+            <option value="village_fingers" selected>🏘️ 빌리지 손가락 GP</option>
+            <option value="volcano_canyon">🌋 화산 용암 협곡 GP</option>
+            <option value="neon_city">🌃 네온 시티 하이웨이 GP</option>
+            <option value="random">🎲 랜덤 서킷</option>
+          </select>
           <select id="select-race-mode">
-            <option value="speed" selected>🏎️ 스피드전 (F1 정통)</option>
-            <option value="item">🎁 아이템전 (5종 아이템)</option>
+            <option value="speed" selected>🏎️ 스피드전</option>
+            <option value="item">🎁 아이템전</option>
           </select>
           <button id="btn-race-create-room">+ 방 만들기</button>
         </div>
@@ -349,7 +355,7 @@
 
       <div class="wait-footer">
         <div class="wait-mode-tags">
-          <span>🏘️ 빌리지 손가락 GP (3바퀴)</span>
+          <span id="race-wait-track-tag">🏘️ 빌리지 손가락 GP (3바퀴)</span>
           <span id="race-wait-rule-tag">🏎️ F1 정통 주행 (코너 감속 · 슬립스트림)</span>
         </div>
         <div class="wait-btn-row">
@@ -362,6 +368,9 @@
 
   <!-- 8.7 3D 빌리지 서킷 인게임 레이스 HUD -->
   <div id="race-stage-layer" class="ui-layer pointer-none">
+    <!-- 100km/h+ 라디얼 스피드라인 오버레이 -->
+    <canvas id="race-speedlines"></canvas>
+
     <!-- 슬립스트림 / 터보 화면 가장자리 속도감 비네트 -->
     <div id="race-slip-vignette"></div>
 
