@@ -254,73 +254,63 @@ export function buildIndoorEnvMap(renderer) {
   return envRT.texture;
 }
 
-export function loadTexturesAsync(renderer, onProgress) {
-  const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy() || 4, 8);
-  const loader = new THREE.TextureLoader();
+const CORE_TEX_SPECS = [
+  ["seoulSkylineMap", "seoul_view.jpg",        1,   1,   true,  false],
+  ["carpetMap",       "carpet_real.jpg",       2.6, 4.0, true,  true],
+  ["carpetBump",      "carpet_bump.jpg",       2.6, 4.0, false, true],
+  ["silverArtMap",    "silver_art.jpg",        1.2, 1.8, true,  true],
+  ["silverArtBump",   "silver_bump.jpg",       1.2, 1.8, false, true],
+  ["bannerMap",       "banner_real.jpg",       1,   1,   true,  false],
+  ["pillarArtMap",    "pillar_art_real.jpg",   1,   1,   true,  false],
+  ["blackMarbleMap",  "black_marble_real.jpg", 2.2, 1,   true,  true],
+  ["curtainBeigeMap", "curtain_real.jpg",      1.5, 1,   true,  true],
+  ["rby1PanelMap",    "rby1_panel_real.jpg",   1,   1,   true,  false],
+  ["monitorUbuntuMap","ubuntu_real.jpg",       1,   1,   true,  false],
+  ["aprilTagSheetMap","apriltag_a4.jpg",       1,   1,   true,  false]
+];
 
-  const specs = [
-    ["seoulSkylineMap", "seoul_view.jpg",        1,   1,   true,  false],
-    ["carpetMap",       "carpet_real.jpg",       2.6, 4.0, true,  true],
-    ["carpetBump",      "carpet_bump.jpg",       2.6, 4.0, false, true],
-    ["silverArtMap",    "silver_art.jpg",        1.2, 1.8, true,  true],
-    ["silverArtBump",   "silver_bump.jpg",       1.2, 1.8, false, true],
-    ["bannerMap",       "banner_real.jpg",       1,   1,   true,  false],
-    ["pillarArtMap",    "pillar_art_real.jpg",   1,   1,   true,  false],
-    ["blackMarbleMap",  "black_marble_real.jpg", 2.2, 1,   true,  true],
-    ["foyerMarbleMap",  "foyer_marble_real.jpg", 2,   2,   true,  true],
-    ["curtainBeigeMap", "curtain_real.jpg",      1.5, 1,   true,  true],
-    ["rby1PanelMap",    "rby1_panel_real.jpg",   1,   1,   true,  false],
-    ["monitorUbuntuMap","ubuntu_real.jpg",       1,   1,   true,  false],
-    ["aprilTagSheetMap","apriltag_a4.jpg",       1,   1,   true,  false],
-    ["bathWallMarbleMap",  "bath_wall_marble.jpg",  2.4, 1.4, true,  true],
-    ["bathFloorMarbleMap", "bath_floor_marble.jpg", 2.2, 3.2, true,  true],
-    ["entryDoorMap",       "entry_door_real.jpg",   1,   1,   true,  false],
-    ["foyerBannerVertMap", "foyer_banner_vert.jpg", 1,   1,   true,  false],
-    ["corridorWallMap",    "corridor_wall.jpg",     2.0, 1.0, true,  true],
-    ["corridorCarpetMap",  "corridor_carpet.jpg",   1.8, 8.0, true,  true],
-    ["corridorRugMap",     "corridor_rug.jpg",      1,   1,   true,  false],
-    ["elevatorDoorMap",    "elevator_door.jpg",     1,   1,   true,  false],
-    ["hallRugMap",         "hall_rug.jpg",          1,   1,   true,  false],
-    ["hallMarbleMap",      "hall_marble.jpg",       3.5, 3.2, true,  true],
-    ["door3416ExtMap",     "door_3416_ext.jpg",     1,   1,   true,  false],
-    ["zebrawoodHallMap",   "zebrawood_hall.jpg",    1.5, 1.0, true,  true],
-    ["elevFloorMap",       "elev_floor_real.jpg",      1,   1,   true,  false],
-    ["elevCeilMap",        "elev_ceil_real.jpg",       1,   1,   true,  true],
-    ["elevWallMap",        "elev_wall_real.jpg",       1,   1,   true,  true],
-    ["lobbyTeakMap",       "lobby_teak_real.jpg",      1,   1,   true,  true],
-    ["lobbyStoneMap",      "lobby_stone_real.jpg",     1,   1,   true,  true],
-    ["lobbyWaterfallMap",  "lobby_waterfall_real.jpg", 1,   1,   true,  false],
-    ["cheyulWindowMap",    "cheyul_window_real.jpg",   1,   1,   true,  false],
-    ["lobbyVaultMap",      "lobby_vault_real.jpg",     1,   1,   true,  false],
-    ["lobbyBakeryMap",     "lobby_bakery_real.jpg",    1,   1,   true,  false],
-    ["cheyulStoreMap",     "cheyul_store_real.jpg",    1,   1,   true,  false]
-  ];
+const EXTRA_TEX_SPECS = [
+  ["foyerMarbleMap",     "foyer_marble_real.jpg",    2,   2,   true,  true],
+  ["bathWallMarbleMap",  "bath_wall_marble.jpg",     2.4, 1.4, true,  true],
+  ["bathFloorMarbleMap", "bath_floor_marble.jpg",    2.2, 3.2, true,  true],
+  ["entryDoorMap",       "entry_door_real.jpg",      1,   1,   true,  false],
+  ["foyerBannerVertMap", "foyer_banner_vert.jpg",    1,   1,   true,  false],
+  ["corridorWallMap",    "corridor_wall.jpg",        2.0, 1.0, true,  true],
+  ["corridorCarpetMap",  "corridor_carpet.jpg",      1.8, 8.0, true,  true],
+  ["corridorRugMap",     "corridor_rug.jpg",         1,   1,   true,  false],
+  ["elevatorDoorMap",    "elevator_door.jpg",        1,   1,   true,  false],
+  ["hallRugMap",         "hall_rug.jpg",             1,   1,   true,  false],
+  ["hallMarbleMap",      "hall_marble.jpg",          3.5, 3.2, true,  true],
+  ["door3416ExtMap",     "door_3416_ext.jpg",        1,   1,   true,  false],
+  ["zebrawoodHallMap",   "zebrawood_hall.jpg",       1.5, 1.0, true,  true],
+  ["elevFloorMap",       "elev_floor_real.jpg",      1,   1,   true,  false],
+  ["elevCeilMap",        "elev_ceil_real.jpg",       1,   1,   true,  true],
+  ["elevWallMap",        "elev_wall_real.jpg",       1,   1,   true,  true],
+  ["lobbyTeakMap",       "lobby_teak_real.jpg",      1,   1,   true,  true],
+  ["lobbyStoneMap",      "lobby_stone_real.jpg",     1,   1,   true,  true],
+  ["lobbyWaterfallMap",  "lobby_waterfall_real.jpg", 1,   1,   true,  false],
+  ["cheyulWindowMap",    "cheyul_window_real.jpg",   1,   1,   true,  false],
+  ["lobbyVaultMap",      "lobby_vault_real.jpg",     1,   1,   true,  false],
+  ["lobbyBakeryMap",     "lobby_bakery_real.jpg",    1,   1,   true,  false],
+  ["cheyulStoreMap",     "cheyul_store_real.jpg",    1,   1,   true,  false]
+];
 
-  const tex = {
-    wallMap: buildWallTexture(),
-    walnutMap: buildWalnutTexture(),
-    frostedRoughnessMap: buildFrostedRoughnessTexture(),
-    curtainSheerMap: buildSheerCurtainTexture(),
-    ...buildScreenTextures(),
-    ...buildMiscTextures()
-  };
-
+function decodeSpecList(loader, maxAniso, specs, tex, onProgress, batchSize = 4) {
   let done = 0;
   const total = specs.length;
-
-  const promises = specs.map(([key, fileName, rx, ry, isColor, repeat]) =>
+  const loadOne = ([key, fileName, rx, ry, isColor, repeat]) =>
     new Promise((resolve) => {
       const dataUri = ASSETS_DATA[fileName];
-      if (!dataUri) {
+      const fallback = () => {
         const { c, ctx } = makeCanvas(64, 64);
         ctx.fillStyle = "#7a7269";
         ctx.fillRect(0, 0, 64, 64);
         tex[key] = finalizeCanvasTex(c, rx, ry, isColor);
         done++;
-        if (onProgress) onProgress(done / total);
+        if (onProgress) onProgress(done / total, done, total);
         resolve();
-        return;
-      }
+      };
+      if (!dataUri) return fallback();
       loader.load(
         dataUri,
         (t) => {
@@ -337,22 +327,51 @@ export function loadTexturesAsync(renderer, onProgress) {
           t.needsUpdate = true;
           tex[key] = t;
           done++;
-          if (onProgress) onProgress(done / total);
+          if (onProgress) onProgress(done / total, done, total);
           resolve();
         },
         undefined,
-        () => {
-          const { c, ctx } = makeCanvas(64, 64);
-          ctx.fillStyle = "#7a7269";
-          ctx.fillRect(0, 0, 64, 64);
-          tex[key] = finalizeCanvasTex(c, rx, ry, isColor);
-          done++;
-          if (onProgress) onProgress(done / total);
-          resolve();
-        }
+        fallback
       );
-    })
-  );
+    });
 
-  return Promise.all(promises).then(() => tex);
+  return (async () => {
+    for (let i = 0; i < specs.length; i += batchSize) {
+      const slice = specs.slice(i, i + batchSize);
+      await Promise.all(slice.map(loadOne));
+      await new Promise((r) => setTimeout(r, 8));
+    }
+    return tex;
+  })();
+}
+
+// ★ v28 1단계: ZONE 1 핵심 텍스처 12종만 초고속 디코딩 (입장 버튼 즉시 활성화용!) ★
+export async function loadCoreTexturesAsync(renderer, onProgress) {
+  const loader = new THREE.TextureLoader();
+  const maxAniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  const tex = {
+    wallMap: buildWallTexture(),
+    walnutMap: buildWalnutTexture(),
+    frostedRoughnessMap: buildFrostedRoughnessTexture(),
+    curtainSheerMap: buildSheerCurtainTexture(),
+    ...buildScreenTextures(),
+    ...buildMiscTextures()
+  };
+  await decodeSpecList(loader, maxAniso, CORE_TEX_SPECS, tex, onProgress, 4);
+  return tex;
+}
+
+// ★ v28 2단계: ZONE 2~7 확장 텍스처 23종 백그라운드 분할 디코딩 (프레임 양보!) ★
+export async function loadExtraTexturesAsync(renderer, tex, onProgress) {
+  const loader = new THREE.TextureLoader();
+  const maxAniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  await decodeSpecList(loader, maxAniso, EXTRA_TEX_SPECS, tex, onProgress, 4);
+  return tex;
+}
+
+// 하위호환 전체 로더
+export async function loadTexturesAsync(renderer, onProgress) {
+  const tex = await loadCoreTexturesAsync(renderer, (r) => { if (onProgress) onProgress(r * 0.4); });
+  await loadExtraTexturesAsync(renderer, tex, (r) => { if (onProgress) onProgress(0.4 + r * 0.6); });
+  return tex;
 }

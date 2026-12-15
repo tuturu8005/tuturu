@@ -64,7 +64,13 @@ const CURTAIN_CHANNELS = [
   { code: "1234", dots: [1, 2, 3, 4], desc: "CH 1+2+3+4 · 3416호 전체 커튼 동시 제어" }
 ];
 
-export function createInteractionManager({ scene, camera, shell, core, zone2, zone34, zone5, zone6, zone7, lights, showToast, onElevatorRide, onDoorOpen, onDoorClose, isElevRiding }) {
+export function createInteractionManager(opts) {
+  const { scene, camera, shell, core, lights, showToast, onElevatorRide, onDoorOpen, onDoorClose, isElevRiding } = opts;
+  let zone2 = opts.zone2 || null;
+  let zone34 = opts.zone34 || null;
+  let zone5 = opts.zone5 || null;
+  let zone6 = opts.zone6 || null;
+  let zone7 = opts.zone7 || null;
   const sfx = createSfx();
   const raycaster = new THREE.Raycaster();
   const centerNDC = new THREE.Vector2(0, 0);
@@ -750,5 +756,19 @@ export function createInteractionManager({ scene, camera, shell, core, zone2, zo
     updateLightPool(px, pz);
   }
 
-  return { register, bindUI, toggleTopLight, toggleBottomLight, toggleBathVanity, toggleBathShower, toggleGuestLight, updateRaycast, triggerHovered, updateAnimations, updateZoneLightCulling, sfx };
+  function attachZone(key, obj) {
+    if (key === "zone2") zone2 = obj;
+    else if (key === "zone34") zone34 = obj;
+    else if (key === "zone5") zone5 = obj;
+    else if (key === "zone6") zone6 = obj;
+    else if (key === "zone7") zone7 = obj;
+    solidRaycastList = null;
+    applyLighting();
+  }
+
+  function invalidateRaycast() {
+    solidRaycastList = null;
+  }
+
+  return { register, attachZone, invalidateRaycast, bindUI, toggleTopLight, toggleBottomLight, toggleBathVanity, toggleBathShower, toggleGuestLight, updateRaycast, triggerHovered, updateAnimations, updateZoneLightCulling, sfx };
 }

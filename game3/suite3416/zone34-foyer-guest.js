@@ -99,11 +99,8 @@ export function createFrostedGlassMaterial(tex, opacity = 0.89, tint = 0xe8efec)
     color: tint,
     roughness: 0.44,
     roughnessMap: tex.frostedRoughnessMap || null,
-    metalness: 0.02,
-    clearcoat: 0.88,
-    clearcoatRoughness: 0.10,
-    reflectivity: 0.92,
-    envMapIntensity: 1.20,
+    metalness: 0.06,
+    envMapIntensity: 1.15,
     transparent: true,
     opacity,
     side: THREE.DoubleSide

@@ -1,5 +1,5 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
-import { loadTexturesAsync, buildIndoorEnvMap } from "./textures.js";
+import { loadCoreTexturesAsync, loadExtraTexturesAsync, buildIndoorEnvMap } from "./textures.js";
 import { initLightPool, createVirtualPointLight, updateLightPool } from "./light-pool.js";
 import { buildRoomShell } from "./room-shell.js";
 import { buildCoreFurniture } from "./furniture-core.js";
@@ -13,18 +13,88 @@ import { createInteractionManager } from "./interactables.js";
 import { createPlayerControls, computeResponsiveFov } from "./player-controls.js";
 import { REAL_MIRRORS, bumpMirrorFrame } from "./mirror-reflector.js";
 
+const BOOT_T0 = performance.now();
 const canvas = document.getElementById("scene-canvas");
 const loadingOverlay = document.getElementById("loading-overlay");
 const loadingBar = document.getElementById("loading-bar");
 const loadingSub = document.getElementById("loading-sub-msg");
+const loadingElapsedEl = document.getElementById("loading-elapsed");
+const loadingStepsLog = document.getElementById("loading-steps-log");
+const bgBuildBadge = document.getElementById("bg-build-badge");
 const btnEnter = document.getElementById("btn-enter-room");
 const toastBox = document.getElementById("toast-box");
 
-const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 40)));
+// ★ v28 절대 멈추지 않는 양보 헬퍼: 헤드리스/백그라운드 탭에서 rAF가 멈춰도 setTimeout(32ms)로 100% 진행 보장! ★
+const yieldUI = (ms = 18) =>
+  new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (!settled) {
+        settled = true;
+        resolve();
+      }
+    };
+    setTimeout(finish, Math.max(ms, 28));
+    if (typeof requestAnimationFrame === "function" && document.visibilityState !== "hidden") {
+      requestAnimationFrame(() => setTimeout(finish, 0));
+    }
+  });
+
+const bootTelemetry = {
+  version: "v28",
+  startedAt: Date.now(),
+  stage: "init",
+  pct: 0,
+  readyMs: null,
+  bgDoneMs: null,
+  steps: [],
+  error: null
+};
+window.__SUITE3416_BOOT__ = bootTelemetry;
+
+let bootReadyFrozen = false;
+let lastElapsedTick = 0;
+
+function formatSec(ms) {
+  return `${(ms / 1000).toFixed(2)}초`;
+}
+
+function updateElapsedDisplay(prefix = "로딩 경과") {
+  if (!loadingElapsedEl) return;
+  const elapsedMs = performance.now() - BOOT_T0;
+  loadingElapsedEl.textContent = `⏱️ ${prefix}: ${formatSec(elapsedMs)}`;
+}
+
+const elapsedInterval = setInterval(() => {
+  if (!bootReadyFrozen) updateElapsedDisplay("로딩 경과");
+}, 100);
 
 function setLoadStatus(pct, msg) {
-  if (loadingBar) loadingBar.style.width = `${Math.round(pct)}%`;
-  if (loadingSub && msg) loadingSub.textContent = msg;
+  const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+  bootTelemetry.pct = clamped;
+  bootTelemetry.stage = msg;
+  if (loadingBar) loadingBar.style.width = `${clamped}%`;
+  if (loadingSub && msg) loadingSub.textContent = `[${clamped}%] ${msg}`;
+  if (!bootReadyFrozen) updateElapsedDisplay("로딩 경과");
+}
+
+function pushStepLog(label, ms) {
+  const entry = `${label} (${(ms / 1000).toFixed(2)}s)`;
+  bootTelemetry.steps.push({ label, ms: Math.round(ms) });
+  if (loadingStepsLog) {
+    loadingStepsLog.textContent = bootTelemetry.steps
+      .slice(-4)
+      .map((s) => `${s.label} ${(s.ms / 1000).toFixed(2)}s`)
+      .join(" · ");
+  }
+  return entry;
+}
+
+function setBgBadge(visible, text = "", done = false) {
+  if (!bgBuildBadge) return;
+  bgBuildBadge.classList.toggle("hidden", !visible);
+  bgBuildBadge.classList.toggle("done", done);
+  if (text) bgBuildBadge.textContent = text;
 }
 
 let toastTimer = null;
@@ -56,7 +126,7 @@ function openModal(id) {
   if (el) el.classList.remove("hidden");
 }
 
-// 1. 초고속 60fps 렌더러 (픽셀비 1.25 제한 + 온디맨드 그림자맵 + ACES Filmic)
+// 1. 초고속 60fps 렌더러 (모바일 1.1x · 온디맨드 그림자맵 · ACES Filmic)
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
 const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.innerWidth < 820;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.1 : 1.25));
@@ -66,14 +136,12 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.shadowMap.autoUpdate = false; // ★ 정지 화면 그림자 패스 0회 -> 대폭 프레임 상승!
+renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x1f1914); // v13: 존 간 하늘색 빈틈 원천 차단 (창밖 하늘은 3D skyCyl 렌더)
-scene.environment = buildIndoorEnvMap(renderer);
+scene.background = new THREE.Color(0x1f1914);
 
-// ★ 76m 복도 원경이 끊기지 않도록 far = 92m 확장! ★
 let isWideFov = false;
 const camera = new THREE.PerspectiveCamera(
   computeResponsiveFov(window.innerWidth / window.innerHeight, isWideFov),
@@ -90,7 +158,7 @@ function updateCameraProjection() {
   renderer.setSize(window.innerWidth, window.innerHeight, false);
 }
 
-// 2. 고정 6슬롯 GPU 조명 풀 초기화 + 메인룸 가상 조명 8개 (실제 PointLight는 씬 전체 단 6개 고정!)
+// 2. 고정 6슬롯 GPU 조명 풀 초기화 + 메인룸 가상 조명 6개
 initLightPool(scene);
 
 const hemi = new THREE.HemisphereLight(0xffe9c7, 0x3f3329, 0.90);
@@ -112,14 +180,12 @@ keyShadow.shadow.normalBias = 0.035;
 keyShadow.shadow.radius = 2.2;
 scene.add(keyShadow, keyShadow.target);
 
-// v15: 메인룸 6개 영구 고정 슬롯 (동일 위치 중복 조명 통합 -> 총 15슬롯 내 100% 상시 점등, 이동 중 팝핑 0%!)
 const coffer1 = createVirtualPointLight(0xffcf88, 1.55, 9.5, 1.35); coffer1.position.set(2.82, 2.52, 2.25);
 const coffer2 = createVirtualPointLight(0xffce84, 1.65, 9.8, 1.35); coffer2.position.set(2.82, 2.52, 6.15);
 const chandelierLight = createVirtualPointLight(0xffc36b, 1.20, 6.4, 1.45); chandelierLight.position.set(2.86, 2.26, 2.22);
 const alcoveSpot = createVirtualPointLight(0xffc873, 1.15, 4.8, 1.45); alcoveSpot.position.set(5.32, 2.24, 1.75);
 const swLamp = createVirtualPointLight(0xffc777, 0.90, 4.8, 1.45); swLamp.position.set(0.42, 1.56, 7.36);
 const windowBlueMain = createVirtualPointLight(0x88b0d4, 1.25, 10.5, 1.35); windowBlueMain.position.set(0.50, 1.65, 3.85);
-// 하위호환 가상 합산 래퍼 (slitGlow -> alcoveSpot 합산, windowBlue1+2 -> windowBlueMain 합산)
 let _alcBase = 0.85, _slitBase = 0.45, _wb1 = 1.05, _wb2 = 1.25;
 const alcoveProxy = { get intensity() { return _alcBase; }, set intensity(v) { _alcBase = v; alcoveSpot.intensity = _alcBase + _slitBase; } };
 const slitGlow = { get intensity() { return _slitBase; }, set intensity(v) { _slitBase = v; alcoveSpot.intensity = _alcBase + _slitBase; } };
@@ -131,9 +197,7 @@ const lights = {
   alcoveSpot: alcoveProxy, slitGlow, swLamp, windowBlue1, windowBlue2
 };
 
-const _mPos = new THREE.Vector3();
-
-// ★ v27 초고속 구역별 실시간 거울 컬링: 플레이어가 실제 위치한 방의 거울만 렌더 (벽 너머 유령 패스 0회!) ★
+// ★ 구역별 실시간 거울 컬링 (현재 위치한 방의 거울만 활성!) ★
 function updateMirrorCulling(px, pz) {
   const on1F = px > 80.0;
   for (let i = 0; i < REAL_MIRRORS.length; i++) {
@@ -150,67 +214,106 @@ function updateMirrorCulling(px, pz) {
   }
 }
 
-// ★ v27 층간 + 34F 실내/복도 스마트 가시성 컬링 (복도·엘베홀 이동 시 실내 600+ 드로콜 자동 절감!) ★
+// ★ 층간 + 34F 실내/복도 스마트 가시성 컬링 (백그라운드 로드 전 null 안전!) ★
 function updateZoneGroupVisibility(px, pz, groups) {
   const on1F = px > 80.0;
   const deepInCorridor = !on1F && (px > 10.6 || pz < -6.2 || pz > 9.4);
   const farFromDoor = !on1F && (px > 11.4 || pz < -8.0 || pz > 11.5);
-  groups.shell.visible = !on1F && !farFromDoor;
-  groups.core.visible = !on1F && !deepInCorridor;
-  groups.lab.visible = !on1F && !deepInCorridor;
-  groups.clutter.visible = !on1F && !deepInCorridor && groups.isPhotoReal();
-  groups.zone2.visible = !on1F && !deepInCorridor;
-  groups.zone34.visible = !on1F && !farFromDoor;
-  groups.zone5.visible = !on1F && !deepInCorridor;
-  groups.zone6.visible = !on1F;
+  if (groups.shell) groups.shell.visible = !on1F && !farFromDoor;
+  if (groups.core) groups.core.visible = !on1F && !deepInCorridor;
+  if (groups.lab) groups.lab.visible = !on1F && !deepInCorridor;
+  if (groups.clutter) groups.clutter.visible = !on1F && !deepInCorridor && groups.isPhotoReal();
+  if (groups.zone2) groups.zone2.visible = !on1F && !deepInCorridor;
+  if (groups.zone34) groups.zone34.visible = !on1F && !farFromDoor;
+  if (groups.zone5) groups.zone5.visible = !on1F && !deepInCorridor;
+  if (groups.zone6) groups.zone6.visible = !on1F;
   if (groups.zone7) groups.zone7.visible = on1F;
 }
 
-// 3. 4단계 여유 로딩 + GPU 텍스처 업로드 + 셰이더 1회 프리컴파일 + 워밍업
+// =========================================================================
+// 3. ★ v28 초고속 프로그레시브 부트: ZONE 1 핵심 준비 즉시 입장 버튼 활성화 + ZONE 2~7 백그라운드 스트리밍! ★
+// =========================================================================
 async function boot() {
-  setLoadStatus(5, "1/4 · 실사 텍스처 35종 디코딩 중...");
-  const tex = await loadTexturesAsync(renderer, (ratio) => {
-    setLoadStatus(5 + ratio * 28, `1/4 · 실사 텍스처 35종 디코딩 중 (${Math.round(ratio * 100)}%)...`);
+  setLoadStatus(4, "1/4 · 실내 환경맵 & 핵심 텍스처(12종) 디코딩 중...");
+  await yieldUI(12);
+
+  let stepT = performance.now();
+  try {
+    scene.environment = buildIndoorEnvMap(renderer);
+  } catch (_) {}
+  const tex = await loadCoreTexturesAsync(renderer, (ratio, done, total) => {
+    setLoadStatus(6 + ratio * 24, `1/4 · 핵심 텍스처 디코딩 (${done}/${total})...`);
   });
+  pushStepLog("핵심 텍스처", performance.now() - stepT);
+  await yieldUI(12);
 
   const colliders = [];
   const pendingInteractables = [];
   const registerInteractable = (obj, meta) => pendingInteractables.push([obj, meta]);
   let interactMgr = null;
 
-  setLoadStatus(36, "2/4 · ZONE 1 메인룸 · 4열 수납장 · RB-Y1 빌드 중...");
-  await nextFrame();
+  function flushPendingInteractables() {
+    if (!interactMgr || pendingInteractables.length === 0) return;
+    while (pendingInteractables.length > 0) {
+      const [obj, meta] = pendingInteractables.shift();
+      interactMgr.register(obj, meta);
+    }
+    interactMgr.invalidateRaycast();
+  }
+
+  // 임시 문틈 안전 가드 (ZONE 2 / ZONE 3 백그라운드 빌드 완료 전까지 1~2초간 미완성 구역 진입 방지!)
+  const tempBedDoorGuard = { minX: 0.0, maxX: 5.5, minZ: -0.22, maxZ: 0.04, disabled: false };
+  const tempFoyerDoorGuard = { minX: 5.42, maxX: 5.65, minZ: 4.30, maxZ: 5.70, disabled: false };
+  colliders.push(tempBedDoorGuard, tempFoyerDoorGuard);
+
+  // [PHASE 1-A] ZONE 1 메인룸 쉘
+  stepT = performance.now();
+  setLoadStatus(36, "2/4 · ZONE 1 메인룸 건축 쉘 빌드 중...");
+  await yieldUI(12);
   const shell = buildRoomShell(scene, tex, registerInteractable, colliders);
+  pushStepLog("ZONE 1 쉘", performance.now() - stepT);
+
+  // [PHASE 1-B] ZONE 1 핵심 가구
+  stepT = performance.now();
+  setLoadStatus(54, "2/4 · ZONE 1 핵심 가구 & 수납장 빌드 중...");
+  await yieldUI(12);
   const core = buildCoreFurniture(scene, tex, registerInteractable, colliders);
+  pushStepLog("ZONE 1 가구", performance.now() - stepT);
+
+  // [PHASE 1-C] ZONE 1 연구실·소품·RB-Y1
+  stepT = performance.now();
+  setLoadStatus(70, "2/4 · ZONE 1 RB-Y1 & 실사 소품 빌드 중...");
+  await yieldUI(12);
   const props = buildPropsLayers(scene, tex, registerInteractable, colliders, {
     openRby1Modal: () => openModal("modal-rby1"),
-    toggleTopLight: () => interactMgr.toggleTopLight(),
-    toggleBottomLight: () => interactMgr.toggleBottomLight()
+    toggleTopLight: () => interactMgr && interactMgr.toggleTopLight(),
+    toggleBottomLight: () => interactMgr && interactMgr.toggleBottomLight()
   });
-
-  setLoadStatus(48, "2/4 · ZONE 2 침실 · 1+6 터치 전화기 빌드 중...");
-  await nextFrame();
-  const zone2 = buildZone2Bedroom(scene, tex, shell, registerInteractable, colliders, {
-    openPhoneModal: () => openModal("modal-phone"),
-    toggleBathVanity: () => interactMgr.toggleBathVanity(),
-    toggleBathShower: () => interactMgr.toggleBathShower()
-  });
-
-  setLoadStatus(58, "2/4 · ZONE 3 현관 · ZONE 4 게스트 화장실 · 실시간 거울 빌드 중...");
-  await nextFrame();
-  const zone34 = buildZone34FoyerGuest(scene, tex, shell, registerInteractable, colliders, {
-    toggleGuestLight: () => interactMgr.toggleGuestLight()
-  });
-
-  setLoadStatus(68, "2/4 · ZONE 5 메인 욕실 · 실시간 거울 2기 빌드 중...");
-  await nextFrame();
-  const zone5 = buildZone5Bathroom(scene, tex, shell, registerInteractable, colliders);
+  pushStepLog("ZONE 1 소품", performance.now() - stepT);
 
   let currentFloor = 34;
   let elevRiding = false;
   let controls = null;
+  let zone2 = null;
+  let zone34 = null;
+  let zone5 = null;
   let zone6 = null;
   let zone7 = null;
+  let active34CabIdx = 0;
+
+  let isPhotoReal = true;
+  const zoneGroups = {
+    shell: shell.shellGroup,
+    core: core.coreGroup,
+    lab: props.labGroup,
+    clutter: props.clutterGroup,
+    zone2: null,
+    zone34: null,
+    zone5: null,
+    zone6: null,
+    zone7: null,
+    isPhotoReal: () => isPhotoReal
+  };
 
   function syncElevatorModalDisplay(flNum, statusMsg = "", arrow = "") {
     const st = document.getElementById("elev-ride-status");
@@ -233,17 +336,15 @@ async function boot() {
     openModal("modal-elevator");
   }
 
-  let active34CabIdx = 0;
-
   function handleCabinDoorOpen() {
     if (elevRiding) return;
     if (currentFloor === 34 && zone6) {
       active34CabIdx = camera.position.x > 14.2 ? 1 : 0;
       zone6.setNorthElevOpen(active34CabIdx, true);
-      if (zone6.elevatorDoors[active34CabIdx]) zone6.elevatorDoors[active34CabIdx].autoCloseAt = performance.now() + 6500;
+      if (zone6.elevatorDoors[active34CabIdx]) zone6.elevatorDoors[active34CabIdx].autoCloseAt = performance.now() + 7000;
     } else if (currentFloor === 1 && zone7) {
       zone7.setLobbyElev6Open(true);
-      if (zone7.lobbyElevDoors[0]) zone7.lobbyElevDoors[0].autoCloseAt = performance.now() + 6500;
+      if (zone7.lobbyElevDoors[0]) zone7.lobbyElevDoors[0].autoCloseAt = performance.now() + 7000;
     }
   }
 
@@ -269,6 +370,10 @@ async function boot() {
 
   async function startElevatorRide(targetFl) {
     if (elevRiding) return;
+    if (targetFl === 1 && !zone7) {
+      showToast("⏳ 1F 그랜드 로비를 백그라운드에서 마무리 중입니다. 잠시만 기다려주세요!");
+      return;
+    }
     if (targetFl === currentFloor) {
       showToast(`🛗 이미 ${targetFl}층에 정차해 있습니다.`);
       closeAllModals();
@@ -278,7 +383,7 @@ async function boot() {
     closeAllModals();
     setTransitHud(true, `▶|◀ 문이 닫히는 중... (${currentFloor}F → ${targetFl}F)`);
 
-    // 1단계: 현재 엘리베이터 문을 100% 완전히 닫은 뒤 출발 (솔리드 3D 문이 눈앞에서 완전히 닫힘 확인!)
+    // 1단계: 현재 엘리베이터 문을 100% 완전히 닫은 뒤 출발
     if (currentFloor === 34 && zone6) {
       active34CabIdx = camera.position.x > 14.2 ? 1 : 0;
       zone6.setNorthElevOpen(0, false);
@@ -299,10 +404,9 @@ async function boot() {
         await new Promise((r) => setTimeout(r, 40));
       }
     }
-    // 문이 완전히 닫힌 직후 출발 전 짧은 정적 (0.45초)
     await new Promise((r) => setTimeout(r, 450));
 
-    // 2단계: 문이 100% 닫힌 상태에서 전 층 순차 주행 (~9.2초의 진짜 엘베 탑승 시간 + 빨간 가로바 실시간 이동!)
+    // 2단계: 전 층 순차 주행 (~9.2초 + 빨간 가로바 실시간 이동)
     if (interactMgr) interactMgr.sfx.play("motor");
     const arrow = targetFl === 1 ? "▼ " : "▲ ";
     const seq = targetFl === 1
@@ -317,15 +421,13 @@ async function boot() {
       setTransitHud(true, msg);
       if (currentFloor === 34 && zone6) zone6.setCabinDisplay(flNow, arrow);
       if (currentFloor === 1 && zone7) zone7.setCabinDisplay(flNow, arrow);
-      // 21F<->4F 급행 구간은 살짝 길게, 나머지는 리듬감 있게 480ms씩!
       const isExpressGap = (targetFl === 1 && flNow === 21) || (targetFl === 34 && flNow === 4);
       await new Promise((r) => setTimeout(r, isExpressGap ? 880 : 460));
     }
-    // 도착 감속 정차 (0.55초) 후 문 개방!
     setTransitHud(true, `🛎️ ${targetFl}F 도착 — 문이 열립니다...`);
     await new Promise((r) => setTimeout(r, 550));
 
-    // 3단계: 문이 닫혀 있는 동안 도착 층 캐빈 내부로 무결점 전환 + 도착 차임 + 문 스르륵 개방!
+    // 3단계: 목적지 층 캐빈 내부로 무결점 전환 + 도착 차임 + 문 스르륵 개방
     currentFloor = targetFl;
     if (controls) {
       if (targetFl === 1) {
@@ -358,21 +460,9 @@ async function boot() {
     elevRiding = false;
   }
 
-  setLoadStatus(72, "2/4 · ZONE 6 34층 복도 & 실사 엘리베이터 캐빈 빌드 중...");
-  await nextFrame();
-  zone6 = buildZone6Corridor(scene, tex, shell, registerInteractable, colliders, {
-    openElevatorPanel,
-    onDoorOpen: handleCabinDoorOpen,
-    onDoorClose: handleCabinDoorClose
-  });
-
-  setLoadStatus(79, "2/4 · ZONE 7 1F 8기 엘리베이터 홀 & 360° 그랜드 로비 빌드 중...");
-  await nextFrame();
-  zone7 = buildZone7Lobby(scene, tex, shell, registerInteractable, colliders, {
-    openElevatorPanel,
-    onDoorOpen: handleCabinDoorOpen,
-    onDoorClose: handleCabinDoorClose
-  });
+  // [PHASE 1-D] 인터랙션·조작 즉시 바인딩 & ZONE 1 첫 프레임 1회 렌더!
+  setLoadStatus(84, "3/4 · 조작계 & 인터페이스 초기화 중...");
+  await yieldUI(12);
 
   interactMgr = createInteractionManager({
     scene, camera, shell, core, zone2, zone34, zone5, zone6, zone7, lights, showToast,
@@ -381,65 +471,17 @@ async function boot() {
     onDoorClose: handleCabinDoorClose,
     isElevRiding: () => elevRiding
   });
-  pendingInteractables.forEach(([obj, meta]) => interactMgr.register(obj, meta));
+  flushPendingInteractables();
   interactMgr.bindUI(props);
-
-  let isPhotoReal = true;
-  const zoneGroups = {
-    shell: shell.shellGroup,
-    core: core.coreGroup,
-    lab: props.labGroup,
-    clutter: props.clutterGroup,
-    zone2: zone2.bedGroup,
-    zone34: zone34.z34Group,
-    zone5: zone5.bathGroup,
-    zone6: zone6.z6Group,
-    zone7: zone7.z7Group,
-    isPhotoReal: () => isPhotoReal
-  };
-
-  setLoadStatus(84, "3/4 · 6슬롯 GPU 셰이더 1회 프리컴파일 & 그림자 굽는 중...");
-  await nextFrame();
-  Object.values(tex).forEach((t) => {
-    if (t && t.isTexture) { try { renderer.initTexture(t); } catch (_) {} }
-  });
-  await nextFrame();
-  try { renderer.compile(scene, camera); } catch (_) {}
-  renderer.shadowMap.needsUpdate = true;
-
-  // 전 구역 워밍업 렌더링 (실시간 거울 5기 첫 프레임 미리 채우기!)
-  const warmupShots = [
-    [4.65, 1.56,  4.95, 2.2, 1.3, 4.0],
-    [2.40, 1.56, -2.50, 4.2, 1.2, -3.5],
-    [6.80, 1.56,  4.95, 7.4, 1.5, 5.70],
-    [6.22, 1.56,  6.25, 6.2, 1.5, 7.31],
-    [6.50, 1.56, -1.72, 8.3, 1.6, -1.80],
-    [9.49, 1.56,  5.00, 9.49, 1.5, 25.0],
-    [14.3, 1.56, 19.80, 18.3, 1.8, 19.80],
-    [116.0, 1.56, 0.0, 102.0, 1.6, 0.0],
-    [131.0, 1.56, 0.0, 140.0, 1.6, 0.0]
-  ];
-  for (let w = 0; w < warmupShots.length; w++) {
-    const [cx, cy, cz, tx, ty, tz] = warmupShots[w];
-    setLoadStatus(86 + ((w + 1) / warmupShots.length) * 14, `4/4 · 34F & 1F 60fps 파이프라인 워밍업 (${w + 1}/${warmupShots.length})...`);
-    camera.position.set(cx, cy, cz);
-    camera.lookAt(tx, ty, tz);
-    updateZoneGroupVisibility(cx, cz, zoneGroups);
-    updateLightPool(cx, cz);
-    updateMirrorCulling(cx, cz);
-    bumpMirrorFrame();
-    renderer.render(scene, camera);
-    await nextFrame();
-  }
 
   const btnPreset = document.getElementById("btn-preset-toggle");
   function togglePropPreset() {
     isPhotoReal = !isPhotoReal;
     props.clutterGroup.visible = isPhotoReal;
-    zone2.bedClutterGroup.visible = isPhotoReal;
-    zone34.z34ClutterGroup.visible = isPhotoReal;
-    zone5.bathClutterGroup.visible = isPhotoReal;
-    if (zone6.z6ClutterGroup) zone6.z6ClutterGroup.visible = isPhotoReal;
+    if (zone2 && zone2.bedClutterGroup) zone2.bedClutterGroup.visible = isPhotoReal;
+    if (zone34 && zone34.z34ClutterGroup) zone34.z34ClutterGroup.visible = isPhotoReal;
+    if (zone5 && zone5.bathClutterGroup) zone5.bathClutterGroup.visible = isPhotoReal;
+    if (zone6 && zone6.z6ClutterGroup) zone6.z6ClutterGroup.visible = isPhotoReal;
     renderer.shadowMap.needsUpdate = true;
     if (btnPreset) {
       btnPreset.textContent = isPhotoReal ? "📸실사" : "🧪깔끔";
@@ -485,8 +527,13 @@ async function boot() {
   updateLightPool(camera.position.x, camera.position.z);
   updateZoneGroupVisibility(camera.position.x, camera.position.z, zoneGroups);
   updateMirrorCulling(camera.position.x, camera.position.z);
+
+  stepT = performance.now();
+  setLoadStatus(94, "4/4 · ZONE 1 첫 프레임 렌더링 중...");
+  await yieldUI(12);
   renderer.shadowMap.needsUpdate = true;
   renderer.render(scene, camera);
+  pushStepLog("첫 프레임", performance.now() - stepT);
 
   const btnCurtain = document.getElementById("btn-open-curtain");
   if (btnCurtain) btnCurtain.onclick = () => openModal("modal-curtain");
@@ -511,20 +558,30 @@ async function boot() {
   document.querySelectorAll(".modal-backdrop").forEach((bg) => {
     bg.addEventListener("click", (e) => { if (e.target === bg) closeAllModals(); });
   });
-
   window.addEventListener("resize", updateCameraProjection);
 
-  setLoadStatus(100, "✅ 34F 스위트·복도 + 1F 그랜드 로비 & 엘리베이터 탑승 빌드 완료!");
+  // ★ ZONE 1 핵심 준비 완료 -> 즉시 입장 버튼 활성화 + 정확한 소요 시간 화면 고정 표시! ★
+  const readyMs = performance.now() - BOOT_T0;
+  bootTelemetry.readyMs = Math.round(readyMs);
+  bootReadyFrozen = true;
+  clearInterval(elapsedInterval);
+  if (loadingElapsedEl) {
+    loadingElapsedEl.textContent = `⏱️ 입장 준비 완료: ${formatSec(readyMs)} (나머지 구역 백그라운드 빌드)`;
+    loadingElapsedEl.classList.add("ready");
+  }
+  setLoadStatus(100, `✅ 3416호 핵심 구역 준비 완료! (${formatSec(readyMs)})`);
+
   if (btnEnter) {
     btnEnter.classList.remove("hidden");
     btnEnter.onclick = () => {
       interactMgr.sfx.play("click");
       loadingOverlay.classList.add("fade-out");
-      setTimeout(() => loadingOverlay.classList.add("hidden"), 460);
-      showToast("✨ SUITE 3416 v27 입장! 엘베 바닥/천장 신텍스처 · 상단 가로 빨간 층수바 · 21/22 길쭉이 & 23~34 정사각형 버튼 완비!", 5200);
+      setTimeout(() => loadingOverlay.classList.add("hidden"), 420);
+      showToast(`✨ SUITE 3416 v28 입장! (${formatSec(readyMs)} 초고속 부트 · 나머지 구역 자동 스트리밍)`, 4200);
     };
   }
 
+  // 렌더 루프 즉시 가동!
   const clock = new THREE.Clock();
   let tick = 0;
   function animate() {
@@ -548,9 +605,100 @@ async function boot() {
     renderer.render(scene, camera);
   }
   animate();
+
+  // =========================================================================
+  // 4. ★ 비차단 백그라운드 스트리밍 빌드 (ZONE 2 → ZONE 3·4 → ZONE 5 → ZONE 6 → ZONE 7) ★
+  //    매 단계 yieldUI(45)로 양보하므로 입장 후 걸어다니는 중에도 프레임 드랍 최소화!
+  // =========================================================================
+  (async function buildBackgroundZones() {
+    try {
+      setBgBadge(true, "⚙️ 백그라운드 준비 중: 확장 텍스처 (1/6)...");
+      await yieldUI(45);
+      await loadExtraTexturesAsync(renderer, tex, (ratio, done, total) => {
+        setBgBadge(true, `⚙️ 확장 텍스처 디코딩 (${done}/${total}) · 1/6`);
+      });
+
+      // ZONE 2 침실
+      setBgBadge(true, "⚙️ 백그라운드 빌드: ZONE 2 침실 (2/6)...");
+      await yieldUI(45);
+      zone2 = buildZone2Bedroom(scene, tex, shell, registerInteractable, colliders, {
+        openPhoneModal: () => openModal("modal-phone"),
+        toggleBathVanity: () => interactMgr.toggleBathVanity(),
+        toggleBathShower: () => interactMgr.toggleBathShower()
+      });
+      if (zone2.bedClutterGroup) zone2.bedClutterGroup.visible = isPhotoReal;
+      zoneGroups.zone2 = zone2.bedGroup;
+      tempBedDoorGuard.disabled = true;
+      interactMgr.attachZone("zone2", zone2);
+      flushPendingInteractables();
+      renderer.shadowMap.needsUpdate = true;
+
+      // ZONE 3·4 현관 & 게스트 화장실
+      setBgBadge(true, "⚙️ 백그라운드 빌드: ZONE 3·4 현관/화장실 (3/6)...");
+      await yieldUI(45);
+      zone34 = buildZone34FoyerGuest(scene, tex, shell, registerInteractable, colliders, {
+        toggleGuestLight: () => interactMgr.toggleGuestLight()
+      });
+      if (zone34.z34ClutterGroup) zone34.z34ClutterGroup.visible = isPhotoReal;
+      zoneGroups.zone34 = zone34.z34Group;
+      tempFoyerDoorGuard.disabled = true;
+      interactMgr.attachZone("zone34", zone34);
+      flushPendingInteractables();
+      renderer.shadowMap.needsUpdate = true;
+
+      // ZONE 5 메인 욕실
+      setBgBadge(true, "⚙️ 백그라운드 빌드: ZONE 5 메인 욕실 (4/6)...");
+      await yieldUI(45);
+      zone5 = buildZone5Bathroom(scene, tex, shell, registerInteractable, colliders);
+      if (zone5.bathClutterGroup) zone5.bathClutterGroup.visible = isPhotoReal;
+      zoneGroups.zone5 = zone5.bathGroup;
+      interactMgr.attachZone("zone5", zone5);
+      flushPendingInteractables();
+
+      // ZONE 6 34층 복도 & 34F 엘베홀
+      setBgBadge(true, "⚙️ 백그라운드 빌드: ZONE 6 34층 복도·엘베홀 (5/6)...");
+      await yieldUI(50);
+      zone6 = buildZone6Corridor(scene, tex, shell, registerInteractable, colliders, {
+        openElevatorPanel,
+        onDoorOpen: handleCabinDoorOpen,
+        onDoorClose: handleCabinDoorClose
+      });
+      if (zone6.z6ClutterGroup) zone6.z6ClutterGroup.visible = isPhotoReal;
+      zoneGroups.zone6 = zone6.z6Group;
+      interactMgr.attachZone("zone6", zone6);
+      flushPendingInteractables();
+
+      // ZONE 7 1층 8기 엘베홀 & 73m 그랜드 로비
+      setBgBadge(true, "⚙️ 백그라운드 빌드: ZONE 7 1F 그랜드 로비 (6/6)...");
+      await yieldUI(55);
+      zone7 = buildZone7Lobby(scene, tex, shell, registerInteractable, colliders, {
+        openElevatorPanel,
+        onDoorOpen: handleCabinDoorOpen,
+        onDoorClose: handleCabinDoorClose
+      });
+      zoneGroups.zone7 = zone7.z7Group;
+      interactMgr.attachZone("zone7", zone7);
+      flushPendingInteractables();
+
+      const totalMs = performance.now() - BOOT_T0;
+      bootTelemetry.bgDoneMs = Math.round(totalMs);
+      setBgBadge(true, `✅ 전 구역(34F+1F) 완료 (${formatSec(totalMs)})`, true);
+      if (loadingElapsedEl) {
+        loadingElapsedEl.textContent = `⏱️ 입장 준비: ${formatSec(readyMs)} · 전 구역 완료: ${formatSec(totalMs)}`;
+      }
+      setTimeout(() => setBgBadge(false), 3800);
+    } catch (bgErr) {
+      console.error("[SUITE 3416 BG BUILD ERROR]", bgErr);
+      bootTelemetry.error = String(bgErr && bgErr.message ? bgErr.message : bgErr);
+      setBgBadge(true, `⚠️ 백그라운드 오류: ${bootTelemetry.error}`);
+    }
+  })();
 }
 
 boot().catch((err) => {
   console.error("[SUITE 3416 BOOT ERROR]", err);
-  setLoadStatus(100, `❌ 로딩 오류: ${err && err.message ? err.message : err}`);
+  bootTelemetry.error = String(err && err.message ? err.message : err);
+  bootReadyFrozen = true;
+  clearInterval(elapsedInterval);
+  setLoadStatus(100, `❌ 로딩 오류: ${bootTelemetry.error}`);
 });
