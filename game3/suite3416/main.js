@@ -417,7 +417,7 @@ async function boot() {
       interactMgr.sfx.play("click");
       loadingOverlay.classList.add("fade-out");
       setTimeout(() => loadingOverlay.classList.add("hidden"), 460);
-      showToast("✨ SUITE 3416 v20 입장! 실사 정면 좌/우 버튼 엘리베이터 · 1F 지상 야외 차도 · 73m 그랜드 로비 & 아케이드 전면 리마스터 완료!", 5000);
+      showToast("✨ SUITE 3416 v21 입장! 엘리베이터 천장 전등 오일러 버그 완치 · 1F 엘베홀/로비 벽 구멍 0.000mm 완전 밀폐 완료!", 5000);
     };
   }
 

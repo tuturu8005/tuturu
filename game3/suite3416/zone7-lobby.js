@@ -1,5 +1,4 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
-import { createSmoothRoundedBox } from "./furniture-core.js";
 
 function createMeterTiledBox(w, h, d, scaleU = 0.65, scaleV = 0.36) {
   const geom = new THREE.BoxGeometry(w, h, d);
@@ -28,6 +27,38 @@ function createWorldFloorGeom(x1, x2, z1, z2, tileW = 2.0, tileD = 2.0, flipCeil
     uv.setXY(i, (pos.getX(i) + cx) / tileW, (pos.getZ(i) + cz) / tileD);
   }
   uv.needsUpdate = true;
+  return geom;
+}
+
+// ★ v21 수학적 정밀 4면 경사 스테인드글라스 천장 코브 BufferGeometry (Euler 회전 버그 0.000% · 모서리 틈새 0.000mm!) ★
+function createCoveSkirtGeometry(outerW, outerD, innerW, innerD, yBot, yTop) {
+  const ox = outerW / 2, oz = outerD / 2;
+  const ix = innerW / 2, iz = innerD / 2;
+  // 4개 사다리꼴: North(-Z), South(+Z), West(-X), East(+X) — 모두 캐빈 안쪽/아래쪽을 향하는 정확한 정점 좌표!
+  const quads = [
+    // North (-Z)
+    [[-ox, yBot, -oz], [ ox, yBot, -oz], [ ix, yTop, -iz], [-ix, yTop, -iz]],
+    // South (+Z)
+    [[ ox, yBot,  oz], [-ox, yBot,  oz], [-ix, yTop,  iz], [ ix, yTop,  iz]],
+    // West (-X)
+    [[-ox, yBot,  oz], [-ox, yBot, -oz], [-ix, yTop, -iz], [-ix, yTop,  iz]],
+    // East (+X)
+    [[ ox, yBot, -oz], [ ox, yBot,  oz], [ ix, yTop,  iz], [ ix, yTop, -iz]]
+  ];
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+  quads.forEach((q, qi) => {
+    const base = qi * 4;
+    q.forEach((p) => positions.push(p[0], p[1], p[2]));
+    uvs.push(0, 0, 2.2, 0, 1.9, 1, 0.3, 1);
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  });
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geom.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geom.setIndex(indices);
+  geom.computeVertexNormals();
   return geom;
 }
 
@@ -153,46 +184,38 @@ function makeEscalatorSignTex() {
   return t;
 }
 
-// ★ 1층 야외 그라운드 레벨 해질녘 하늘·나무 수평선 텍스처 (절대 34층 항공뷰 아님!) ★
 function make1FGroundDuskHorizonTex() {
   const c = document.createElement("canvas");
   c.width = 512;
   c.height = 256;
   const ctx = c.getContext("2d");
-  // 해질녘 블루아워 하늘 그라데이션 (상단 65%)
-  const g = ctx.createLinearGradient(0, 0, 0, 170);
+  const g = ctx.createLinearGradient(0, 0, 0, 175);
   g.addColorStop(0, "#1c3556");
   g.addColorStop(0.55, "#3b6594");
   g.addColorStop(1, "#79a3c8");
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 512, 175);
-  // 1층 눈높이 멀리 보이는 소공동 건너편 저층 건물·가로수 실루엣
+  ctx.fillRect(0, 0, 512, 180);
   ctx.fillStyle = "#1a2a3e";
   for (let i = 0; i < 14; i++) {
     const bw = 28 + (i * 19) % 34;
     const bh = 38 + (i * 29) % 52;
     const bx = i * 38;
-    ctx.fillRect(bx, 175 - bh, bw, bh);
-    // 은은한 창문 불빛
+    ctx.fillRect(bx, 178 - bh, bw, bh);
     ctx.fillStyle = "rgba(255, 228, 168, 0.45)";
-    for (let wy = 175 - bh + 8; wy < 168; wy += 12) {
+    for (let wy = 178 - bh + 8; wy < 170; wy += 12) {
       for (let wx = bx + 5; wx < bx + bw - 6; wx += 9) {
         if ((wx + wy) % 3 !== 0) ctx.fillRect(wx, wy, 4, 5);
       }
     }
     ctx.fillStyle = "#1a2a3e";
   }
-  // 지상 정원 수풀 띠
   ctx.fillStyle = "#162d24";
-  ctx.fillRect(0, 168, 512, 88);
+  ctx.fillRect(0, 170, 512, 86);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 
-// ★ 실사 1:1 롯데호텔 서울 미쓰비시 내부 버튼 패널 텍스처 ★
-//   - 타고 뒤돌았을 때 정면 문 좌/우 벽면에 동일하게 배치!
-//   - 왼쪽 패널 위쪽에만 디지털 층수 디스플레이!
 function makeInteriorButtonPanelTex(withDisplay = false, floorNum = 34) {
   const c = document.createElement("canvas");
   c.width = 256;
@@ -209,7 +232,6 @@ function makeInteriorButtonPanelTex(withDisplay = false, floorNum = 34) {
   ctx.strokeRect(4, 4, 248, c.height - 8);
 
   let yOff = 22;
-  // ★ 왼쪽 정면 벽 위쪽에만 있는 LED 층수 디스플레이! ★
   if (withDisplay) {
     ctx.fillStyle = "#040811";
     ctx.fillRect(26, 22, 204, 114);
@@ -246,12 +268,10 @@ function makeInteriorButtonPanelTex(withDisplay = false, floorNum = 34) {
     }
   };
 
-  // 상단 직사각형 길쭉이 3개: 38, 37, 36 (35층 없음! 우하단 식음업장 표기!)
   drawWideBtn(yOff,      "38", "무궁화 · 모모야마", false);
   drawWideBtn(yOff + 40, "37", "도림 · 연회장",     false);
   drawWideBtn(yOff + 80, "36", "연회장",            false);
 
-  // 중단 정사각형 2줄: 좌(27..21) / 우(34..28 -> 34가 오른쪽 위 정사각형 마지막!)
   const sqY = yOff + 126;
   const leftSq  = ["27", "26", "25", "24", "23", "22", "21"];
   const rightSq = ["34", "33", "32", "31", "30", "29", "28"];
@@ -278,7 +298,6 @@ function makeInteriorButtonPanelTex(withDisplay = false, floorNum = 34) {
     ctx.fillText(rNum, 185, ry + 15);
   }
 
-  // 하단 직사각형 길쭉이: 4, 3, 2, 1(로비), B1
   const botY = sqY + 7 * 35 + 8;
   const hRow = 25;
   [
@@ -309,13 +328,7 @@ function makeInteriorButtonPanelTex(withDisplay = false, floorNum = 34) {
 }
 
 // =========================================================================
-// ★ v20 실사 1:1 롯데호텔 서울 미쓰비시 엘리베이터 내부 캐빈 (사진 14812~14814 완벽 재현!) ★
-//   - 로컬 +Z = 출입문 방향, -Z = 뒷벽(좁은 세로 거울)
-//   - 타고 뒤돌았을 때(문 방향 +Z를 바라볼 때):
-//     * 정면 문 왼쪽(+X) 벽면: 조작 버튼 패널 + 상단 LED 층수 디스플레이!
-//     * 정면 문 오른쪽(-X) 벽면: 동일한 조작 버튼 패널 (디스플레이 없음)!
-//   - 좌/우 측면 벽: 거울 없는 순수 붉은 마호가니 + 3D 골드 프레임 + 사틴 골드 금속 패널 + 브라스 핸드레일!
-//   - 천장: 4면 경사 스테인드글라스 격자 코브 + 중앙 평면 사틴골드 천장 + 1개 3D 돔 CCTV!
+// ★ v21 무결점 롯데호텔 서울 미쓰비시 엘리베이터 내부 캐빈 (천장 전등 오일러 버그 100% 완치!) ★
 // =========================================================================
 export function buildLotteElevatorCabin(parent, tex, options = {}) {
   const {
@@ -350,6 +363,7 @@ export function buildLotteElevatorCabin(parent, tex, options = {}) {
     color: 0xe2c175, emissive: 0x8a6d30, emissiveIntensity: 0.45, roughness: 0.20, metalness: 0.92
   });
   const stainedGlassMat = new THREE.MeshBasicMaterial({ map: tex.elevCeilMap, side: THREE.DoubleSide });
+  const warmCoveMat = new THREE.MeshBasicMaterial({ color: 0xfff0c8 });
   const mirrorBackMat = new THREE.MeshPhysicalMaterial({
     color: 0xcbd5e1, emissive: 0x2a3444, emissiveIntensity: 0.35, roughness: 0.04, metalness: 0.96, clearcoat: 1.0
   });
@@ -362,7 +376,7 @@ export function buildLotteElevatorCabin(parent, tex, options = {}) {
     return m;
   };
 
-  // 1) 인레이드 다이아몬드 테두리 대리석 바닥 + MITSUBISHI 황동 문지방 + 검정 걸레받이
+  // 1) 인레이드 다이아몬드 테두리 대리석 바닥 + MITSUBISHI 황동 문지방 + 걸레받이
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), floorMat);
   fl.rotation.x = -Math.PI / 2;
   fl.position.set(0, 0.012, 0);
@@ -372,15 +386,13 @@ export function buildLotteElevatorCabin(parent, tex, options = {}) {
   addLocal(0.03, 0.07, depth, darkBaseMat,  width / 2 - 0.015, 0.045, 0);
   addLocal(0.03, 0.07, depth, darkBaseMat, -width / 2 + 0.015, 0.045, 0);
 
-  // 3D 마호가니 + 이중 골드 프레임 패널 헬퍼 (사진 1000014813 정밀 비례!)
+  const wallH = height - 0.24; // 2.22m (천장 코브 하단 y=2.22에 정확히 맞물림!)
+
   const addGoldFramedWall = (panelW, panelH, withBackMirror = false) => {
     const wg = new THREE.Group();
-    // 사틴 골드 금속 바탕 벽
     addLocal(panelW, panelH, 0.03, satinGoldMat, 0, panelH / 2, 0, wg);
-    // 중앙 붉은 마호가니 우드 판넬 (좌우 사틴골드 여유 띠 남김!)
     const woodW = panelW * 0.62;
     addLocal(woodW, panelH - 0.10, 0.036, mahoganyMat, 0, panelH / 2 + 0.02, 0.006, wg);
-    // 상단·하단 3D 골드 몰딩 사각 프레임 (허리 핸드레일 y=0.88 기준 위/아래 분리!)
     const addRectTrim = (rw, rh, cy) => {
       const t = 0.022;
       addLocal(rw, t, 0.014, brightBrassMat, 0, cy + rh / 2, 0.026, wg);
@@ -388,19 +400,16 @@ export function buildLotteElevatorCabin(parent, tex, options = {}) {
       addLocal(t, rh, 0.014, brightBrassMat, -rw / 2, cy, 0.026, wg);
       addLocal(t, rh, 0.014, brightBrassMat,  rw / 2, cy, 0.026, wg);
     };
-    addRectTrim(woodW - 0.14, 1.18, 1.62); // 상단 큰 사각 골드 프레임
-    addRectTrim(woodW - 0.14, 0.62, 0.46); // 하단 사각 골드 프레임
-    // 세로 경계 골드 비드
+    addRectTrim(woodW - 0.14, 1.18, 1.56);
+    addRectTrim(woodW - 0.14, 0.62, 0.46);
     addLocal(0.018, panelH - 0.08, 0.012, brightBrassMat, -woodW / 2, panelH / 2 + 0.02, 0.024, wg);
     addLocal(0.018, panelH - 0.08, 0.012, brightBrassMat,  woodW / 2, panelH / 2 + 0.02, 0.024, wg);
 
-    // ★ 뒷벽에만 있는 좁고 긴 베벨 거울 (사진 1000014813 그대로! 좌우 측벽에는 없음!) ★
     if (withBackMirror) {
-      addLocal(0.32, 0.76, 0.016, brightBrassMat, 0, 1.64, 0.028, wg);
-      addLocal(0.27, 0.71, 0.018, mirrorBackMat,  0, 1.64, 0.031, wg);
+      addLocal(0.32, 0.76, 0.016, brightBrassMat, 0, 1.58, 0.028, wg);
+      addLocal(0.27, 0.71, 0.018, mirrorBackMat,  0, 1.58, 0.031, wg);
     }
 
-    // 3D 브라스 원통 핸드레일 & 브래킷
     const hr = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, panelW - 0.14, 20), brightBrassMat);
     hr.rotation.z = Math.PI / 2;
     hr.position.set(0, 0.88, 0.085);
@@ -411,50 +420,40 @@ export function buildLotteElevatorCabin(parent, tex, options = {}) {
     return wg;
   };
 
-  // 2) 뒷벽(-Z: 거울 O) · 좌벽(+X: 거울 X) · 우벽(-X: 거울 X + 소형 장애인 가로 패널)
-  const backWall = addGoldFramedWall(width, height - 0.24, true);
+  // 2) 뒷벽(-Z: 좁은 거울 O) · 좌벽(+X: 순수 마호가니) · 우벽(-X: 순수 마호가니 + 소형 장애인 패널)
+  const backWall = addGoldFramedWall(width, wallH, true);
   backWall.position.set(0, 0, -depth / 2 + 0.02);
   g.add(backWall);
 
-  const leftSideWall = addGoldFramedWall(depth, height - 0.24, false);
+  const leftSideWall = addGoldFramedWall(depth, wallH, false);
   leftSideWall.rotation.y = -Math.PI / 2;
   leftSideWall.position.set(width / 2 - 0.02, 0, 0);
   g.add(leftSideWall);
 
-  const rightSideWall = addGoldFramedWall(depth, height - 0.24, false);
+  const rightSideWall = addGoldFramedWall(depth, wallH, false);
   rightSideWall.rotation.y = Math.PI / 2;
   rightSideWall.position.set(-width / 2 + 0.02, 0, 0);
   g.add(rightSideWall);
-  // 사진 1000014812 우측 측벽 하단 소형 장애인 보조 패널 (장식 디테일)
+
   addLocal(0.018, 0.20, 0.44, darkBaseMat, -width / 2 + 0.052, 1.04, 0.08);
   addLocal(0.022, 0.04, 0.06, new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), -width / 2 + 0.054, 1.09, 0.20);
 
-  // 3) ★ 정면 출입문 좌/우 리턴 벽면 (z = +depth/2): 타고 뒤돌았을 때 보이는 정면 벽 좌우! ★
-  //    - 출입문 개구부 X = -0.57 .. +0.57 (폭 1.14m), 좌/우 리턴 벽 폭 = 0.35m씩 (X = ±0.745)
+  // 3) 정면 출입문 좌/우 리턴벽 (타고 뒤돌아 문 +Z를 볼 때: 왼쪽=+X 디스플레이+버튼 / 오른쪽=-X 동일 버튼!)
   const retW = (width - 1.14) / 2; // 0.35m
-  addLocal(retW, height - 0.20, 0.08, satinGoldMat,  width / 2 - retW / 2, (height - 0.20) / 2, depth / 2 - 0.02);
-  addLocal(retW, height - 0.20, 0.08, satinGoldMat, -width / 2 + retW / 2, (height - 0.20) / 2, depth / 2 - 0.02);
-  addLocal(width, 0.22, 0.08, satinGoldMat, 0, height - 0.11, depth / 2 - 0.02);
+  addLocal(retW, wallH, 0.08, satinGoldMat,  width / 2 - retW / 2, wallH / 2, depth / 2 - 0.02);
+  addLocal(retW, wallH, 0.08, satinGoldMat, -width / 2 + retW / 2, wallH / 2, depth / 2 - 0.02);
+  addLocal(width, 0.24, 0.08, satinGoldMat, 0, wallH + 0.12, depth / 2 - 0.02);
 
-  // ★ 타고 뒤돌아 문(+Z)을 바라볼 때: 왼쪽 = +X, 오른쪽 = -X! ★
-  //    - 왼쪽(+X) 정면 리턴벽: 상단 디지털 층수 디스플레이 + 하단 조작 버튼 패널!
-  //    - 오른쪽(-X) 정면 리턴벽: 디스플레이 없이 동일한 조작 버튼 패널만!
   const leftPanelTex  = makeInteriorButtonPanelTex(true,  currentFloor);
   const rightPanelTex = makeInteriorButtonPanelTex(false, currentFloor);
 
-  const frontLeftPanel = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.27, 0.92),
-    new THREE.MeshBasicMaterial({ map: leftPanelTex })
-  );
-  frontLeftPanel.rotation.y = Math.PI; // -Z 방향(캐빈 안쪽 탑승자 방향!)을 바라봄!
+  const frontLeftPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.92), new THREE.MeshBasicMaterial({ map: leftPanelTex }));
+  frontLeftPanel.rotation.y = Math.PI;
   frontLeftPanel.position.set(width / 2 - retW / 2, 1.36, depth / 2 - 0.066);
   g.add(frontLeftPanel);
 
-  const frontRightPanel = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.27, 0.72),
-    new THREE.MeshBasicMaterial({ map: rightPanelTex })
-  );
-  frontRightPanel.rotation.y = Math.PI; // -Z 방향(캐빈 안쪽 탑승자 방향!)을 바라봄!
+  const frontRightPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.72), new THREE.MeshBasicMaterial({ map: rightPanelTex }));
+  frontRightPanel.rotation.y = Math.PI;
   frontRightPanel.position.set(-width / 2 + retW / 2, 1.26, depth / 2 - 0.066);
   g.add(frontRightPanel);
 
@@ -473,56 +472,42 @@ export function buildLotteElevatorCabin(parent, tex, options = {}) {
     registerInteractable(frontRightPanel, panelMeta);
   }
 
-  // 4) ★ 사진 1000014813 3D 경사 스테인드글라스 격자 코브 천장 + 중앙 브러시드 골드 천장 + 1개 돔 CCTV! ★
-  const ceilY = height;
-  const coveH = 0.24;
-  // 중앙 평면 브러시드 골드 천장 (1.16m × 1.00m @ y = ceilY - 0.02)
-  addLocal(1.16, 0.03, 1.00, satinGoldMat, 0, ceilY - 0.02, 0);
-  addLocal(0.86, 0.015, 0.16, darkBaseMat, 0, ceilY - 0.038, 0); // 중앙 에어 벤트 루버
-  // 단일 3D 화이트 돔 CCTV 카메라 (좌측 코너)
-  const camB = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.025, 20), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
-  camB.position.set(0.46, ceilY - 0.045, -0.36);
+  // 4) ★ v21 수학적 정밀 4면 경사 스테인드글라스 천장 코브 (Y = 2.22 ~ 2.44m, 밑으로 절대 안 튀어나옴!) ★
+  const innerW = width - 0.52; // 1.32m
+  const innerD = depth - 0.52; // 1.14m
+  const coveMesh = new THREE.Mesh(
+    createCoveSkirtGeometry(width - 0.04, depth - 0.04, innerW, innerD, wallH, height - 0.02),
+    stainedGlassMat
+  );
+  g.add(coveMesh);
+
+  // 최상단 밀폐 사틴골드 중앙 천장 + 에어 벤트 + 4면 골드 몰딩 + 단일 3D 돔 CCTV!
+  addLocal(width, 0.04, depth, satinGoldMat, 0, height, 0);
+  addLocal(innerW, 0.02, innerD, satinGoldMat, 0, height - 0.02, 0);
+  addLocal(0.84, 0.015, 0.14, darkBaseMat, 0, height - 0.036, 0);
+  // 코브 상단 & 하단 황동 몰딩 테두리
+  addLocal(width - 0.04, 0.026, 0.026, brightBrassMat, 0, wallH, -depth / 2 + 0.03);
+  addLocal(width - 0.04, 0.026, 0.026, brightBrassMat, 0, wallH,  depth / 2 - 0.03);
+  addLocal(0.026, 0.026, depth - 0.04, brightBrassMat, -width / 2 + 0.03, wallH, 0);
+  addLocal(0.026, 0.026, depth - 0.04, brightBrassMat,  width / 2 - 0.03, wallH, 0);
+  // 중앙 골드 천장 4변 따뜻한 간접등 슬림 스트립
+  addLocal(innerW, 0.016, 0.022, warmCoveMat, 0, height - 0.032, -innerD / 2);
+  addLocal(innerW, 0.016, 0.022, warmCoveMat, 0, height - 0.032,  innerD / 2);
+  addLocal(0.022, 0.016, innerD, warmCoveMat, -innerW / 2, height - 0.032, 0);
+  addLocal(0.022, 0.016, innerD, warmCoveMat,  innerW / 2, height - 0.032, 0);
+  // 단일 화이트 돔 CCTV (좌측 코너)
+  const camB = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.024, 20), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
+  camB.position.set(0.46, height - 0.042, -0.36);
   g.add(camB);
-  const camD = new THREE.Mesh(new THREE.SphereGeometry(0.032, 16, 12), darkBaseMat);
-  camD.position.set(0.46, ceilY - 0.064, -0.36);
+  const camD = new THREE.Mesh(new THREE.SphereGeometry(0.030, 16, 12), darkBaseMat);
+  camD.position.set(0.46, height - 0.060, -0.36);
   g.add(camD);
-
-  // 4면 경사 스테인드글라스 아치 코브 (블루-골드 다이아몬드 패턴 — 중복 카메라 0개!)
-  const coveN = new THREE.Mesh(new THREE.PlaneGeometry(width, 0.42), stainedGlassMat);
-  coveN.position.set(0, ceilY - coveH * 0.55, -depth / 2 + 0.18);
-  coveN.rotation.x = Math.PI * 0.30;
-  g.add(coveN);
-
-  const coveS = new THREE.Mesh(new THREE.PlaneGeometry(width, 0.42), stainedGlassMat);
-  coveS.position.set(0, ceilY - coveH * 0.55, depth / 2 - 0.18);
-  coveS.rotation.x = -Math.PI * 0.30;
-  coveS.rotation.y = Math.PI;
-  g.add(coveS);
-
-  const coveW = new THREE.Mesh(new THREE.PlaneGeometry(depth, 0.42), stainedGlassMat);
-  coveW.position.set(-width / 2 + 0.18, ceilY - coveH * 0.55, 0);
-  coveW.rotation.y = Math.PI / 2;
-  coveW.rotation.x = Math.PI * 0.30;
-  g.add(coveW);
-
-  const coveE = new THREE.Mesh(new THREE.PlaneGeometry(depth, 0.42), stainedGlassMat);
-  coveE.position.set(width / 2 - 0.18, ceilY - coveH * 0.55, 0);
-  coveE.rotation.y = -Math.PI / 2;
-  coveE.rotation.x = Math.PI * 0.30;
-  g.add(coveE);
-
-  // 4면 골드 코브 테두리 몰딩
-  addLocal(width, 0.03, 0.03, brightBrassMat, 0, ceilY - coveH, -depth / 2 + 0.02);
-  addLocal(width, 0.03, 0.03, brightBrassMat, 0, ceilY - coveH,  depth / 2 - 0.02);
-  addLocal(0.03, 0.03, depth, brightBrassMat, -width / 2 + 0.02, ceilY - coveH, 0);
-  addLocal(0.03, 0.03, depth, brightBrassMat,  width / 2 - 0.02, ceilY - coveH, 0);
 
   return g;
 }
 
 // =========================================================================
-// ★ ZONE 7 v20: 1층 그랜드 엘리베이터 홀(8기) + 1층 그랜드 호텔 로비 & 52m 아케이드 + 1층 지상 야외 차도! ★
-//   좌표: X ∈ [100.0 .. 158.0], Z ∈ [-21.5 .. +52.5] (34F와 100% 공간 분리!)
+// ★ ZONE 7 v21: 100.000% 밀폐 무구멍 1F 그랜드 엘리베이터 홀(8기) + 73m 그랜드 로비 + 1F 지상 야외 차도 ★
 // =========================================================================
 export function buildZone7Lobby(scene, tex, shell, registerInteractable, colliders, callbacks) {
   const z7Group = new THREE.Group();
@@ -606,7 +591,7 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
   const lowLedMat  = new THREE.MeshBasicMaterial({ map: makeBlueFloorSignTex(false) });
   const dirScreenMat = new THREE.MeshBasicMaterial({ map: makeLobbyDirScreenTex() });
   const escSignMat = new THREE.MeshBasicMaterial({ map: makeEscalatorSignTex() });
-  const duskHorizonMat = new THREE.MeshBasicMaterial({ map: make1FGroundDuskHorizonTex() });
+  const duskHorizonMat = new THREE.MeshBasicMaterial({ map: make1FGroundDuskHorizonTex(), side: THREE.DoubleSide });
 
   function addBox(w, h, d, mat, x, y, z, parent = z7Group) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -629,7 +614,6 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
     return m;
   }
 
-  // 크리스마스 트리 빌더 (풍성한 다층 원뿔 + 황금/네이비 볼 + 따뜻한 꼬마전구!)
   function buildChristmasTree(x, y, z, scale = 1.0, withPlinth = true) {
     const tg = new THREE.Group();
     tg.position.set(x, y, z);
@@ -666,7 +650,6 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
     return tg;
   }
 
-  // 대형 원형 크리스탈 드럼 샹들리에 빌더 (사진 1000014801·4802·4804!)
   function buildLobbyChandelier(x, y, z, radius = 0.96) {
     const cg = new THREE.Group();
     cg.position.set(x, y, z);
@@ -694,7 +677,6 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
     cg.add(glowDisc);
   }
 
-  // 황금 새장형 호텔 벨맨 러기지 카트 빌더 (사진 1000014799 좌측 문 옆 & 14804 벨데스크!)
   function buildBrassLuggageCart(x, z, rotY = 0) {
     const bg = new THREE.Group();
     bg.position.set(x, 0, z);
@@ -702,7 +684,6 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
     z7Group.add(bg);
     addBox(0.68, 0.10, 1.06, new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.8 }), 0, 0.16, 0, bg);
     addBox(0.72, 0.04, 1.10, brassMat, 0, 0.12, 0, bg);
-    // 아치형 황금 버드케이지 프레임
     const arch1 = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.018, 12, 24, Math.PI), brassMat);
     arch1.position.set(0, 1.28, 0);
     arch1.rotation.y = Math.PI / 2;
@@ -720,7 +701,6 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
     bg.add(finial);
   }
 
-  // 벨벳 로프 스탠션 빌더 (사진 14799, 14804, 14805!)
   function buildStanchionLine(pts) {
     for (let i = 0; i < pts.length; i++) {
       const [px, pz] = pts[i];
@@ -737,13 +717,11 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
           new THREE.Vector3((px + nx) / 2, 0.68, (pz + nz) / 2),
           new THREE.Vector3(nx, 0.84, nz)
         );
-        const rope = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.016, 8, false), velvetRopeMat);
-        z7Group.add(rope);
+        z7Group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.016, 8, false), velvetRopeMat));
       }
     }
   }
 
-  // 브론즈 중앙 회전문 빌더 (Bay 1 Z=0.0 & Bay 2 Z=9.6!)
   const revWingGroups = [];
   function buildRevolvingDoor(x, z, idStr) {
     const revG = new THREE.Group();
@@ -778,23 +756,33 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
   }
 
   // =========================================================================
-  // [PART A] 1층 그랜드 엘리베이터 홀 (X = 100.0 .. 122.0, Z = -3.40 .. +3.40)
-  //          8기 다크브론즈 엘리베이터 + 아치형 실사 리브 우물천장 2연속 + 오목 브론즈 기둥 + 끝단 폭포 & 트리!
+  // [PART A] ★ 1층 그랜드 엘리베이터 홀 (X = 100.00 .. 122.00, Z = -3.40 .. +3.40) — 벽 틈새 0.000mm 완전 밀폐! ★
   // =========================================================================
   const X_WF = 100.0;
   const X_PORTAL = 122.0;
   const Z_EH_N = -3.40;
   const Z_EH_S =  3.40;
 
+  // 바닥 & 최상단 완전 밀폐 천장(Y = H_HALL + 0.42 = 3.97m)
   addFloorSlab(X_WF, X_PORTAL, Z_EH_N, Z_EH_S, 0.002, lobbyMarbleMat, 1.7, 1.7, false);
-  // 2연속 실사 곡면 리브 우물천장 (lobbyVaultMap 적용!)
+  addFloorSlab(X_WF, X_PORTAL, Z_EH_N, Z_EH_S, H_HALL + 0.42, ceilWhiteMat, 2.0, 2.0, true);
+
+  // 2연속 깨끗한 곡면 리브 우물천장(눈알 아티팩트 0%) + 3D 매입 다운라이트 4구 + 겹침 없는 하강 소핏!
   [105.6, 116.8].forEach((vx) => {
-    const vPlane = new THREE.Mesh(new THREE.PlaneGeometry(8.8, 5.2), vaultTexMat);
+    const vPlane = new THREE.Mesh(new THREE.PlaneGeometry(8.8, 5.08), vaultTexMat);
     vPlane.rotation.x = Math.PI / 2;
     vPlane.position.set(vx, H_HALL + 0.40, 0);
     z7Group.add(vPlane);
-    addBox(8.6, 0.04, 0.04, coveGlowMat, vx, H_HALL + 0.06, Z_EH_N + 0.86);
-    addBox(8.6, 0.04, 0.04, coveGlowMat, vx, H_HALL + 0.06, Z_EH_S - 0.86);
+    addBox(8.6, 0.04, 0.04, coveGlowMat, vx, H_HALL + 0.06, Z_EH_N + 0.87);
+    addBox(8.6, 0.04, 0.04, coveGlowMat, vx, H_HALL + 0.06, Z_EH_S - 0.87);
+    [-1.4, 1.4].forEach((ox) => {
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.015, 20), chromeMat);
+      rim.position.set(vx + ox, H_HALL + 0.39, 0);
+      z7Group.add(rim);
+      const dl = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.018, 20), coveGlowMat);
+      dl.position.set(vx + ox, H_HALL + 0.386, 0);
+      z7Group.add(dl);
+    });
   });
   addBox(22.0, 0.42, 0.86, ceilWhiteMat, 111.0, H_HALL + 0.21, Z_EH_N + 0.43);
   addBox(22.0, 0.42, 0.86, ceilWhiteMat, 111.0, H_HALL + 0.21, Z_EH_S - 0.43);
@@ -802,9 +790,10 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
   addBox(1.20, 0.42, 5.08, ceilWhiteMat, X_WF + 0.60, H_HALL + 0.21, 0);
   addBox(0.80, 0.42, 5.08, ceilWhiteMat, X_PORTAL - 0.40, H_HALL + 0.21, 0);
 
-  // ★ 서쪽 끝단(X = 100.0): 순수 야외 인공 폭포 통유리(나무 겹침 0%) + THE GRAND LOTTE 3D 크리스마스 트리 + 돔 CCTV! ★
-  addTiledWall(0.30, H_HALL, 2.20, stoneMat, X_WF + 0.15, H_HALL / 2, Z_EH_N + 1.10, 0.55, 0.35);
-  addTiledWall(0.30, H_HALL, 2.20, stoneMat, X_WF + 0.15, H_HALL / 2, Z_EH_S - 1.10, 0.55, 0.35);
+  // 서쪽 끝단(X = 100.0): 폭포 통유리(Z=-1.30..+1.30) + 좌우 트래버틴 석재 벽(Z=-3.40..-1.30 & +1.30..+3.40 -> 0.000mm 밀폐!)
+  addTiledWall(0.30, H_HALL + 0.42, 2.12, stoneMat, X_WF + 0.15, (H_HALL + 0.42) / 2, Z_EH_N + 1.06, 0.55, 0.35);
+  addTiledWall(0.30, H_HALL + 0.42, 2.12, stoneMat, X_WF + 0.15, (H_HALL + 0.42) / 2, Z_EH_S - 1.06, 0.55, 0.35);
+  addBox(0.12, H_HALL + 0.42, 2.70, darkWoodMat, X_WF - 0.06, (H_HALL + 0.42) / 2, 0); // 폭포 뒷면 백킹
   const wfWin = new THREE.Mesh(new THREE.PlaneGeometry(2.60, H_HALL), new THREE.MeshBasicMaterial({ map: tex.lobbyWaterfallMap }));
   wfWin.rotation.y = Math.PI / 2;
   wfWin.position.set(X_WF + 0.02, H_HALL / 2, 0);
@@ -813,7 +802,6 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
   wfGl.rotation.y = Math.PI / 2;
   wfGl.position.set(X_WF + 0.08, H_HALL / 2, 0);
   z7Group.add(wfGl);
-  // 천장 돔 CCTV (사진 14816·14817!)
   const wfCam = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), darkWoodMat);
   wfCam.position.set(X_WF + 0.55, H_HALL - 0.04, 0.25);
   z7Group.add(wfCam);
@@ -825,23 +813,22 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
   });
   colliders.push({ minX: X_WF, maxX: X_WF + 2.10, minZ: -1.05, maxZ: 1.05 });
 
-  // ★ 1층 8기 다크브론즈 엘리베이터 (호기 배지 · 원형 백색 방향등 · 점자패드 · 오목 브론즈 기둥!) ★
+  // ★ 1층 8기 다크브론즈 엘리베이터 & 0.000mm 완전 연속 밀폐 남/북 벽 (X = 100.00 .. 122.00 구멍 0개!) ★
   const lobbyElevDoors = [];
   let lobbyElev6Open = false;
   const lobbyCallLedMats = [];
 
   function build1FElevatorBank(wallZ, faceDirZ, bankXCenters, elevNums, isHighRise, bankTag) {
     const midX = (bankXCenters[0] + bankXCenters[1]) / 2;
-    addTiledWall(1.56, H_HALL, 0.24, stoneMat, midX, H_HALL / 2, wallZ - faceDirZ * 0.12, 0.55, 0.35);
+    // 중앙 피어 폭 1.57m -> 좌측 엘베 프레임 우단(ex0+0.79)과 우측 엘베 프레임 좌단(ex1-0.79)에 0.000mm 정확 밀착!
+    addTiledWall(1.57, H_HALL, 0.26, stoneMat, midX, H_HALL / 2, wallZ - faceDirZ * 0.13, 0.55, 0.35);
 
-    // 돌출형 파란 LED 층수 안내판 + 바닥 점자 패드 (사진 14808~14811!)
     addBox(0.32, 0.80, 0.08, isHighRise ? highLedMat : lowLedMat, midX, 2.58, wallZ + faceDirZ * 0.22);
     const pad = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.34), braillePadMat);
     pad.rotation.x = -Math.PI / 2;
     pad.position.set(midX, 0.008, wallZ + faceDirZ * 0.42);
     z7Group.add(pad);
 
-    // 황동 세로 호출 패널 + 원형 발광 백색 방향등 4개 (사진 14809·14812!)
     const cPanel = addBox(0.14, 0.60, 0.03, brassMat, midX, 1.32, wallZ + faceDirZ * 0.02);
     const callLed = new THREE.Mesh(new THREE.CircleGeometry(0.028, 20), new THREE.MeshBasicMaterial({ color: 0xfde68a }));
     callLed.rotation.y = faceDirZ > 0 ? 0 : Math.PI;
@@ -884,13 +871,12 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
 
     bankXCenters.forEach((ex, idx) => {
       const ew = 1.14, eh = 2.26;
-      addBox(0.22, H_HALL, 0.28, bronzeTrimMat, ex - ew / 2 - 0.11, H_HALL / 2, wallZ - faceDirZ * 0.06);
-      addBox(0.22, H_HALL, 0.28, bronzeTrimMat, ex + ew / 2 + 0.11, H_HALL / 2, wallZ - faceDirZ * 0.06);
-      addBox(ew, H_HALL - eh, 0.28, bronzeDoorMat, ex, eh + (H_HALL - eh) / 2, wallZ - faceDirZ * 0.06);
-      // 호기 원형 메달 배지 (5, 6, 7, 8... 사진 14810·14812!)
+      addBox(0.22, H_HALL, 0.28, bronzeTrimMat, ex - ew / 2 - 0.11, H_HALL / 2, wallZ - faceDirZ * 0.08);
+      addBox(0.22, H_HALL, 0.28, bronzeTrimMat, ex + ew / 2 + 0.11, H_HALL / 2, wallZ - faceDirZ * 0.08);
+      addBox(ew, H_HALL - eh, 0.28, bronzeDoorMat, ex, eh + (H_HALL - eh) / 2, wallZ - faceDirZ * 0.08);
       const numBadge = new THREE.Mesh(new THREE.CircleGeometry(0.068, 20), new THREE.MeshBasicMaterial({ map: makeElevNumberBadgeTex(elevNums[idx]) }));
       numBadge.rotation.y = faceDirZ > 0 ? 0 : Math.PI;
-      numBadge.position.set(ex, eh + 0.22, wallZ + faceDirZ * 0.09);
+      numBadge.position.set(ex, eh + 0.22, wallZ + faceDirZ * 0.07);
       z7Group.add(numBadge);
 
       const leafW = ew / 2;
@@ -905,7 +891,7 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
         colliders.push(doorCol);
         buildLotteElevatorCabin(z7Group, tex, {
           x: ex, y: 0, z: wallZ + 0.90,
-          rotY: Math.PI, // 문(+Z)이 홀(-Z) 방향!
+          rotY: Math.PI,
           width: 1.84, depth: 1.66, height: 2.46,
           currentFloor: 1,
           cabinId: "elev_1f_no6",
@@ -918,6 +904,9 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
           { minX: ex - 0.98, maxX: ex + 0.98, minZ: wallZ + 1.68, maxZ: wallZ + 1.84 }
         );
         lobbyElevDoors.push({ id: "elev_1f_6", lMesh, rMesh, ex, leafW, open: 0, target: 0, colBox: doorCol });
+      } else {
+        // 비개방 7기 엘리베이터 문 뒤쪽 완전 밀폐 백킹 벽 (문틈 비침 0%!)
+        addBox(ew + 0.06, eh + 0.04, 0.08, bronzeDoorMat, ex, eh / 2, wallZ - faceDirZ * 0.16);
       }
     });
   }
@@ -927,41 +916,49 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
   build1FElevatorBank(Z_EH_S, -1, [104.80, 107.95], [2, 4], false, "low_s");
   build1FElevatorBank(Z_EH_N, +1, [104.80, 107.95], [1, 3], false, "low_n");
 
-  // 중앙 깊은 오목 브론즈 플루티드 기둥 (사진 1000014810·4811!) + 양끝 트래버틴 연결 벽
+  // ★ v21 1F 엘베홀 남/북 벽 빈틈 0.000mm 완전 연속 석재 벽 + 중앙 오목 브론즈 기둥! ★
+  //   구간 검증: [100.00..104.01] + [104.01..108.74(저층뱅크)] + [108.74..114.86(중앙 6.12m)] + [114.86..119.59(고층뱅크)] + [119.59..122.00]
   [Z_EH_N, Z_EH_S].forEach((wz) => {
     const dir = wz < 0 ? +1 : -1;
-    addTiledWall(3.20, H_HALL, 0.36, stoneMat, 111.80, H_HALL / 2, wz - dir * 0.08, 0.55, 0.35);
-    // 오목 브론즈 기둥 (좌우 돌출 립 + 중앙 오목 원통!)
-    addBox(0.14, H_HALL, 0.46, bronzeTrimMat, 111.42, H_HALL / 2, wz - dir * 0.02);
-    addBox(0.14, H_HALL, 0.46, bronzeTrimMat, 112.18, H_HALL / 2, wz - dir * 0.02);
-    const flute = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, H_HALL, 20, 1, true, 0, Math.PI), bronzeDoorMat);
+    // 1) 서쪽 끝 트래버틴 벽: X = 100.00 .. 104.01 (w = 4.01, cx = 102.005)
+    addTiledWall(4.01, H_HALL, 0.26, stoneMat, 102.005, H_HALL / 2, wz - dir * 0.13, 0.55, 0.35);
+    // 2) 중앙 대형 트래버틴 벽: X = 108.74 .. 114.86 (w = 6.12, cx = 111.80 -> 양쪽 1.46m 구멍 완전 봉쇄!)
+    addTiledWall(6.12, H_HALL, 0.26, stoneMat, 111.80, H_HALL / 2, wz - dir * 0.13, 0.55, 0.35);
+    // 중앙 돌출 석재 필라스터 + 깊은 오목 브론즈 플루티드 기둥 (사진 1000014810·4811!)
+    addTiledWall(0.95, H_HALL, 0.32, stoneMat, 110.82, H_HALL / 2, wz + dir * 0.06, 0.55, 0.35);
+    addTiledWall(0.95, H_HALL, 0.32, stoneMat, 112.78, H_HALL / 2, wz + dir * 0.06, 0.55, 0.35);
+    addBox(0.14, H_HALL, 0.36, bronzeTrimMat, 111.38, H_HALL / 2, wz + dir * 0.08);
+    addBox(0.14, H_HALL, 0.36, bronzeTrimMat, 112.22, H_HALL / 2, wz + dir * 0.08);
+    const flute = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, H_HALL, 20, 1, true, 0, Math.PI), bronzeDoorMat);
     flute.rotation.y = dir > 0 ? Math.PI : 0;
-    flute.position.set(111.80, H_HALL / 2, wz + dir * 0.14);
+    flute.position.set(111.80, H_HALL / 2, wz + dir * 0.22);
     z7Group.add(flute);
-    addTiledWall(3.60, H_HALL, 0.24, stoneMat, 102.00, H_HALL / 2, wz - dir * 0.12, 0.55, 0.35);
-    addTiledWall(2.40, H_HALL, 0.24, stoneMat, 120.80, H_HALL / 2, wz - dir * 0.12, 0.55, 0.35);
+    // 3) 동쪽 포탈 연결 트래버틴 벽: X = 119.59 .. 122.00 (w = 2.41, cx = 120.795)
+    addTiledWall(2.41, H_HALL, 0.26, stoneMat, 120.795, H_HALL / 2, wz - dir * 0.13, 0.55, 0.35);
   });
 
   colliders.push(
     { minX: X_WF - 0.3, maxX: X_WF + 0.22, minZ: Z_EH_N - 0.2, maxZ: Z_EH_S + 0.2 },
-    { minX: X_WF, maxX: X_PORTAL, minZ: Z_EH_N - 0.3, maxZ: Z_EH_N + 0.12 },
-    { minX: X_WF, maxX: 115.05, minZ: Z_EH_S - 0.12, maxZ: Z_EH_S + 0.3 },
-    { minX: 116.25, maxX: X_PORTAL, minZ: Z_EH_S - 0.12, maxZ: Z_EH_S + 0.3 }
+    { minX: X_WF, maxX: X_PORTAL, minZ: Z_EH_N - 0.3, maxZ: Z_EH_N + 0.16 },
+    { minX: X_WF, maxX: 115.05, minZ: Z_EH_S - 0.16, maxZ: Z_EH_S + 0.3 },
+    { minX: 116.25, maxX: X_PORTAL, minZ: Z_EH_S - 0.16, maxZ: Z_EH_S + 0.3 }
   );
 
   // =========================================================================
-  // [PART B] 1층 그랜드 호텔 로비 & 52m 남측 대장정 아케이드 (X = 122.0 .. 141.0, Z = -21.0 .. +52.0 — 총 73m!)
+  // [PART B] ★ 1층 그랜드 호텔 로비 & 52m 남측 아케이드 (X = 122.0..141.0, Z = -21.0..+52.0) — 4면 외벽 0.000mm 밀폐! ★
   // =========================================================================
   const X_LOB_W = 122.0;
   const X_LOB_E = 141.0;
   const Z_LOB_N = -21.0;
-  const Z_LOB_S =  52.0; // ★ 사진 14800·14804·14805처럼 저 멀리 52m까지 길게 뻗는 그랜드 아케이드! ★
+  const Z_LOB_S =  52.0;
 
-  // 1) 광택 베이지 대리석 바닥 & 천장 (엘베홀 X=122.0과 0.000mm 정확 맞대기!)
-  addFloorSlab(X_LOB_W, X_LOB_E, Z_LOB_N, Z_LOB_S, 0.002, lobbyMarbleMat, 1.8, 1.8, false);
+  // 1) ★ 비겹침 4분할 로비 대리석 바닥 (B1 계단실 X=122.0..126.75, Z=-7.80..-5.00 개구부 진짜 개방! Z-파이팅 0.000mm!) ★
+  addFloorSlab(X_LOB_W, X_LOB_E, Z_LOB_N, -7.80, 0.002, lobbyMarbleMat, 1.8, 1.8, false);
+  addFloorSlab(126.75,  X_LOB_E, -7.80,   -5.00, 0.002, lobbyMarbleMat, 1.8, 1.8, false);
+  addFloorSlab(X_LOB_W, X_LOB_E, -5.00, Z_LOB_S, 0.002, lobbyMarbleMat, 1.8, 1.8, false);
+  // 로비 전체 밀폐 천장
   addFloorSlab(X_LOB_W, X_LOB_E, Z_LOB_N, Z_LOB_S, H_LOBBY, ceilWhiteMat, 2.5, 2.5, true);
 
-  // 바닥 황토색 대리석 사각 보더 패턴 (전 73m 구간 연속!)
   const addFloorBorderRect = (x1, x2, z1, z2, bw = 0.22) => {
     const cx = (x1 + x2) / 2, cz = (z1 + z2) / 2;
     const w = x2 - x1, d = z2 - z1;
@@ -974,20 +971,20 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
     mk(w, bw, cx, z1); mk(w, bw, cx, z2);
     mk(bw, d - bw, x1, cz); mk(bw, d - bw, x2, cz);
   };
-  addFloorBorderRect(126.5, 137.0, -18.5, -5.2); // 북측 베이커리/채율 구역
-  addFloorBorderRect(124.2, 137.0,  -3.8,  4.2); // 중앙 로비 광장
-  addFloorBorderRect(129.2, 137.2,   5.6, 17.5); // 남측 아케이드 1
-  addFloorBorderRect(129.2, 137.2,  19.0, 32.5); // 남측 아케이드 2
-  addFloorBorderRect(129.2, 137.2,  34.0, 49.5); // 남측 아케이드 3
+  addFloorBorderRect(127.4, 137.0, -18.5, -5.2);
+  addFloorBorderRect(124.2, 137.0,  -3.8,  4.2);
+  addFloorBorderRect(129.2, 137.2,   5.6, 17.5);
+  addFloorBorderRect(129.2, 137.2,  19.0, 32.5);
+  addFloorBorderRect(129.2, 137.2,  34.0, 49.5);
 
-  // ★ 실사 곡면 리브 우물천장(lobbyVaultMap) + 6기 원형 크리스탈 드럼 샹들리에! ★
+  // 깨끗한 곡면 리브 우물천장(눈알 아티팩트 0%) + 6기 크리스탈 드럼 샹들리에!
   [
-    [130.0,   0.0, 9.0, 6.2, 1.08], // 로비 중앙 포탈 앞
-    [131.8, -12.0, 8.0, 9.5, 0.88], // 북측 델리카한스 앞
-    [133.4,  11.5, 7.6, 8.8, 0.98], // 남측 아케이드 1
-    [133.4,  23.5, 7.6, 8.8, 0.98], // 남측 아케이드 2
-    [133.4,  35.5, 7.6, 8.8, 0.98], // 남측 아케이드 3
-    [133.4,  46.5, 7.6, 7.8, 0.94]  // 남측 아케이드 4 (원경 끝!)
+    [130.0,   0.0, 9.0, 6.2, 1.08],
+    [131.8, -12.0, 8.0, 9.5, 0.88],
+    [133.4,  11.5, 7.6, 8.8, 0.98],
+    [133.4,  23.5, 7.6, 8.8, 0.98],
+    [133.4,  35.5, 7.6, 8.8, 0.98],
+    [133.4,  46.5, 7.6, 7.8, 0.94]
   ].forEach(([vx, vz, vw, vd, cr]) => {
     const vp = new THREE.Mesh(new THREE.PlaneGeometry(vw, vd), vaultTexMat);
     vp.rotation.x = Math.PI / 2;
@@ -996,19 +993,18 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
     buildLobbyChandelier(vx, H_LOBBY - 0.48, vz, cr);
   });
 
-  // 천장 허니 티크 대형 들보 (73m 전 구간 리듬!)
+  // 천장 허니 티크 대형 들보
   addBox(0.90, 0.46, 73.0, teakMat, 137.4, H_LOBBY - 0.23, 15.5);
   addBox(0.90, 0.46, 73.0, teakMat, 129.2, H_LOBBY - 0.23, 15.5);
   [-4.6, 4.6, 17.6, 29.6, 41.6].forEach((bz) => {
     addBox(19.0, 0.46, 0.90, teakMat, 131.5, H_LOBBY - 0.23, bz);
   });
 
-  // 2) 허니 티크 사각 기둥 열 (하단 베이지 대리석 걸레받이 — 52m 아케이드 끝까지 도열!)
+  // 2) 허니 티크 사각 기둥 열 (11개)
   function buildTeakColumn(x, z, w = 1.24, d = 1.24, withWreath = false) {
     addBox(w + 0.06, 0.62, d + 0.06, plinthMarbleMat, x, 0.31, z);
     addTiledWall(w, H_LOBBY - 0.62, d, teakMat, x, 0.62 + (H_LOBBY - 0.62) / 2, z, 0.55, 0.35);
     if (withWreath) {
-      // 사진 1000014805 우측 기둥 크리스마스 리스!
       const wr = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.08, 12, 24), treeFoliageMat);
       wr.position.set(x, 2.35, z - d / 2 - 0.06);
       z7Group.add(wr);
@@ -1024,45 +1020,43 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
   ].forEach(([cx, cz, wr]) => buildTeakColumn(cx, cz, 1.24, 1.24, wr));
 
   // =========================================================================
-  // 3) ★ 12시 방향(X = 141.0) 1층 정문 2개 베이 + 진짜 1층 지상 야외 포르테코셰 차도(34층 뷰 0%!) ★
+  // 3) 12시 방향(동벽 X = 141.0) 정문 회전문 2기 + 사방 완전 밀폐 1층 지상 야외 포르테코셰 차도!
   // =========================================================================
-  // Bay 1 정문 회전문 (Z = 0.0, 사진 14799) & Bay 2 남측 회전문 (Z = 10.2, 사진 14804!)
   buildRevolvingDoor(140.2,  0.0, "lobby_revolving_door_1");
   buildRevolvingDoor(140.2, 10.2, "lobby_revolving_door_2");
-  // 사진 14799 정문 왼쪽 안쪽 벨맨 황금 러기지 카트 2대 + 벨벳 로프 스탠션!
   buildBrassLuggageCart(140.2, -2.55, 0.15);
   buildStanchionLine([[139.5, -3.2], [139.5, -1.8]]);
 
-  // 동벽(X=141.0) 유리 자동문 & 브론즈 프레임 & 청록 EXIT등 (Z = -3.8 .. +17.5 개방 유리 파사드!)
-  addBox(0.14, H_LOBBY - 2.90, 22.0, bronzeTrimMat, X_LOB_E, 2.90 + (H_LOBBY - 2.90) / 2, 7.0);
-  addBox(0.06, 2.90, 21.6, glassLobbyMat, X_LOB_E, 1.45, 7.0);
-  [-3.4, -1.4, 1.4, 3.6, 6.2, 8.6, 11.8, 14.5, 17.4].forEach((mz) => {
+  // 동벽 유리 파사드 (Z = -3.80 .. +17.60) + 상단 브론즈 헤더 + 청록 EXIT등
+  addBox(0.16, H_LOBBY - 2.90, 21.6, bronzeTrimMat, X_LOB_E, 2.90 + (H_LOBBY - 2.90) / 2, 6.9);
+  addBox(0.06, 2.90, 21.4, glassLobbyMat, X_LOB_E, 1.45, 6.9);
+  [-3.7, -1.4, 1.4, 3.6, 6.2, 8.6, 11.8, 14.5, 17.5].forEach((mz) => {
     addBox(0.12, 2.90, 0.12, bronzeTrimMat, X_LOB_E, 1.45, mz);
   });
   addBox(0.08, 0.20, 0.36, cyanExitMat, X_LOB_E - 0.08, 2.96,  0.0);
   addBox(0.08, 0.20, 0.36, cyanExitMat, X_LOB_E - 0.08, 2.96, 10.2);
 
-  // ★ 진짜 1층 지상 야외 호텔 포르테코셰 차도 & 정원 (X = 141.0 .. 157.0, Z = -12.0 .. +40.0 — 34층 항공뷰 완전 삭제!) ★
+  // ★ 1층 지상 야외 포르테코셰 차도 (X = 141.0 .. 156.5, Z = -12.0 .. +28.0 — 사방 밀폐로 검은 틈새 0%!) ★
   const asphaltMat = new THREE.MeshStandardMaterial({ color: 0x3b4858, emissive: 0x1e2b3c, emissiveIntensity: 0.45, roughness: 0.55 });
   const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0x7a8594, emissive: 0x3b4656, emissiveIntensity: 0.42, roughness: 0.65 });
-  addFloorSlab(X_LOB_E, 144.2, -10.0, 26.0, 0.04, sidewalkMat, 2.0, 2.0, false); // 지상 현관 보도
-  addFloorSlab(144.2,   157.0, -10.0, 26.0, -0.06, asphaltMat, 4.0, 4.0, false); // 지상 차도 아스팔트
-  // 야외 포르테코셰 지붕 캐노피 + 따뜻한 매입등
-  addBox(7.0, 0.35, 34.0, new THREE.MeshStandardMaterial({ color: 0x333c48, emissive: 0x1e2530, emissiveIntensity: 0.4 }), 144.5, 3.65, 7.0);
+  const outdoorCeilMat = new THREE.MeshBasicMaterial({ color: 0x1d3557, side: THREE.DoubleSide });
+  addFloorSlab(X_LOB_E, 144.2, -12.0, 28.0,  0.04, sidewalkMat, 2.0, 2.0, false);
+  addFloorSlab(144.2,   156.6, -12.0, 28.0, -0.06, asphaltMat,  4.0, 4.0, false);
+  // 포르테코셰 지붕 캐노피 + 그 위 하늘 뚜껑(Y = 8.6m)
+  addBox(7.0, 0.36, 40.0, new THREE.MeshStandardMaterial({ color: 0x333c48, emissive: 0x1e2530, emissiveIntensity: 0.4 }), 144.5, 3.65, 8.0);
+  addFloorSlab(X_LOB_E, 156.6, -12.0, 28.0, 8.60, outdoorCeilMat, 4.0, 4.0, true);
   [-2.0, 2.5, 7.5, 12.5].forEach((cz) => {
     const cl = new THREE.Mesh(new THREE.CircleGeometry(0.16, 16), coveGlowMat);
     cl.rotation.x = Math.PI / 2;
     cl.position.set(143.0, 3.46, cz);
     z7Group.add(cl);
   });
-  // 유리문 바로 바깥 양옆에 서 있는 야외 크리스마스 트리 3그루 (사진 14799·14804 유리 너머로 보이는 그대로!)
   buildChristmasTree(142.8, 0.04, -1.6, 0.78, false);
   buildChristmasTree(142.8, 0.04,  2.4, 0.78, false);
   buildChristmasTree(142.8, 0.04, 12.2, 0.80, false);
-  // 차도 건너편(X=151.5) 지상 화단 연석 + 깎인 상록수 생울타리 + 야외 정원 가로수!
-  addBox(2.4, 0.45, 34.0, sidewalkMat, 151.5, 0.16, 7.0);
-  addBox(1.8, 0.85, 32.0, treeFoliageMat, 151.5, 0.80, 7.0);
-  [-4.0, 1.5, 7.0, 12.5, 18.0].forEach((tz) => {
+  addBox(2.4, 0.45, 38.0, sidewalkMat, 151.5, 0.16, 8.0);
+  addBox(1.8, 0.85, 36.0, treeFoliageMat, 151.5, 0.80, 8.0);
+  [-5.0, 1.0, 7.0, 13.0, 19.0].forEach((tz) => {
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 2.6, 10), darkWoodMat);
     trunk.position.set(151.8, 1.5, tz);
     z7Group.add(trunk);
@@ -1070,18 +1064,24 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
     crown.position.set(151.8, 3.3, tz);
     z7Group.add(crown);
   });
-  // 맨 뒤 지상 눈높이 블루아워 하늘 & 저층 거리 실루엣 배경 (X = 156.5 — 100% 1층 시점!)
-  const groundSky = new THREE.Mesh(new THREE.PlaneGeometry(42.0, 9.5), duskHorizonMat);
-  groundSky.rotation.y = -Math.PI / 2;
-  groundSky.position.set(156.5, 4.2, 7.0);
-  z7Group.add(groundSky);
+  // 야외 포르테코셰 3면(동·북·남) 지상 블루아워 수평선 밀폐 -> 어느 각도에서 봐도 검은 허공 0%!
+  const groundSkyE = new THREE.Mesh(new THREE.PlaneGeometry(40.4, 9.0), duskHorizonMat);
+  groundSkyE.rotation.y = -Math.PI / 2;
+  groundSkyE.position.set(156.5, 4.2, 8.0);
+  z7Group.add(groundSkyE);
+  const groundSkyN = new THREE.Mesh(new THREE.PlaneGeometry(15.8, 9.0), duskHorizonMat);
+  groundSkyN.position.set(148.8, 4.2, -11.9);
+  z7Group.add(groundSkyN);
+  const groundSkyS = new THREE.Mesh(new THREE.PlaneGeometry(15.8, 9.0), duskHorizonMat);
+  groundSkyS.rotation.y = Math.PI;
+  groundSkyS.position.set(148.8, 4.2, 27.9);
+  z7Group.add(groundSkyS);
 
   // =========================================================================
-  // 4) ★ 북측 윙 (Z = -21.0 .. -3.8): 채율(CHEYUL) 쇼윈도우+매장 / 델리카한스 베이커리 / 블랙 와인 쇼케이스 / B1 구슬 샹들리에 계단! ★
+  // 4) ★ 북측 윙 & 서벽 전체(Z = -21.00 .. +52.00) 0.000mm 완전 밀폐! ★
   // =========================================================================
-  // (A) 10~11시 방향: 채율(CHEYUL) 쇼윈도우 (자개장 2개) + 바로 옆 채율 부티크 유리 매장 입구 (사진 1000014803!)
-  addTiledWall(0.30, H_LOBBY, 17.5, stoneMat, X_LOB_E, H_LOBBY / 2, -12.5, 0.55, 0.35);
-  // 코너 자개장 쇼윈도우 (Z = -7.2 .. -3.9)
+  // (A) 동벽 북측 (Z = -21.00 .. -3.70, 길이 17.30m): 채율 쇼윈도우 + 채율 부티크 매장!
+  addTiledWall(0.30, H_LOBBY, 17.40, stoneMat, X_LOB_E + 0.10, H_LOBBY / 2, -12.35, 0.55, 0.35);
   const cheyulG = new THREE.Group();
   cheyulG.position.set(139.4, 0, -5.55);
   z7Group.add(cheyulG);
@@ -1095,7 +1095,6 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
     getPrompt: () => "채율(CHEYUL) 전통 자개장 쇼윈도우 감상",
     onInteract: () => ({ sfx: "click", toast: "🏺 [채율 CHEYUL] 정문 옆 에메랄드·주홍 자개 서랍장 쇼윈도우입니다." })
   });
-  // 트래버틴 기둥 + 옆 채율 부티크 유리 매장(cheyulStoreMap, Z = -14.2 .. -8.4 — 사진 14803 좌측!)
   addTiledWall(1.4, H_LOBBY, 1.1, stoneMat, 139.3, H_LOBBY / 2, -7.8, 0.6, 0.4);
   const cheyulStoreFace = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 3.1), new THREE.MeshBasicMaterial({ map: tex.cheyulStoreMap }));
   cheyulStoreFace.rotation.y = -Math.PI / 2;
@@ -1103,29 +1102,52 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
   z7Group.add(cheyulStoreFace);
   colliders.push({ minX: 138.3, maxX: X_LOB_E + 0.3, minZ: Z_LOB_N, maxZ: -3.7 });
 
-  // (B) 9시 방향 (북벽 Z = -21.0): 실사 델리카한스(DELICA-HANS) 베이커리 + 전구 갈란드 + 3D 유리 케이크 쇼케이스! (사진 14802!)
-  addTiledWall(19.0, H_LOBBY, 0.30, darkWoodMat, 131.5, H_LOBBY / 2, Z_LOB_N - 0.15, 0.5, 0.35);
-  const bakBack = new THREE.Mesh(new THREE.PlaneGeometry(12.2, 3.85), new THREE.MeshBasicMaterial({ map: tex.lobbyBakeryMap }));
-  bakBack.position.set(132.2, 1.92, Z_LOB_N + 0.20);
+  // (B) 북벽 전체 (Z = -21.00, X = 122.0 .. 141.0, 길이 19.4m): 델리카한스 베이커리 + 전구 갈란드!
+  addTiledWall(19.4, H_LOBBY, 0.32, darkWoodMat, 131.5, H_LOBBY / 2, Z_LOB_N - 0.16, 0.5, 0.35);
+  const bakBack = new THREE.Mesh(new THREE.PlaneGeometry(12.6, 3.90), new THREE.MeshBasicMaterial({ map: tex.lobbyBakeryMap }));
+  bakBack.position.set(132.2, 1.95, Z_LOB_N + 0.08);
   z7Group.add(bakBack);
-  // 상단 3D 초록 갈란드 + 22개 따뜻한 꼬마전구
-  addBox(12.4, 0.36, 0.30, treeFoliageMat, 132.2, 3.35, Z_LOB_N + 0.90);
+  addBox(12.8, 0.36, 0.30, treeFoliageMat, 132.2, 3.35, Z_LOB_N + 0.85);
   for (let i = 0; i < 22; i++) {
     const lb = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 8), warmFairyMat);
-    lb.position.set(126.4 + i * 0.55, 3.28, Z_LOB_N + 1.08);
+    lb.position.set(126.2 + i * 0.56, 3.28, Z_LOB_N + 1.04);
     z7Group.add(lb);
   }
-  // 3D 케이크 유리 진열 카운터
-  const bakCase = addBox(6.8, 0.98, 1.05, darkWoodMat, 132.2, 0.49, Z_LOB_N + 2.15);
-  addBox(6.6, 0.50, 0.96, new THREE.MeshBasicMaterial({ color: 0xebf8ff, transparent: true, opacity: 0.55 }), 132.2, 1.18, Z_LOB_N + 2.15);
+  const bakCase = addBox(6.8, 0.98, 1.05, darkWoodMat, 132.2, 0.49, Z_LOB_N + 2.10);
+  addBox(6.6, 0.50, 0.96, new THREE.MeshBasicMaterial({ color: 0xebf8ff, transparent: true, opacity: 0.55 }), 132.2, 1.18, Z_LOB_N + 2.10);
   registerInteractable(bakCase, {
     id: "lobby_bakery",
     getPrompt: () => "델리카한스(DELICA-HANS) 프리미엄 베이커리 확인",
     onInteract: () => ({ sfx: "click", toast: "🍰 [델리카한스 베이커리] 호텔 시그니처 케이크와 빵이 유리 쇼케이스에 진열되어 있습니다." })
   });
-  colliders.push({ minX: 122.0, maxX: 141.0, minZ: Z_LOB_N - 0.3, maxZ: Z_LOB_N + 2.85 });
+  colliders.push({ minX: 122.0, maxX: 141.0, minZ: Z_LOB_N - 0.3, maxZ: Z_LOB_N + 2.80 });
 
-  // (C) 8시 방향 (서벽 북측 X=126.2, Z=-16.5..-8.2): 블랙 와인·주류 쇼케이스 + 뒷편 라운지 & 폭포 개방창! (사진 14802!)
+  // (C) ★ 서벽 북측 (X = 122.0, Z = -21.00 .. -3.40 — 아까 5.70m 뻥 뚫렸던 구간 100.000% 완전 밀폐!) ★
+  //     1) Z = -21.00 .. -15.20 (5.80m): 트래버틴·허니티크 연속 벽 (베이커리 좌측 코너 빈틈 0%!)
+  addTiledWall(0.36, H_LOBBY, 5.84, stoneMat, X_LOB_W - 0.14, H_LOBBY / 2, -18.10, 0.55, 0.35);
+  //     2) Z = -15.20 .. -4.40 (10.80m): 뒷면 밀폐 백킹 + 안쪽 폭포/라운지 파사드 + 상부 허니티크 보!
+  addBox(0.24, H_LOBBY + 2.40, 11.00, darkWoodMat, X_LOB_W - 0.14, (H_LOBBY - 2.40) / 2, -9.80);
+  const loungeBackWf = new THREE.Mesh(new THREE.PlaneGeometry(10.80, H_LOBBY), new THREE.MeshBasicMaterial({ map: tex.lobbyWaterfallMap }));
+  loungeBackWf.rotation.y = Math.PI / 2;
+  loungeBackWf.position.set(X_LOB_W + 0.02, H_LOBBY / 2, -9.80);
+  z7Group.add(loungeBackWf);
+  //     3) Z = -4.40 .. -3.40 (1.00m): 엘베홀 포탈 북측 허니 티크 벽 + 파란 FLOOR DIRECTORY 스크린!
+  addTiledWall(0.45, H_LOBBY, 1.20, teakMat, X_LOB_W + 0.22, H_LOBBY / 2, -4.00, 0.55, 0.35);
+  //     4) 엘베홀 포탈 상단 헤더 (Z = -3.40 .. +3.40, Y = H_HALL .. H_LOBBY) & 남측 허니 티크 벽 (Z = +3.40 .. +6.40)
+  addTiledWall(0.45, H_LOBBY - H_HALL, 6.84, teakMat, X_LOB_W + 0.22, H_HALL + (H_LOBBY - H_HALL) / 2, 0, 0.55, 0.35);
+  addTiledWall(0.45, H_LOBBY, 3.04, teakMat, X_LOB_W + 0.22, H_LOBBY / 2, 4.90, 0.55, 0.35);
+  const dirBox = addBox(0.08, 1.58, 0.80, darkWoodMat, X_LOB_W + 0.48, 1.68, -4.05);
+  const dirFace = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 1.48), dirScreenMat);
+  dirFace.rotation.y = Math.PI / 2;
+  dirFace.position.set(X_LOB_W + 0.53, 1.68, -4.05);
+  z7Group.add(dirFace);
+  registerInteractable(dirBox, {
+    id: "lobby_floor_directory",
+    getPrompt: () => "1F 층별 안내도(FLOOR DIRECTORY) 확인",
+    onInteract: () => ({ sfx: "beep", toast: "📋 [층별 안내] 38F 무궁화·모모야마 | 37F 도림 | 36F 연회장 | 34F 스위트 3416 | 1F 로비·델리카한스·채율" })
+  });
+
+  // 와인·위스키 쇼케이스 (Z = -16.5 .. -8.2)
   const wineCase = addBox(1.12, 0.96, 8.20, darkWoodMat, 126.2, 0.48, -12.3);
   addBox(1.08, 0.50, 8.16, glassLobbyMat, 126.2, 1.21, -12.3);
   for (let w = 0; w < 20; w++) {
@@ -1143,58 +1165,38 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
   });
   colliders.push({ minX: 122.0, maxX: 126.9, minZ: -17.2, maxZ: -7.8 });
 
-  // (D) ★ 사진 1000014806: 긴 식물 화단 + 뒤쪽 블루아워 폭포/라운지 개방 뷰 + B1으로 내려가는 계단 & 세로 구슬 샹들리에! ★
-  // 뒤쪽 블루아워 폭포/라운지 뷰 (X = 122.0, Z = -16.0 .. -3.5)
-  const loungeBackWf = new THREE.Mesh(new THREE.PlaneGeometry(11.0, H_LOBBY), new THREE.MeshBasicMaterial({ map: tex.lobbyWaterfallMap }));
-  loungeBackWf.rotation.y = Math.PI / 2;
-  loungeBackWf.position.set(122.05, H_LOBBY / 2, -9.8);
-  z7Group.add(loungeBackWf);
-  // 식물 화단 (Z = -4.2) + 돌 조형물 + 풍성한 녹색 잎
-  addTiledWall(3.6, 0.92, 1.10, plinthMarbleMat, 124.2, 0.46, -4.15, 0.8, 0.8);
-  addBox(3.4, 0.40, 0.92, leafGreenMat, 124.2, 1.08, -4.15);
-  // 아래로 내려가는 B1 계단실 (Z = -7.6 .. -5.0): 내려가는 석재 계단 6단 + 유리/브론즈 난간 + 세로 22구 구슬 샹들리에!
-  for (let st = 0; st < 6; st++) {
-    addBox(0.45, 0.18, 2.2, plinthMarbleMat, 126.2 - st * 0.42, -0.18 * (st + 1), -6.2);
+  // ★ 진짜 뚫린 B1 계단실(X=122.0..126.75, Z=-7.80..-5.00) + 식물 화단 + 22구 수직 구슬 샹들리에! (사진 1000014806!) ★
+  addTiledWall(3.8, 0.92, 1.10, plinthMarbleMat, 124.4, 0.46, -4.35, 0.8, 0.8);
+  addBox(3.6, 0.40, 0.92, leafGreenMat, 124.4, 1.08, -4.35);
+  // B1 계단실 지하 벽 3면 & 지하 바닥 (Y = -2.20 .. 0.00 -> 지하로 뚫려 내려가는 완벽한 3D 공간!)
+  addFloorSlab(X_LOB_W, 126.75, -7.80, -5.00, -2.20, plinthMarbleMat, 1.5, 1.5, false);
+  addTiledWall(4.75, 2.22, 0.12, stoneMat, 124.38, -1.11, -7.80, 0.6, 0.4);
+  addTiledWall(4.75, 2.22, 0.12, stoneMat, 124.38, -1.11, -5.00, 0.6, 0.4);
+  addTiledWall(0.12, 2.22, 2.80, stoneMat, 126.75, -1.11, -6.40, 0.6, 0.4);
+  for (let st = 0; st < 8; st++) {
+    addBox(0.46, 0.22, 2.66, plinthMarbleMat, 126.45 - st * 0.44, -0.22 * (st + 1) + 0.11, -6.40);
   }
-  addBox(0.08, 1.05, 2.30, glassLobbyMat, 126.75, 0.52, -6.2);
-  addBox(0.10, 0.05, 2.34, bronzeTrimMat, 126.75, 1.05, -6.2);
-  // 사진 14806 중앙을 수놓는 3.6m 수직 화이트 구슬 샹들리에!
+  addBox(0.08, 1.05, 2.80, glassLobbyMat, 126.75, 0.52, -6.40);
+  addBox(0.10, 0.05, 2.84, bronzeTrimMat, 126.75, 1.05, -6.40);
   for (let o = 0; o < 11; o++) {
-    const oy = 0.25 + o * 0.34;
+    const oy = -0.35 + o * 0.36;
     const rad = 0.14 + (o % 2) * 0.08;
     const a = o * 1.1;
     const orb1 = new THREE.Mesh(new THREE.SphereGeometry(0.10, 12, 10), warmFairyMat);
-    orb1.position.set(125.0 + Math.cos(a) * rad, oy, -6.2 + Math.sin(a) * rad);
+    orb1.position.set(125.0 + Math.cos(a) * rad, oy, -6.40 + Math.sin(a) * rad);
     const orb2 = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), coveGlowMat);
-    orb2.position.set(125.0 - Math.cos(a) * rad, oy + 0.12, -6.2 - Math.sin(a) * rad);
+    orb2.position.set(125.0 - Math.cos(a) * rad, oy + 0.12, -6.40 - Math.sin(a) * rad);
     z7Group.add(orb1, orb2);
   }
-  colliders.push({ minX: 122.0, maxX: 127.0, minZ: -7.8, maxZ: -3.45 });
+  colliders.push({ minX: 122.0, maxX: 127.0, minZ: -7.8, maxZ: -3.55 });
 
   // =========================================================================
-  // 5) 6시 방향 (서벽 중앙 X = 122.0): 엘리베이터 홀 포탈 + 파란 LED 층별 안내판 (사진 14801·14807!)
+  // 5) 남측 52m 그랜드 아케이드 (Z = +6.40 .. +52.00 — 서벽/동벽/남벽 0.000mm 밀폐!)
   // =========================================================================
-  addTiledWall(0.45, H_LOBBY - H_HALL, 7.40, teakMat, X_LOB_W + 0.22, H_HALL + (H_LOBBY - H_HALL) / 2, 0, 0.55, 0.35);
-  addTiledWall(0.45, H_LOBBY, 2.40, teakMat, X_LOB_W + 0.22, H_LOBBY / 2, -4.60, 0.55, 0.35);
-  addTiledWall(0.45, H_LOBBY, 3.20, teakMat, X_LOB_W + 0.22, H_LOBBY / 2,  5.00, 0.55, 0.35);
-  const dirBox = addBox(0.08, 1.58, 0.80, darkWoodMat, X_LOB_W + 0.48, 1.68, -4.15);
-  const dirFace = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 1.48), dirScreenMat);
-  dirFace.rotation.y = Math.PI / 2;
-  dirFace.position.set(X_LOB_W + 0.53, 1.68, -4.15);
-  z7Group.add(dirFace);
-  registerInteractable(dirBox, {
-    id: "lobby_floor_directory",
-    getPrompt: () => "1F 층별 안내도(FLOOR DIRECTORY) 확인",
-    onInteract: () => ({ sfx: "beep", toast: "📋 [층별 안내] 38F 무궁화·모모야마 | 37F 도림 | 36F 연회장 | 34F 스위트 3416 | 1F 로비·델리카한스·채율" })
-  });
+  addTiledWall(0.36, H_LOBBY, 45.70, stoneMat, X_LOB_W - 0.14, H_LOBBY / 2, 29.20, 0.55, 0.35);
+  addTiledWall(0.36, H_LOBBY, 34.70, stoneMat, X_LOB_E + 0.14, H_LOBBY / 2, 34.75, 0.55, 0.35);
 
-  // =========================================================================
-  // 6) ★ 2~5시 방향: 52m 남측 그랜드 아케이드 (트리 군락 · 프론트 데스크 · 벨데스크 · 2F 에스컬레이터 · 부티크 · 라운지 · 원경 끝!) ★
-  // =========================================================================
-  addTiledWall(0.35, H_LOBBY, 46.5, stoneMat, X_LOB_W, H_LOBBY / 2, 29.0, 0.55, 0.35);
-  addTiledWall(0.35, H_LOBBY, 34.5, stoneMat, X_LOB_E, H_LOBBY / 2, 34.8, 0.55, 0.35);
-
-  // (A) 중앙 크리스마스 트리 군락(4그루) + 거대 시그니처 네이비 원형 오너먼트 (사진 14800·14804·14805!)
+  // 크리스마스 트리 군락(4그루) + 거대 네이비 원형 오너먼트
   const photoG = new THREE.Group();
   photoG.position.set(132.0, 0, 9.2);
   z7Group.add(photoG);
@@ -1227,10 +1229,10 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
   });
   colliders.push({ minX: 129.6, maxX: 134.5, minZ: 6.7, maxZ: 11.7 });
 
-  // (B) 프론트 데스크 / 컨시어지 1 (Z = 6.8 .. 15.2 — 사진 14800·14805!)
+  // 프론트 데스크 / 컨시어지 1
   const frontDesk = addBox(1.18, 1.04, 7.80, darkWoodMat, 124.4, 0.52, 11.0);
   addBox(1.26, 0.06, 7.90, plinthMarbleMat, 124.4, 1.06, 11.0);
-  addBox(0.08, 2.20, 2.30, navyOrnMat, X_LOB_W + 0.24, 2.20, 11.0);
+  addBox(0.08, 2.20, 2.30, navyOrnMat, X_LOB_W + 0.14, 2.20, 11.0);
   [8.4, 13.6].forEach((lz) => {
     addBox(0.30, 0.26, 0.44, amberLampMat, 124.3, 1.50, lz);
     addBox(0.06, 0.36, 0.06, brassMat, 124.3, 1.26, lz);
@@ -1245,7 +1247,7 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
   });
   colliders.push({ minX: X_LOB_W - 0.2, maxX: 125.2, minZ: 6.5, maxZ: 15.2 });
 
-  // (C) 벨맨 데스크 + 황금 러기지 카트 2대 + ★2F 올라가는 그랜드 에스컬레이터!★ (동측 Z = 17.2 .. 28.5 — 사진 14804·14805!)
+  // 벨 데스크 + 황금 러기지 카트 + 2F 올라가는 그랜드 에스컬레이터
   const bellDesk = addBox(0.95, 1.08, 2.40, darkWoodMat, 139.6, 0.54, 18.8);
   addBox(1.02, 0.05, 2.48, plinthMarbleMat, 139.6, 1.09, 18.8);
   buildBrassLuggageCart(139.2, 16.8, -0.35);
@@ -1255,7 +1257,6 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
     getPrompt: () => "1F 벨 데스크 & 수하물 보관 카트 확인",
     onInteract: () => ({ sfx: "click", toast: "🧳 [벨 데스크] 황금 러기지 카트와 투숙객 수하물 보관 데스크입니다." })
   });
-  // ★ 2F로 올라가는 에스컬레이터 (X = 138.0..140.8, Z = 22.0..30.0 — 사진 14804 좌측 중경!) ★
   const escG = new THREE.Group();
   escG.position.set(139.2, 0, 26.0);
   z7Group.add(escG);
@@ -1274,17 +1275,15 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
   z7Group.add(escSign);
   colliders.push({ minX: 138.0, maxX: X_LOB_E + 0.3, minZ: 16.0, maxZ: 30.2 });
 
-  // (D) 서측 컨시어지 데스크 #2 + 디지털 키오스크 + 라운지 소파 구역 (Z = 18.0 .. 44.0!)
+  // 서측 컨시어지 #2 + 스탠딩 키오스크 + 라운지 소파
   addBox(1.10, 1.02, 6.40, darkWoodMat, 124.4, 0.51, 21.8);
   addBox(1.18, 0.06, 6.50, plinthMarbleMat, 124.4, 1.04, 21.8);
   addBox(0.26, 0.24, 0.38, amberLampMat, 124.3, 1.46, 21.8);
-  // 서측 스탠딩 파란 디지털 안내 키오스크 (사진 14805 중경 우측!)
   addBox(0.14, 1.75, 0.72, darkWoodMat, 127.6, 0.875, 26.8);
   const kFace = new THREE.Mesh(new THREE.PlaneGeometry(0.64, 1.24), dirScreenMat);
   kFace.rotation.y = Math.PI / 2;
   kFace.position.set(127.68, 1.05, 26.8);
   z7Group.add(kFace);
-  // 남측 로비 라운지 소파 & 대리석 티테이블 2세트 (Z = 31.0 ~ 43.0)
   [32.5, 41.5].forEach((lz) => {
     addBox(1.10, 0.45, 2.40, plinthMarbleMat, 125.0, 0.225, lz);
     addBox(0.24, 0.85, 2.40, plinthMarbleMat, 124.55, 0.425, lz);
@@ -1297,15 +1296,15 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
     { minX: X_LOB_W - 0.2, maxX: 127.3, minZ: 30.8, maxZ: 43.5 }
   );
 
-  // 동측 남부 부티크 유리 쇼윈도우 (Z = 31.5 .. 46.0)
+  // 동측 남부 부티크 유리 쇼윈도우
   [34.2, 42.0].forEach((sz) => {
     addBox(0.10, 3.00, 5.20, glassLobbyMat, X_LOB_E - 0.22, 1.50, sz);
     addBox(0.80, 0.90, 2.20, plinthMarbleMat, X_LOB_E - 0.70, 0.45, sz);
     addBox(0.18, 0.26, 0.18, amberLampMat, X_LOB_E - 0.70, 1.06, sz);
   });
 
-  // (E) 남측 52m 끝단 그랜드 볼룸/가든 출입구 & 벨벳 로프 스탠션 (사진 14805 원경 끝!)
-  addTiledWall(19.0, H_LOBBY, 0.30, stoneMat, 131.5, H_LOBBY / 2, Z_LOB_S + 0.15, 0.55, 0.35);
+  // 남측 52m 끝단 마감벽 & 볼룸 출입구 & 벨벳 스탠션
+  addTiledWall(19.4, H_LOBBY, 0.32, stoneMat, 131.5, H_LOBBY / 2, Z_LOB_S + 0.16, 0.55, 0.35);
   addBox(5.2, 3.0, 0.10, bronzeDoorMat, 133.4, 1.50, Z_LOB_S - 0.04);
   addBox(4.4, 2.6, 0.12, glassLobbyMat, 133.4, 1.40, Z_LOB_S - 0.04);
   buildStanchionLine([[130.6, 49.4], [132.0, 49.4]]);
