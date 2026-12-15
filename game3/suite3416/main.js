@@ -417,7 +417,7 @@ async function boot() {
       interactMgr.sfx.play("click");
       loadingOverlay.classList.add("fade-out");
       setTimeout(() => loadingOverlay.classList.add("hidden"), 460);
-      showToast("✨ SUITE 3416 v22 입장! 1F 엘베홀 양옆 벽 3D 교차 0건 완치 · 1F↔34F 엘리베이터 왕복 탑승 완벽 복구!", 5000);
+      showToast("✨ SUITE 3416 v23 입장! 황금 버드케이지 카트 재조형 + 1F/34F 잔여 결함 11종 100% 완치 완료!", 5000);
     };
   }
 

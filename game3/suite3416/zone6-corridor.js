@@ -1038,6 +1038,8 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
       if (bankId === "north") {
         doorCol = { minX: ex - ew / 2 - 0.04, maxX: ex + ew / 2 + 0.04, minZ: wallZ - 0.14, maxZ: wallZ + 0.14, disabled: false };
         colliders.push(doorCol);
+        // ★ v23 34F 북측 1·2호기 문지방 대리석 연결 바닥 (Z = 16.00 .. 16.22 -> 19cm 문턱 틈새 0%!) ★
+        addTiledSlab(ex - ew / 2, ex + ew / 2, wallZ - 0.22, wallZ, 0.004, hallMarbleMat, 1.8, 1.8, false);
         buildLotteElevatorCabin(z6Group, tex, {
           x: ex, y: 0, z: wallZ - 1.02,
           rotY: 0, // 로컬 +Z(문)가 남쪽(+Z, 34F 홀 방향)을 향하도록!
