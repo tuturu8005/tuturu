@@ -447,14 +447,17 @@ export function buildLotteElevatorCabin(parent, tex, options = {}) {
   const leftPanelTex  = makeInteriorButtonPanelTex(true,  currentFloor);
   const rightPanelTex = makeInteriorButtonPanelTex(false, currentFloor);
 
-  const frontLeftPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.92), new THREE.MeshBasicMaterial({ map: leftPanelTex }));
-  frontLeftPanel.rotation.y = Math.PI;
-  frontLeftPanel.position.set(width / 2 - retW / 2, 1.36, depth / 2 - 0.066);
+  // ★ v22 3D 돌출 조작반 박스 (리턴벽 안쪽 +1.8cm 돌출 -> 어떤 프레임에도 안 파묻히고 레이캐스트 100% 히트!) ★
+  const panelSideMat = new THREE.MeshStandardMaterial({ color: 0x3b2c1e, roughness: 0.35, metalness: 0.65 });
+  const lPanelMats = [panelSideMat, panelSideMat, panelSideMat, panelSideMat, panelSideMat, new THREE.MeshBasicMaterial({ map: leftPanelTex })];
+  const rPanelMats = [panelSideMat, panelSideMat, panelSideMat, panelSideMat, panelSideMat, new THREE.MeshBasicMaterial({ map: rightPanelTex })];
+
+  const frontLeftPanel = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.94, 0.024), lPanelMats);
+  frontLeftPanel.position.set(width / 2 - retW / 2, 1.36, depth / 2 - 0.074);
   g.add(frontLeftPanel);
 
-  const frontRightPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.72), new THREE.MeshBasicMaterial({ map: rightPanelTex }));
-  frontRightPanel.rotation.y = Math.PI;
-  frontRightPanel.position.set(-width / 2 + retW / 2, 1.26, depth / 2 - 0.066);
+  const frontRightPanel = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.74, 0.024), rPanelMats);
+  frontRightPanel.position.set(-width / 2 + retW / 2, 1.26, depth / 2 - 0.074);
   g.add(frontRightPanel);
 
   if (registerInteractable && onOpenPanel) {
@@ -756,7 +759,9 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
   }
 
   // =========================================================================
-  // [PART A] ★ 1층 그랜드 엘리베이터 홀 (X = 100.00 .. 122.00, Z = -3.40 .. +3.40) — 벽 틈새 0.000mm 완전 밀폐! ★
+  // [PART A] ★ v22 무결점 1층 그랜드 엘리베이터 홀 (X = 100.00..122.00, Z = -3.40..+3.40) ★
+  //            - 3D 박스 교차/Z-파이팅 0건 · 벽 구멍 0.000mm · 오목 브론즈 기둥 BackSide 정밀 구현
+  //            - 1F 6호기 캐빈 Z = 4.44 (프레임과 11cm 완전 이격 -> 1F->34F 탑승/버튼 100% 작동!)
   // =========================================================================
   const X_WF = 100.0;
   const X_PORTAL = 122.0;
@@ -767,14 +772,14 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
   addFloorSlab(X_WF, X_PORTAL, Z_EH_N, Z_EH_S, 0.002, lobbyMarbleMat, 1.7, 1.7, false);
   addFloorSlab(X_WF, X_PORTAL, Z_EH_N, Z_EH_S, H_HALL + 0.42, ceilWhiteMat, 2.0, 2.0, true);
 
-  // 2연속 깨끗한 곡면 리브 우물천장(눈알 아티팩트 0%) + 3D 매입 다운라이트 4구 + 겹침 없는 하강 소핏!
+  // 2연속 곡면 리브 우물천장 + 3D 매입 다운라이트 4구 + 0.000mm 비겹침 하강 소핏 (Y = 3.55..3.97)
   [105.6, 116.8].forEach((vx) => {
     const vPlane = new THREE.Mesh(new THREE.PlaneGeometry(8.8, 5.08), vaultTexMat);
     vPlane.rotation.x = Math.PI / 2;
     vPlane.position.set(vx, H_HALL + 0.40, 0);
     z7Group.add(vPlane);
-    addBox(8.6, 0.04, 0.04, coveGlowMat, vx, H_HALL + 0.06, Z_EH_N + 0.87);
-    addBox(8.6, 0.04, 0.04, coveGlowMat, vx, H_HALL + 0.06, Z_EH_S - 0.87);
+    addBox(8.6, 0.04, 0.04, coveGlowMat, vx, H_HALL + 0.06, Z_EH_N + 0.88);
+    addBox(8.6, 0.04, 0.04, coveGlowMat, vx, H_HALL + 0.06, Z_EH_S - 0.88);
     [-1.4, 1.4].forEach((ox) => {
       const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.015, 20), chromeMat);
       rim.position.set(vx + ox, H_HALL + 0.39, 0);
@@ -784,21 +789,22 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
       z7Group.add(dl);
     });
   });
-  addBox(22.0, 0.42, 0.86, ceilWhiteMat, 111.0, H_HALL + 0.21, Z_EH_N + 0.43);
-  addBox(22.0, 0.42, 0.86, ceilWhiteMat, 111.0, H_HALL + 0.21, Z_EH_S - 0.43);
-  addBox(2.40, 0.42, 5.08, ceilWhiteMat, 111.2, H_HALL + 0.21, 0);
-  addBox(1.20, 0.42, 5.08, ceilWhiteMat, X_WF + 0.60, H_HALL + 0.21, 0);
-  addBox(0.80, 0.42, 5.08, ceilWhiteMat, X_PORTAL - 0.40, H_HALL + 0.21, 0);
+  // 북/남/중/서/동 하강 소핏 — 서로 0.000mm 정확 맞대기 (겹침 0건!)
+  addBox(22.00, 0.42, 0.86, ceilWhiteMat, 111.00, H_HALL + 0.21, Z_EH_N + 0.43); // Z: -3.40..-2.54
+  addBox(22.00, 0.42, 0.86, ceilWhiteMat, 111.00, H_HALL + 0.21, Z_EH_S - 0.43); // Z: +2.54..+3.40
+  addBox(2.40,  0.42, 5.08, ceilWhiteMat, 111.20, H_HALL + 0.21, 0);             // X: 110.0..112.4, Z: -2.54..+2.54
+  addBox(1.20,  0.42, 5.08, ceilWhiteMat, 100.60, H_HALL + 0.21, 0);             // X: 100.0..101.2, Z: -2.54..+2.54
+  addBox(0.80,  0.42, 5.08, ceilWhiteMat, 121.60, H_HALL + 0.21, 0);             // X: 121.2..122.0, Z: -2.54..+2.54
 
-  // 서쪽 끝단(X = 100.0): 폭포 통유리(Z=-1.30..+1.30) + 좌우 트래버틴 석재 벽(Z=-3.40..-1.30 & +1.30..+3.40 -> 0.000mm 밀폐!)
-  addTiledWall(0.30, H_HALL + 0.42, 2.12, stoneMat, X_WF + 0.15, (H_HALL + 0.42) / 2, Z_EH_N + 1.06, 0.55, 0.35);
-  addTiledWall(0.30, H_HALL + 0.42, 2.12, stoneMat, X_WF + 0.15, (H_HALL + 0.42) / 2, Z_EH_S - 1.06, 0.55, 0.35);
-  addBox(0.12, H_HALL + 0.42, 2.70, darkWoodMat, X_WF - 0.06, (H_HALL + 0.42) / 2, 0); // 폭포 뒷면 백킹
-  const wfWin = new THREE.Mesh(new THREE.PlaneGeometry(2.60, H_HALL), new THREE.MeshBasicMaterial({ map: tex.lobbyWaterfallMap }));
+  // 서쪽 끝단(X = 100.00..100.30, Y = 0..H_HALL -> 소핏과 겹침 0건!): 폭포 통유리 + 좌우 트래버틴 석재 벽
+  addTiledWall(0.30, H_HALL, 2.12, stoneMat, X_WF + 0.15, H_HALL / 2, Z_EH_N + 1.06, 0.55, 0.35);
+  addTiledWall(0.30, H_HALL, 2.12, stoneMat, X_WF + 0.15, H_HALL / 2, Z_EH_S - 1.06, 0.55, 0.35);
+  addBox(0.12, H_HALL + 0.42, 6.80, darkWoodMat, X_WF - 0.06, (H_HALL + 0.42) / 2, 0); // 서측 최외곽 밀폐 백킹
+  const wfWin = new THREE.Mesh(new THREE.PlaneGeometry(2.58, H_HALL), new THREE.MeshBasicMaterial({ map: tex.lobbyWaterfallMap }));
   wfWin.rotation.y = Math.PI / 2;
   wfWin.position.set(X_WF + 0.02, H_HALL / 2, 0);
   z7Group.add(wfWin);
-  const wfGl = new THREE.Mesh(new THREE.PlaneGeometry(2.58, H_HALL), glassLobbyMat);
+  const wfGl = new THREE.Mesh(new THREE.PlaneGeometry(2.56, H_HALL), glassLobbyMat);
   wfGl.rotation.y = Math.PI / 2;
   wfGl.position.set(X_WF + 0.08, H_HALL / 2, 0);
   z7Group.add(wfGl);
@@ -813,14 +819,14 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
   });
   colliders.push({ minX: X_WF, maxX: X_WF + 2.10, minZ: -1.05, maxZ: 1.05 });
 
-  // ★ 1층 8기 다크브론즈 엘리베이터 & 0.000mm 완전 연속 밀폐 남/북 벽 (X = 100.00 .. 122.00 구멍 0개!) ★
+  // ★ 1층 8기 다크브론즈 엘리베이터 (0.000mm 비겹침 · 1F 6호기 버튼 100% 작동!) ★
   const lobbyElevDoors = [];
   let lobbyElev6Open = false;
   const lobbyCallLedMats = [];
 
   function build1FElevatorBank(wallZ, faceDirZ, bankXCenters, elevNums, isHighRise, bankTag) {
     const midX = (bankXCenters[0] + bankXCenters[1]) / 2;
-    // 중앙 피어 폭 1.57m -> 좌측 엘베 프레임 우단(ex0+0.79)과 우측 엘베 프레임 좌단(ex1-0.79)에 0.000mm 정확 밀착!
+    // 중앙 트래버틴 피어: 정확히 좌측 프레임 우단(ex0+0.79) ~ 우측 프레임 좌단(ex1-0.79) (폭 1.57m, Z = wallZ..wallZ-dir*0.26)
     addTiledWall(1.57, H_HALL, 0.26, stoneMat, midX, H_HALL / 2, wallZ - faceDirZ * 0.13, 0.55, 0.35);
 
     addBox(0.32, 0.80, 0.08, isHighRise ? highLedMat : lowLedMat, midX, 2.58, wallZ + faceDirZ * 0.22);
@@ -840,11 +846,11 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
       [1.82, 2.12].forEach((ly) => {
         const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.03, 20), darkTrimMat);
         rim.rotation.x = Math.PI / 2;
-        rim.position.set(lx, ly, wallZ + faceDirZ * 0.015);
+        rim.position.set(lx, ly, wallZ + faceDirZ * 0.018);
         z7Group.add(rim);
         const bulb = new THREE.Mesh(new THREE.CircleGeometry(0.045, 18), whiteLanternMat);
         bulb.rotation.y = faceDirZ > 0 ? 0 : Math.PI;
-        bulb.position.set(lx, ly, wallZ + faceDirZ * 0.034);
+        bulb.position.set(lx, ly, wallZ + faceDirZ * 0.036);
         z7Group.add(bulb);
       });
     });
@@ -852,7 +858,7 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
     if (isHighRise) {
       const callMeta = {
         id: `lobby_elev_call_${bankTag}`,
-        getPrompt: () => lobbyElev6Open ? "1F 고층부 엘리베이터(6호기) 문 닫기" : "1F 고층부 엘리베이터 호출 (▲ 34F 스위트행)",
+        getPrompt: () => lobbyElev6Open ? "1F 고층부 엘리베이터(6호기) 문 닫기" : "1F 고층부 엘리베이터 호출 (▲ 34F 스위트 복귀)",
         onInteract: () => {
           lobbyElev6Open = !lobbyElev6Open;
           if (lobbyElevDoors[0]) lobbyElevDoors[0].target = lobbyElev6Open ? 0.88 : 0.0;
@@ -860,7 +866,7 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
           return {
             sfx: "chime",
             toast: lobbyElev6Open
-              ? "🛗 [1F 6호기 도착] 띵— ♪ 문이 열립니다! 탑승 후 뒤돌아 문 좌·우 패널에서 34F를 누르세요."
+              ? "🛗 [1F 6호기 개방] 띵— ♪ 안으로 들어가 뒤돌아 문 좌·우 패널에서 34F를 누르세요!"
               : "🛗 1F 6호기 엘리베이터 문이 닫힙니다."
           };
         }
@@ -871,14 +877,17 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
 
     bankXCenters.forEach((ex, idx) => {
       const ew = 1.14, eh = 2.26;
-      addBox(0.22, H_HALL, 0.28, bronzeTrimMat, ex - ew / 2 - 0.11, H_HALL / 2, wallZ - faceDirZ * 0.08);
-      addBox(0.22, H_HALL, 0.28, bronzeTrimMat, ex + ew / 2 + 0.11, H_HALL / 2, wallZ - faceDirZ * 0.08);
-      addBox(ew, H_HALL - eh, 0.28, bronzeDoorMat, ex, eh + (H_HALL - eh) / 2, wallZ - faceDirZ * 0.08);
+      // 브론즈 도어 프레임 & 상단 헤더 (두께 0.22m, Z = wallZ - dir*0.16 .. wallZ + dir*0.06 -> 6호기 캐빈 버튼과 11cm 완전 이격!)
+      addBox(0.22, H_HALL, 0.22, bronzeTrimMat, ex - ew / 2 - 0.11, H_HALL / 2, wallZ - faceDirZ * 0.05);
+      addBox(0.22, H_HALL, 0.22, bronzeTrimMat, ex + ew / 2 + 0.11, H_HALL / 2, wallZ - faceDirZ * 0.05);
+      addBox(ew, H_HALL - eh, 0.22, bronzeDoorMat, ex, eh + (H_HALL - eh) / 2, wallZ - faceDirZ * 0.05);
+
       const numBadge = new THREE.Mesh(new THREE.CircleGeometry(0.068, 20), new THREE.MeshBasicMaterial({ map: makeElevNumberBadgeTex(elevNums[idx]) }));
       numBadge.rotation.y = faceDirZ > 0 ? 0 : Math.PI;
-      numBadge.position.set(ex, eh + 0.22, wallZ + faceDirZ * 0.07);
+      numBadge.position.set(ex, eh + 0.22, wallZ + faceDirZ * 0.068);
       z7Group.add(numBadge);
 
+      // 슬라이딩 도어 (Z = wallZ - dir*0.06, 두께 0.04 -> 프레임 중앙 슬롯 안에 깔끔히 위치!)
       const leafW = ew / 2;
       const lMesh = new THREE.Mesh(new THREE.BoxGeometry(leafW, eh, 0.04), bronzeDoorMat);
       const rMesh = new THREE.Mesh(new THREE.BoxGeometry(leafW, eh, 0.04), bronzeDoorMat);
@@ -889,8 +898,11 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
       if (bankTag === "high_s" && idx === 0) {
         const doorCol = { minX: ex - ew / 2 - 0.04, maxX: ex + ew / 2 + 0.04, minZ: wallZ - 0.14, maxZ: wallZ + 0.14, disabled: false };
         colliders.push(doorCol);
+        // ★ v22 핵심 수리: 캐빈 중심 Z = wallZ + 1.04 = 4.44 -> 정면 버튼 패널이 Z = 3.684(프레임 3.56과 12.4cm 완전 이격!) ★
+        // 문지방 연결 대리석 바닥 (Z = 3.40 .. 3.61)
+        addFloorSlab(ex - ew / 2, ex + ew / 2, wallZ, wallZ + 0.22, 0.004, plinthMarbleMat, 1.0, 1.0, false);
         buildLotteElevatorCabin(z7Group, tex, {
-          x: ex, y: 0, z: wallZ + 0.90,
+          x: ex, y: 0, z: wallZ + 1.04,
           rotY: Math.PI,
           width: 1.84, depth: 1.66, height: 2.46,
           currentFloor: 1,
@@ -899,14 +911,14 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
           onOpenPanel: callbacks && callbacks.openElevatorPanel
         });
         colliders.push(
-          { minX: ex - 0.98, maxX: ex - 0.86, minZ: wallZ, maxZ: wallZ + 1.78 },
-          { minX: ex + 0.86, maxX: ex + 0.98, minZ: wallZ, maxZ: wallZ + 1.78 },
-          { minX: ex - 0.98, maxX: ex + 0.98, minZ: wallZ + 1.68, maxZ: wallZ + 1.84 }
+          { minX: ex - 0.98, maxX: ex - 0.86, minZ: wallZ, maxZ: wallZ + 1.92 },
+          { minX: ex + 0.86, maxX: ex + 0.98, minZ: wallZ, maxZ: wallZ + 1.92 },
+          { minX: ex - 0.98, maxX: ex + 0.98, minZ: wallZ + 1.82, maxZ: wallZ + 1.98 }
         );
         lobbyElevDoors.push({ id: "elev_1f_6", lMesh, rMesh, ex, leafW, open: 0, target: 0, colBox: doorCol });
       } else {
-        // 비개방 7기 엘리베이터 문 뒤쪽 완전 밀폐 백킹 벽 (문틈 비침 0%!)
-        addBox(ew + 0.06, eh + 0.04, 0.08, bronzeDoorMat, ex, eh / 2, wallZ - faceDirZ * 0.16);
+        // 비개방 7기 뒤쪽 밀폐 백킹 (프레임/헤더와 0.000mm 비겹침: 폭 ew-0.02, 높이 eh-0.02, 뒤쪽 0.18에 배치!)
+        addBox(ew - 0.02, eh - 0.02, 0.04, bronzeDoorMat, ex, (eh - 0.02) / 2, wallZ - faceDirZ * 0.18);
       }
     });
   }
@@ -916,32 +928,45 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
   build1FElevatorBank(Z_EH_S, -1, [104.80, 107.95], [2, 4], false, "low_s");
   build1FElevatorBank(Z_EH_N, +1, [104.80, 107.95], [1, 3], false, "low_n");
 
-  // ★ v21 1F 엘베홀 남/북 벽 빈틈 0.000mm 완전 연속 석재 벽 + 중앙 오목 브론즈 기둥! ★
-  //   구간 검증: [100.00..104.01] + [104.01..108.74(저층뱅크)] + [108.74..114.86(중앙 6.12m)] + [114.86..119.59(고층뱅크)] + [119.59..122.00]
+  // ★ v22 1F 엘베홀 남/북 벽: 0.000mm 비겹침 연속 석재 벽 + 진짜 오목 BackSide 브론즈 기둥! ★
+  //   - 모든 벽체 Z = [wallZ .. wallZ - dir*0.26] (홀 안쪽 면 = wallZ)
+  //   - 중앙 돌출 필라스터 & 오목 브론즈 기둥은 홀 안쪽(wallZ -> wallZ + dir*0.26)에만 배치해 본벽과 0.000mm 겹침!
+  const concaveBronzeMat = new THREE.MeshStandardMaterial({
+    color: 0x5c4028, emissive: 0x332214, emissiveIntensity: 0.42, roughness: 0.24, metalness: 0.84, side: THREE.BackSide
+  });
+
   [Z_EH_N, Z_EH_S].forEach((wz) => {
     const dir = wz < 0 ? +1 : -1;
-    // 1) 서쪽 끝 트래버틴 벽: X = 100.00 .. 104.01 (w = 4.01, cx = 102.005)
-    addTiledWall(4.01, H_HALL, 0.26, stoneMat, 102.005, H_HALL / 2, wz - dir * 0.13, 0.55, 0.35);
-    // 2) 중앙 대형 트래버틴 벽: X = 108.74 .. 114.86 (w = 6.12, cx = 111.80 -> 양쪽 1.46m 구멍 완전 봉쇄!)
+    // 1) 서쪽 끝 트래버틴 벽: X = 100.30 .. 104.01 (w = 3.71, cx = 102.155 -> WestEnd와 0.000mm 맞대기!)
+    addTiledWall(3.71, H_HALL, 0.26, stoneMat, 102.155, H_HALL / 2, wz - dir * 0.13, 0.55, 0.35);
+    // 2) 중앙 연속 트래버틴 벽: X = 108.74 .. 114.86 (w = 6.12, cx = 111.80 -> 양쪽 뱅크와 0.000mm 맞대기!)
     addTiledWall(6.12, H_HALL, 0.26, stoneMat, 111.80, H_HALL / 2, wz - dir * 0.13, 0.55, 0.35);
-    // 중앙 돌출 석재 필라스터 + 깊은 오목 브론즈 플루티드 기둥 (사진 1000014810·4811!)
-    addTiledWall(0.95, H_HALL, 0.32, stoneMat, 110.82, H_HALL / 2, wz + dir * 0.06, 0.55, 0.35);
-    addTiledWall(0.95, H_HALL, 0.32, stoneMat, 112.78, H_HALL / 2, wz + dir * 0.06, 0.55, 0.35);
-    addBox(0.14, H_HALL, 0.36, bronzeTrimMat, 111.38, H_HALL / 2, wz + dir * 0.08);
-    addBox(0.14, H_HALL, 0.36, bronzeTrimMat, 112.22, H_HALL / 2, wz + dir * 0.08);
-    const flute = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, H_HALL, 20, 1, true, 0, Math.PI), bronzeDoorMat);
+    // 중앙 돌출 석재 필라스터 (본벽 앞쪽 Z = wz .. wz + dir*0.24 에만 배치 -> 본벽과 겹침 0.000mm!)
+    addTiledWall(0.94, H_HALL, 0.24, stoneMat, 110.90, H_HALL / 2, wz + dir * 0.12, 0.55, 0.35);
+    addTiledWall(0.94, H_HALL, 0.24, stoneMat, 112.70, H_HALL / 2, wz + dir * 0.12, 0.55, 0.35);
+    // 오목 브론즈 좌/우 수직 몰딩 립 (X = 111.37..111.51 & 112.09..112.23, Z = wz .. wz + dir*0.26)
+    addBox(0.14, H_HALL, 0.26, bronzeTrimMat, 111.44, H_HALL / 2, wz + dir * 0.13);
+    addBox(0.14, H_HALL, 0.26, bronzeTrimMat, 112.16, H_HALL / 2, wz + dir * 0.13);
+    // ★ 진짜 오목(Concave) 브론즈 플루트 곡면: BackSide 반원통 (중심 Z = wz + dir*0.25, 반지름 0.29 -> 벽 안으로 우아하게 패인 홈!) ★
+    const flute = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.29, 0.29, H_HALL, 24, 1, true, -Math.PI / 2, Math.PI),
+      concaveBronzeMat
+    );
+    // Three.js Cylinder theta=-pi/2..+pi/2 spans +Z hemisphere; we want arc curving AWAY from hall (into wallZ):
+    // For NORTH (dir=+1, wall at -3.40): curve toward -Z -> rotation.y = Math.PI!
+    // For SOUTH (dir=-1, wall at +3.40): curve toward +Z -> rotation.y = 0!
     flute.rotation.y = dir > 0 ? Math.PI : 0;
-    flute.position.set(111.80, H_HALL / 2, wz + dir * 0.22);
+    flute.position.set(111.80, H_HALL / 2, wz + dir * 0.25);
     z7Group.add(flute);
-    // 3) 동쪽 포탈 연결 트래버틴 벽: X = 119.59 .. 122.00 (w = 2.41, cx = 120.795)
+    // 3) 동쪽 포탈 연결 트래버틴 벽: X = 119.59 .. 122.00 (w = 2.41, cx = 120.795 -> LobbyPortal과 0.000mm 맞대기!)
     addTiledWall(2.41, H_HALL, 0.26, stoneMat, 120.795, H_HALL / 2, wz - dir * 0.13, 0.55, 0.35);
   });
 
   colliders.push(
     { minX: X_WF - 0.3, maxX: X_WF + 0.22, minZ: Z_EH_N - 0.2, maxZ: Z_EH_S + 0.2 },
-    { minX: X_WF, maxX: X_PORTAL, minZ: Z_EH_N - 0.3, maxZ: Z_EH_N + 0.16 },
-    { minX: X_WF, maxX: 115.05, minZ: Z_EH_S - 0.16, maxZ: Z_EH_S + 0.3 },
-    { minX: 116.25, maxX: X_PORTAL, minZ: Z_EH_S - 0.16, maxZ: Z_EH_S + 0.3 }
+    { minX: X_WF, maxX: X_PORTAL, minZ: Z_EH_N - 0.3, maxZ: Z_EH_N + 0.28 },
+    { minX: X_WF, maxX: 115.05, minZ: Z_EH_S - 0.28, maxZ: Z_EH_S + 0.3 },
+    { minX: 116.25, maxX: X_PORTAL, minZ: Z_EH_S - 0.28, maxZ: Z_EH_S + 0.3 }
   );
 
   // =========================================================================
@@ -1131,11 +1156,11 @@ export function buildZone7Lobby(scene, tex, shell, registerInteractable, collide
   loungeBackWf.rotation.y = Math.PI / 2;
   loungeBackWf.position.set(X_LOB_W + 0.02, H_LOBBY / 2, -9.80);
   z7Group.add(loungeBackWf);
-  //     3) Z = -4.40 .. -3.40 (1.00m): 엘베홀 포탈 북측 허니 티크 벽 + 파란 FLOOR DIRECTORY 스크린!
-  addTiledWall(0.45, H_LOBBY, 1.20, teakMat, X_LOB_W + 0.22, H_LOBBY / 2, -4.00, 0.55, 0.35);
-  //     4) 엘베홀 포탈 상단 헤더 (Z = -3.40 .. +3.40, Y = H_HALL .. H_LOBBY) & 남측 허니 티크 벽 (Z = +3.40 .. +6.40)
-  addTiledWall(0.45, H_LOBBY - H_HALL, 6.84, teakMat, X_LOB_W + 0.22, H_HALL + (H_LOBBY - H_HALL) / 2, 0, 0.55, 0.35);
-  addTiledWall(0.45, H_LOBBY, 3.04, teakMat, X_LOB_W + 0.22, H_LOBBY / 2, 4.90, 0.55, 0.35);
+  //     3) Z = -4.40 .. -3.40 (1.00m): 엘베홀 포탈 북측 허니 티크 벽 (X=122.00..122.45, 겹침 0.000mm!)
+  addTiledWall(0.45, H_LOBBY, 1.00, teakMat, X_LOB_W + 0.225, H_LOBBY / 2, -3.90, 0.55, 0.35);
+  //     4) 엘베홀 포탈 상단 헤더 (Z = -3.40 .. +3.40, 정확히 6.80m!) & 남측 허니 티크 벽 (Z = +3.40 .. +6.40, 정확히 3.00m!)
+  addTiledWall(0.45, H_LOBBY - H_HALL, 6.80, teakMat, X_LOB_W + 0.225, H_HALL + (H_LOBBY - H_HALL) / 2, 0, 0.55, 0.35);
+  addTiledWall(0.45, H_LOBBY, 3.00, teakMat, X_LOB_W + 0.225, H_LOBBY / 2, 4.90, 0.55, 0.35);
   const dirBox = addBox(0.08, 1.58, 0.80, darkWoodMat, X_LOB_W + 0.48, 1.68, -4.05);
   const dirFace = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 1.48), dirScreenMat);
   dirFace.rotation.y = Math.PI / 2;

@@ -1039,7 +1039,7 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
         doorCol = { minX: ex - ew / 2 - 0.04, maxX: ex + ew / 2 + 0.04, minZ: wallZ - 0.14, maxZ: wallZ + 0.14, disabled: false };
         colliders.push(doorCol);
         buildLotteElevatorCabin(z6Group, tex, {
-          x: ex, y: 0, z: wallZ - 0.90,
+          x: ex, y: 0, z: wallZ - 1.02,
           rotY: 0, // 로컬 +Z(문)가 남쪽(+Z, 34F 홀 방향)을 향하도록!
           width: 1.84, depth: 1.66, height: 2.46,
           currentFloor: 34,
@@ -1049,9 +1049,9 @@ export function buildZone6Corridor(scene, tex, shell, registerInteractable, coll
         });
         // 캐빈 3면 외벽 충돌체
         colliders.push(
-          { minX: ex - 0.98, maxX: ex - 0.86, minZ: wallZ - 1.78, maxZ: wallZ },
-          { minX: ex + 0.86, maxX: ex + 0.98, minZ: wallZ - 1.78, maxZ: wallZ },
-          { minX: ex - 0.98, maxX: ex + 0.98, minZ: wallZ - 1.84, maxZ: wallZ - 1.68 }
+          { minX: ex - 0.98, maxX: ex - 0.86, minZ: wallZ - 1.90, maxZ: wallZ },
+          { minX: ex + 0.86, maxX: ex + 0.98, minZ: wallZ - 1.90, maxZ: wallZ },
+          { minX: ex - 0.98, maxX: ex + 0.98, minZ: wallZ - 1.96, maxZ: wallZ - 1.80 }
         );
       } else {
         // 남측 2기는 외관 내부 장식용

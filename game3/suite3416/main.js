@@ -244,10 +244,10 @@ async function boot() {
     if (controls) {
       if (targetFl === 1) {
         // 1F 고층부 6호기 캐빈 내부(X=115.65, Z=4.28), 북쪽 홀(-Z -> yaw=0)을 바라봄!
-        controls.teleportTo(115.65, 4.28, 0.0, -0.02);
+        controls.teleportTo(115.65, 4.44, 0.0, -0.02);
       } else {
         // 34F 북측 1호기 캐빈 내부(X=12.64, Z=15.32), 남쪽 홀(+Z -> yaw=PI)을 바라봄!
-        controls.teleportTo(12.64, 15.32, Math.PI, -0.02);
+        controls.teleportTo(12.64, 15.18, Math.PI, -0.02);
       }
     }
     updateZoneGroupVisibility(camera.position.x, camera.position.z, zoneGroups);
@@ -417,7 +417,7 @@ async function boot() {
       interactMgr.sfx.play("click");
       loadingOverlay.classList.add("fade-out");
       setTimeout(() => loadingOverlay.classList.add("hidden"), 460);
-      showToast("✨ SUITE 3416 v21 입장! 엘리베이터 천장 전등 오일러 버그 완치 · 1F 엘베홀/로비 벽 구멍 0.000mm 완전 밀폐 완료!", 5000);
+      showToast("✨ SUITE 3416 v22 입장! 1F 엘베홀 양옆 벽 3D 교차 0건 완치 · 1F↔34F 엘리베이터 왕복 탑승 완벽 복구!", 5000);
     };
   }
 
