@@ -1,6 +1,6 @@
-import { createHorrorRby1Model, animateHorrorRby1 } from "./horror-entities.js?v=5";
-import { createPaintableChameleon, animateChameleonPose } from "./horror-paint.js?v=5";
-import { CABIN_34F, CABIN_1F, isInsideCabin34, isInsideCabin1F } from "./horror-elevator.js?v=5";
+import { createHorrorRby1Model, animateHorrorRby1 } from "./horror-entities.js?v=6";
+import { createPaintableChameleon, animateChameleonPose } from "./horror-paint.js?v=6";
+import { CABIN_34F, CABIN_1F, isInsideCabin34, isInsideCabin1F } from "./horror-elevator.js?v=6";
 
 const NAV_34F = [
   /* 0  */ { x: 4.55, z: 4.95, nbrs: [1, 2, 5] },
@@ -228,16 +228,10 @@ export function createSoloAiHiders(scene) {
       const picked = [...spots].sort(() => Math.random() - 0.5).slice(0, count);
       picked.forEach((sp, i) => {
         const mesh = createPaintableChameleon(`ai_h_${i}`);
-        const paintState = {
-          base: sp.base,
-          strokes: [
-            { x: 64, y: 24, r: 18, c: sp.accent },
-            { x: 64, y: 66, r: 22, c: sp.base },
-            { x: 52, y: 102, r: 16, c: sp.accent },
-            { x: 78, y: 102, r: 16, c: sp.accent }
-          ]
-        };
-        mesh.userData.applyPaint(paintState, 0, true);
+        mesh.userData.fillSolid(sp.base, 0);
+        mesh.userData.drawBrushLine(0.50, 0.16, 0.50, 0.22, 0.14, sp.accent, 0);
+        mesh.userData.drawBrushLine(0.40, 0.78, 0.40, 0.92, 0.11, sp.accent, 0);
+        mesh.userData.drawBrushLine(0.60, 0.78, 0.60, 0.92, 0.11, sp.accent, 0);
         animateChameleonPose(mesh, sp.pose, 0, false);
         const botScale = +(0.55 + Math.random() * 0.55).toFixed(2);
         mesh.scale.setScalar(botScale);

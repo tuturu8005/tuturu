@@ -1,5 +1,5 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
-import { PROP_CATALOG, createPropModel } from "./horror-entities.js?v=5";
+import { PROP_CATALOG, createPropModel } from "./horror-entities.js?v=6";
 
 function mulberry32(seed) {
   let a = (seed >>> 0) || 1337;
@@ -157,7 +157,7 @@ export function createChaosPropManager(scene, colliders) {
         });
         parentGroup.add(mesh);
         placed.push({ x: px, z: pz });
-        const half = Math.max(0.20, (propDef.radius || 0.20) * scl);
+        const half = Math.max(0.23, (propDef.radius || 0.22) * scl * 1.08);
         const topY = +((propDef.topY || 0.40) * scl).toFixed(2);
         decoys.push({ id: `decoy_${floorNum}_${i}`, propId: propDef.id, floor: floorNum, x: px, z: pz, minX: px - half, maxX: px + half, minZ: pz - half, maxZ: pz + half, topY, mesh });
       }

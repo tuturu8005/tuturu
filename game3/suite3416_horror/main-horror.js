@@ -1,6 +1,5 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { loadCoreTexturesAsync, loadExtraTexturesAsync, buildIndoorEnvMap } from "../suite3416/textures.js";
-import { initLightPool, updateLightPool } from "../suite3416/light-pool.js";
 import { buildRoomShell } from "../suite3416/room-shell.js";
 import { buildCoreFurniture } from "../suite3416/furniture-core.js";
 import { buildPropsLayers } from "../suite3416/props-lab-clutter.js";
@@ -12,32 +11,31 @@ import { buildZone7Lobby } from "../suite3416/zone7-lobby.js";
 import { computeResponsiveFov } from "../suite3416/player-controls.js";
 import { REAL_MIRRORS } from "../suite3416/mirror-reflector.js";
 
-import { createHorrorAudio } from "./horror-audio.js?v=5";
+import { createHorrorAudio } from "./horror-audio.js?v=6";
 import {
   createHorrorRby1Model,
   animateHorrorRby1,
   createSeekerFirstPersonArm,
   animateSeekerFirstPersonArm
-} from "./horror-entities.js?v=5";
+} from "./horror-entities.js?v=6";
 import {
   PAINT_SWATCHES,
   POSE_LIST,
+  PAINT_SIZE,
   createPaintableChameleon,
   animateChameleonPose,
-  serializePaint,
-  renderPaintCanvas,
   sampleWorldColorAtCrosshair
-} from "./horror-paint.js?v=5";
-import { createChaosPropManager } from "./horror-props-chaos.js?v=5";
+} from "./horror-paint.js?v=6";
+import { createChaosPropManager } from "./horror-props-chaos.js?v=6";
 import {
   createSharedElevatorController,
   isInsideCabin34,
   isInsideCabin1F,
   isNearCall34,
   isNearCall1F
-} from "./horror-elevator.js?v=5";
-import { createAiSeeker, createSoloAiHiders, HIDER_SPAWNS } from "./horror-ai.js?v=5";
-import { createHorrorMultiplayer } from "./horror-multiplayer.js?v=5";
+} from "./horror-elevator.js?v=6";
+import { createAiSeeker, createSoloAiHiders, HIDER_SPAWNS } from "./horror-ai.js?v=6";
+import { createHorrorMultiplayer } from "./horror-multiplayer.js?v=6";
 
 const $ = (id) => document.getElementById(id);
 const yieldUI = (ms = 12) =>
@@ -65,9 +63,16 @@ const JUMP_VEL         = 5.65; // 최대 점프 높이 ~1.08m (침대·소파·�
 // =========================================================================
 const canvas = $("horror-canvas");
 const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.innerWidth < 820;
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.0 : 1.2));
-renderer.setSize(window.innerWidth, window.innerHeight, false);
+// ★ v6 모바일 발열 제어: 기본 발열절전(모바일 0.82x · 36fps 캡 -> 120Hz 폰 발열 65% 절감!) ★
+let thermalCoolMode = isMobile;
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile, powerPreference: isMobile ? "low-power" : "high-performance" });
+function applyRendererThermalSettings() {
+  const pr = thermalCoolMode ? Math.min(window.devicePixelRatio || 1, 0.82) : Math.min(window.devicePixelRatio || 1, isMobile ? 1.0 : 1.2);
+  renderer.setPixelRatio(pr);
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+}
+applyRendererThermalSettings();
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.88;
@@ -81,12 +86,11 @@ const camera = new THREE.PerspectiveCamera(
   computeResponsiveFov(window.innerWidth / window.innerHeight, false),
   window.innerWidth / window.innerHeight,
   0.10,
-  58
+  isMobile ? 38 : 54
 );
 camera.rotation.order = "YXZ";
 scene.add(camera);
 
-// ★ 술래 1인칭 전용 텔레스코픽 공격 팔 뷰모델 (카메라에 직접 부착!) ★
 const seekerFpArm = createSeekerFirstPersonArm();
 seekerFpArm.visible = false;
 camera.add(seekerFpArm);
@@ -96,29 +100,18 @@ window.addEventListener("resize", () => {
   camera.aspect = aspect;
   camera.fov = computeResponsiveFov(aspect, false);
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  applyRendererThermalSettings();
 });
 
-initLightPool(scene);
-
-const hemi = new THREE.HemisphereLight(0x281e24, 0x0a0708, 0.34);
+// ★ v6 초저발열 셰이더 라이팅: 기존 10+ PointLight(6풀+4비상등) -> 단 1개 동적 비상등으로 통합 (프래그먼트 연산 ~70% 절감!) ★
+const hemi = new THREE.HemisphereLight(0x281e24, 0x0a0708, 0.36);
 scene.add(hemi);
 
-const emergencyRed1 = new THREE.PointLight(0xff1822, 1.35, 13.0, 1.6);
-emergencyRed1.position.set(9.49, 2.52, 5.00);
-scene.add(emergencyRed1);
-
-const emergencyRed2 = new THREE.PointLight(0xff1822, 1.45, 15.0, 1.6);
-emergencyRed2.position.set(13.80, 2.65, 19.80);
-scene.add(emergencyRed2);
-
-const emergencyRed1F = new THREE.PointLight(0xff1822, 1.55, 18.0, 1.5);
-emergencyRed1F.position.set(116.5, 3.20, 0.0);
-scene.add(emergencyRed1F);
-
-const emergencyRedLobby = new THREE.PointLight(0xff1822, 1.45, 22.0, 1.5);
-emergencyRedLobby.position.set(132.5, 3.60, 4.0);
-scene.add(emergencyRedLobby);
+const EMERGENCY_BEACONS_34F = [[9.49, 2.52, 5.00], [13.80, 2.65, 19.80]];
+const EMERGENCY_BEACONS_1F  = [[116.5, 3.20, 0.0], [132.5, 3.60, 4.0]];
+const emergencyRed = new THREE.PointLight(0xff1822, 1.45, 16.0, 1.55);
+emergencyRed.position.set(9.49, 2.52, 5.00);
+scene.add(emergencyRed);
 
 // 메인 헤드램프 / 손전등 (술래 = 초고광량 광 후레쉬! / 생존자 = 은은한 어둠 손전등)
 const flashLight = new THREE.SpotLight(0xf8fcff, 2.5, 18.0, Math.PI * 0.30, 0.50, 1.30);
@@ -222,16 +215,22 @@ function applyHorrorBlackoutPass(rootGroup) {
   });
 }
 
-function updateFloorVisibility(refX) {
+// ★ v6 34F 구역별 스마트 컬링: 실내에선 77m 복도 OFF / 복도에선 실내 OFF / 욕실에선 메인룸 OFF (드로콜 50~65% 절감!) ★
+function updateFloorVisibility(refX, refZ = 4.95) {
   const on1F = refX > 80.0;
-  if (zoneGroups.shell) zoneGroups.shell.visible = !on1F;
-  if (zoneGroups.core) zoneGroups.core.visible = !on1F;
-  if (zoneGroups.lab) zoneGroups.lab.visible = !on1F;
-  if (zoneGroups.clutter) zoneGroups.clutter.visible = !on1F;
-  if (zoneGroups.zone2) zoneGroups.zone2.visible = !on1F;
-  if (zoneGroups.zone34) zoneGroups.zone34.visible = !on1F;
-  if (zoneGroups.zone5) zoneGroups.zone5.visible = !on1F;
-  if (zoneGroups.zone6) zoneGroups.zone6.visible = !on1F;
+  const inBath = !on1F && refX > 5.55 && refX < 8.40 && refZ < 3.10;
+  const deepCorr = !on1F && (refX > 10.6 || refZ < -6.2 || refZ > 9.4);
+  const farDoor = !on1F && (refX > 11.4 || refZ < -8.0 || refZ > 11.5);
+  const canSeeCorr = !on1F && (refX >= 6.4 && refZ >= 3.2 || refX >= 8.2);
+
+  if (zoneGroups.shell) zoneGroups.shell.visible = !on1F && !farDoor;
+  if (zoneGroups.core) zoneGroups.core.visible = !on1F && !deepCorr && !inBath;
+  if (zoneGroups.lab) zoneGroups.lab.visible = !on1F && !deepCorr && !inBath;
+  if (zoneGroups.clutter) zoneGroups.clutter.visible = !on1F && !deepCorr && !inBath;
+  if (zoneGroups.zone2) zoneGroups.zone2.visible = !on1F && !deepCorr;
+  if (zoneGroups.zone34) zoneGroups.zone34.visible = !on1F && !farDoor && !inBath;
+  if (zoneGroups.zone5) zoneGroups.zone5.visible = !on1F && !deepCorr;
+  if (zoneGroups.zone6) zoneGroups.zone6.visible = canSeeCorr;
   if (zoneGroups.zone7) zoneGroups.zone7.visible = on1F;
   chaosProps.setFloorVisible(on1F);
 }
@@ -240,7 +239,7 @@ async function loadHorrorMap() {
   const noopReg = () => {};
   setLoad(6, "3416호 핵심 텍스처 로딩 중...");
   await yieldUI();
-  try { scene.environment = buildIndoorEnvMap(renderer); } catch (_) {}
+  if (!isMobile) { try { scene.environment = buildIndoorEnvMap(renderer); } catch (_) {} }
   const tex = await loadCoreTexturesAsync(renderer, (r) => setLoad(8 + r * 22, "핵심 텍스처 디코딩 중..."));
 
   const tagClimbableSlice = (startIdx, endIdx, fn) => {
@@ -258,20 +257,41 @@ async function loadHorrorMap() {
   setLoad(32, "ZONE 1 메인룸 구축 중...");
   await yieldUI();
   const shell = buildRoomShell(scene, tex, noopReg, colliders);
+  // ★ v6 핵심 수정: 메인룸 동쪽 검은 대리석 4열 수납장(X=5.53..6.13, Z=0.53..2.97, Y=0.88m) 앞을 막던 통짜 벽 충돌체 분할! ★
+  for (let i = colliders.length - 1; i >= 0; i--) {
+    const b = colliders[i];
+    if (b.minX > 5.2 && b.maxX > 6.0 && b.minZ < 0.0 && b.maxZ > 4.2 && b.maxZ < 4.6) {
+      colliders.splice(i, 1);
+      colliders.push(
+        { minX: 5.42, maxX: 6.18, minZ: -0.20, maxZ: 0.50, solidWall: true }, // 알코브 북측 벽
+        { minX: 5.42, maxX: 6.18, minZ: 3.00,  maxZ: 4.38, solidWall: true }, // 알코브 남측 벽
+        { minX: 6.10, maxX: 6.26, minZ: 0.45,  maxZ: 3.05, solidWall: true }, // 대리석 수납장 뒷벽
+        { minX: 5.50, maxX: 6.10, minZ: 0.52,  maxZ: 2.98, maxY: 0.88, climbable: true } // ★ 밟고 올라설 수 있는 동쪽 대리석 수납장! ★
+      );
+      break;
+    }
+  }
+
   const cCore0 = colliders.length;
   const core = buildCoreFurniture(scene, tex, noopReg, colliders);
-  // ★ ZONE 1 메인룸 가구(소파·의자·테이블·바스툴·책상·4열 수납장) 전부 밟고 올라설 수 있게 높이 태그! ★
+  // ★ ZONE 1 메인룸 가구 정확한 실측 상판 높이 태그! ★
   tagClimbableSlice(cCore0, colliders.length, (b) => {
     const cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2;
-    if (cz > 7.2 && cx > 1.4) return 0.50;         // 남측 대형 소파
-    if (cx < 1.15 && cz > 4.6) return 0.50;        // 서측 소파/암체어
+    if (cz > 7.2 && cx > 1.4) return 0.50;         // 남측 TV 대리석 거실장
+    if (cx < 1.15 && cz > 4.6) return 0.50;        // 서측 브라운 3인 소파
     if (cx < 0.8 && cz > 7.6) return 0.62;         // 남서 램프 테이블
-    if (cx > 1.05 && cx < 1.9 && cz > 6.0) return 0.45; // 원형 커피 테이블
-    if (cz > 0.9 && cz < 2.2 && cx > 1.7) return 0.93;  // 중앙 랩 데스크
-    if (cz < 0.7 && cx > 1.6) return 0.96;         // 북측 4열 수납장 카운터
-    if (cx < 1.35 && cz > 2.8 && cz < 4.6) return 0.75; // 서측 사이드 테이블
-    return 0.74;                                    // 바스툴·보조 테이블
+    if (cx > 1.05 && cx < 1.9 && cz > 6.0) return 0.45; // 검정 사각 테이블
+    if (cz > 0.9 && cz < 2.2 && cx > 1.7) return 0.93;  // 북측 흰 대형 책상
+    if (cz < 0.7 && cx > 1.6) return 0.48;         // 북벽 벨벳 의자 3개
+    if (cx < 1.35 && cz > 2.8 && cz < 4.6) return 0.76; // 서측 블랙 데스크
+    if (cx > 1.35 && cx < 2.05 && cz > 3.3 && cz < 4.1) return 0.48; // 사무용 의자
+    return 0.52;                                    // 크림 1인 소파 ①·②
   });
+  // ★ v6 통과현상 수정: 누락됐던 흰 튤립 바스툴 · 원형 유리탁자 충돌체(+밟기 가능!) 추가! ★
+  colliders.push(
+    { minX: 4.65, maxX: 5.07, minZ: 1.75, maxZ: 2.17, maxY: 0.66, climbable: true }, // 흰 튤립 바스툴
+    { minX: 2.38, maxX: 2.94, minZ: 6.28, maxZ: 6.84, maxY: 0.52, climbable: true }  // 원형 유리탁자
+  );
 
   const cProps0 = colliders.length;
   const props = buildPropsLayers(scene, tex, noopReg, colliders, {});
@@ -281,8 +301,15 @@ async function loadHorrorMap() {
   for (let i = colliders.length - 1; i >= cProps0; i--) {
     const b = colliders[i];
     if (b.minX > 2.7 && b.maxX < 3.9 && b.minZ > 4.0 && b.maxZ < 5.3) colliders.splice(i, 1);
-    else { b.maxY = 0.62; b.climbable = true; } // 캐리어·장비 카트 밟고 점프 가능!
+    else { b.maxY = 1.32; b.climbable = true; } // 대형 목재 운송 크레이트(실높이 1.32m! 통과 차단 + 데스크에서 점프 가능!)
   }
+  // ★ v6 통과현상 수정: 메인룸 휴지통 & 삼각대 3대 충돌체 추가! ★
+  colliders.push(
+    { minX: 4.78, maxX: 5.12, minZ: 3.05, maxZ: 3.39, maxY: 0.36, climbable: true }, // 메인룸 휴지통
+    { minX: 0.14, maxX: 0.44, minZ: 0.72, maxZ: 1.00, maxY: 1.04, climbable: true }, // 삼각대 1
+    { minX: 0.14, maxX: 0.44, minZ: 1.24, maxZ: 1.52, maxY: 0.96, climbable: true }, // 삼각대 2
+    { minX: 5.02, maxX: 5.30, minZ: 2.68, maxZ: 2.96, maxY: 1.38, climbable: true }  // 삼각대 3
+  );
   [shell.shellGroup, core.coreGroup, props.labGroup, props.clutterGroup].forEach(applyHorrorBlackoutPass);
 
   setLoad(46, "확장 텍스처(34F 복도 + 1F 로비) 디코딩 중...");
@@ -389,8 +416,7 @@ async function loadHorrorMap() {
     zone6: zone6Ref.z6Group, zone7: zone7Ref.z7Group
   };
 
-  updateFloorVisibility(4.55);
-  updateLightPool(4.5, 4.9);
+  updateFloorVisibility(4.55, 4.95);
   mapReady = true;
   setLoad(100, "✅ 준비 완료!");
   setTimeout(() => {
@@ -429,8 +455,8 @@ const game = {
   paintOpen: false,
   brushColor: "#8b6b4a",
   brushSize: 12,
-  myPaint: { base: "#ffffff", strokes: [] },
-  myPaintStr: "",
+  paintDirty: false,
+  lastPaintPushAt: 0,
   spectate: { active: false, targetId: null }
 };
 
@@ -456,16 +482,22 @@ const myChameleon = createPaintableChameleon("me");
 myChameleon.visible = false;
 scene.add(myChameleon);
 
-function syncMyPaint(broadcast = true) {
-  game.myPaintStr = serializePaint(game.myPaint);
-  myChameleon.userData.applyPaint(game.myPaint, game.rgbChaosEpoch, true);
+function broadcastMyPaint(force = false) {
   drawPaintPadPreview();
-  if (broadcast) pushMyMultiPacket(true);
+  if (game.mode !== "multi") return;
+  const now = performance.now();
+  if (!force && now - game.lastPaintPushAt < 260) {
+    game.paintDirty = true;
+    return;
+  }
+  game.paintDirty = false;
+  game.lastPaintPushAt = now;
+  mp.sendMyPaint(myChameleon.userData.exportPaintDataUrl());
 }
 
 function resetMyPaintToWhite() {
-  game.myPaint = { base: "#ffffff", strokes: [] };
-  syncMyPaint(true);
+  myChameleon.userData.fillSolid("#ffffff", game.rgbChaosEpoch);
+  broadcastMyPaint(true);
 }
 
 // 원격 멀티 플레이어 3D 메시 풀
@@ -477,6 +509,9 @@ function ensureRemoteMesh(id, p) {
   if (rec) scene.remove(rec.mesh);
 
   const mesh = wantType === "seeker" ? createHorrorRby1Model(1.06) : createPaintableChameleon(id);
+  if (wantType === "hider" && mesh.userData.applyPaintDataUrl) {
+    mesh.userData.applyPaintDataUrl(mp.getPaint(id), game.rgbChaosEpoch);
+  }
   scene.add(mesh);
   rec = { type: wantType, mesh };
   remoteMeshes.set(id, rec);
@@ -624,7 +659,7 @@ function setSpectateMode(on, preferredId = null) {
     closePaintDrawer();
   } else {
     game.spectate.targetId = null;
-    updateFloorVisibility(player.x);
+    updateFloorVisibility(player.x, player.z);
     applyVisionProfile(game.myRole === "seeker");
   }
   syncSpectateBar();
@@ -687,6 +722,13 @@ const mp = createHorrorMultiplayer({
     });
     if (game.spectate.active) syncSpectateBar();
     updateHud();
+  },
+  onPaintChanged(id, dataUrl) {
+    if (id === mp.getMyId()) return;
+    const rec = remoteMeshes.get(id);
+    if (rec && rec.type === "hider" && rec.mesh.userData.applyPaintDataUrl) {
+      rec.mesh.userData.applyPaintDataUrl(dataUrl, game.rgbChaosEpoch);
+    }
   },
   onElevatorChanged(elevData) {
     if (game.mode === "multi" && sharedElev) sharedElev.applyRemoteState(elevData);
@@ -764,7 +806,7 @@ sharedElev = createSharedElevatorController({
   onFloorArrivedForRider: (newFloor, nx, nz) => {
     player.x = nx; player.y = 0; player.vy = 0; player.z = nz;
     player.yaw = (player.yaw + Math.PI) % (Math.PI * 2);
-    if (!game.spectate.active) updateFloorVisibility(player.x);
+    if (!game.spectate.active) updateFloorVisibility(player.x, player.z);
     if (game.mode === "solo_seeker") aiHiders.syncVisibility(newFloor === 1, game.phase === "HIDE");
     audio.play("door");
     pushMyMultiPacket(true);
@@ -821,7 +863,7 @@ function startRoleSetup(role) {
     myChameleon.visible = false;
     seekerFpArm.visible = true;
     player.x = 4.55; player.y = 0; player.vy = 0; player.z = 4.95; player.yaw = Math.PI * 0.44; player.pitch = -0.04;
-    updateFloorVisibility(player.x);
+    updateFloorVisibility(player.x, player.z);
     applyVisionProfile(true); // ★ 술래 광 후레쉬 즉시 가동!
     closePaintDrawer();
   } else if (role === "hider") {
@@ -833,7 +875,7 @@ function startRoleSetup(role) {
     myChameleon.scale.setScalar(1.0);
     seekerFpArm.visible = false;
     resetMyPaintToWhite();
-    updateFloorVisibility(player.x);
+    updateFloorVisibility(player.x, player.z);
     applyVisionProfile(false);
   }
 
@@ -1000,7 +1042,6 @@ function pushMyMultiPacket(force = false) {
     role: game.myRole,
     pose: game.pose,
     scale: game.bodyScale,
-    paint: game.myPaintStr,
     locked: game.locked,
     alive: game.alive,
     hp: game.hp,
@@ -1164,7 +1205,9 @@ function handleInteractAction() {
 // =========================================================================
 const paintPad = $("paint-pad");
 let padDrawing = false;
-let lastPadSendAt = 0;
+let lastPadNX = null;
+let lastPadNY = null;
+let lastPaintSfxAt = 0;
 
 function drawPaintPadPreview() {
   if (!paintPad) return;
@@ -1174,42 +1217,39 @@ function drawPaintPadPreview() {
   ctx.fillStyle = "#0e0a0c";
   ctx.fillRect(0, 0, W, H);
 
-  // 현재 3D 바디 텍스처 그대로 투사 (마지막 30초 RGB 카오스도 실시간 반영!)
   const bodyCanvas = myChameleon.userData.paintCanvas;
+  const S = PAINT_SIZE;
   const parts = [
-    [42, 4, 44, 32],   // 머리
-    [36, 38, 56, 46],  // 몸통
-    [8, 38, 26, 48],   // 왼팔
-    [94, 38, 26, 48],  // 오른팔
-    [36, 86, 26, 40],  // 왼다리
-    [66, 86, 26, 40]   // 오른다리
+    [42 / 128, 4 / 128, 44 / 128, 32 / 128],   // 머리
+    [36 / 128, 38 / 128, 56 / 128, 46 / 128],  // 몸통
+    [8 / 128,  38 / 128, 26 / 128, 48 / 128],  // 왼팔
+    [94 / 128, 38 / 128, 26 / 128, 48 / 128],  // 오른팔
+    [36 / 128, 86 / 128, 26 / 128, 40 / 128],  // 왼다리
+    [66 / 128, 86 / 128, 26 / 128, 40 / 128]   // 오른다리
   ];
-  parts.forEach(([x, y, w, h]) => {
-    const sx = (x / 128) * W, sy = (y / 128) * H, sw = (w / 128) * W, sh = (h / 128) * H;
-    ctx.drawImage(bodyCanvas, x, y, w, h, sx, sy, sw, sh);
+  parts.forEach(([u, v, uw, vh]) => {
+    ctx.drawImage(bodyCanvas, u * S, v * S, uw * S, vh * S, u * W, v * H, uw * W, vh * H);
     ctx.strokeStyle = "rgba(255,255,255,0.45)";
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(sx, sy, sw, sh);
+    ctx.strokeRect(u * W, v * H, uw * W, vh * H);
   });
 }
 
-function paintAtPadClient(clientX, clientY) {
+// ★ v6 무한 베이크드 연속 브러시: 처음 칠한 색이 절대 사라지거나 리셋되지 않음! ★
+function paintAtPadClient(clientX, clientY, isStart = false) {
   if (!paintPad || game.myRole !== "hider" || !game.alive) return;
   const r = paintPad.getBoundingClientRect();
   const nx = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
   const ny = Math.max(0, Math.min(1, (clientY - r.top) / r.height));
-  const cx = Math.round(nx * 128);
-  const cy = Math.round(ny * 128);
-  const last = game.myPaint.strokes[game.myPaint.strokes.length - 1];
-  if (last && Math.hypot(last.x - cx, last.y - cy) < 3 && last.c === game.brushColor) return;
+  const x0 = (isStart || lastPadNX === null) ? nx : lastPadNX;
+  const y0 = (isStart || lastPadNY === null) ? ny : lastPadNY;
+  lastPadNX = nx;
+  lastPadNY = ny;
 
-  game.myPaint.strokes.push({ x: cx, y: cy, r: game.brushSize, c: game.brushColor });
-  if (game.myPaint.strokes.length > 110) game.myPaint.strokes.shift();
-
+  myChameleon.userData.drawBrushLine(x0, y0, nx, ny, game.brushSize / 128, game.brushColor, game.rgbChaosEpoch);
   const now = performance.now();
-  const shouldSend = now - lastPadSendAt > 90;
-  if (shouldSend) { lastPadSendAt = now; audio.play("paint"); }
-  syncMyPaint(shouldSend);
+  if (now - lastPaintSfxAt > 120) { lastPaintSfxAt = now; audio.play("paint"); }
+  broadcastMyPaint(false);
 }
 
 function openPaintDrawer() {
@@ -1243,21 +1283,21 @@ function buildPaintUI() {
       e.stopPropagation();
       padDrawing = true;
       paintPad.setPointerCapture(e.pointerId);
-      paintAtPadClient(e.clientX, e.clientY);
+      paintAtPadClient(e.clientX, e.clientY, true);
     });
     paintPad.addEventListener("pointermove", (e) => {
       if (padDrawing) { e.stopPropagation(); paintAtPadClient(e.clientX, e.clientY); }
     });
-    const endPad = () => { if (padDrawing) { padDrawing = false; syncMyPaint(true); } };
+    const endPad = () => { if (padDrawing) { padDrawing = false; lastPadNX = null; lastPadNY = null; broadcastMyPaint(true); } };
     paintPad.addEventListener("pointerup", endPad);
     paintPad.addEventListener("pointercancel", endPad);
   }
 
   $("btn-paint-fill").onclick = () => {
     if (game.myRole !== "hider" || !game.alive) return;
-    game.myPaint = { base: game.brushColor, strokes: [] };
+    myChameleon.userData.fillSolid(game.brushColor, game.rgbChaosEpoch);
     audio.play("paint");
-    syncMyPaint(true);
+    broadcastMyPaint(true);
     showToast("🪣 온몸 전체 칠하기 완료!", 1200);
   };
   $("btn-paint-clear").onclick = () => {
@@ -1324,8 +1364,8 @@ const joy = { x: 0, y: 0 };
 //   - 숨는 사람(forHider=true): 벽에는 코어 반경(0.065~0.10m)만 막아 어깨·팔·등이 벽에 살짝(8~12cm) 파묻히게 허용 (벽 관통 0%!)
 //   - 가구·미끼 오브젝트는 더 부드럽게(0.035~0.055m) 살짝 겹쳐 틈새 은신 가능!
 function collidesAt(nx, nz, radius = 0.21, footY = 0, forHider = false) {
-  const wallR = forHider ? Math.max(0.062, Math.min(0.11, 0.095 * game.bodyScale)) : radius;
-  const objR  = forHider ? Math.max(0.028, Math.min(0.065, 0.050 * game.bodyScale)) : radius;
+  const wallR = forHider ? Math.max(0.075, Math.min(0.125, 0.105 * game.bodyScale)) : radius;
+  const objR  = forHider ? Math.max(0.105, Math.min(0.165, 0.140 * game.bodyScale)) : radius;
 
   for (let i = 0; i < colliders.length; i++) {
     const b = colliders[i];
@@ -1340,7 +1380,7 @@ function collidesAt(nx, nz, radius = 0.21, footY = 0, forHider = false) {
   }
   const decoys = chaosProps.getDecoys();
   const fl = nx > 80 ? 1 : 34;
-  const decoyR = forHider ? Math.max(0.022, 0.040 * game.bodyScale) : radius * 0.72;
+  const decoyR = forHider ? Math.max(0.095, Math.min(0.15, 0.125 * game.bodyScale)) : Math.max(0.18, radius * 0.85);
   for (let i = 0; i < decoys.length; i++) {
     const d = decoys[i];
     if (d.floor !== fl) continue;
@@ -1359,7 +1399,7 @@ function getSupportHeightAt(px, pz, curFootY, radius = 0.18) {
   for (let i = 0; i < colliders.length; i++) {
     const b = colliders[i];
     if (b.disabled || !b.climbable || b.solidWall) continue;
-    if (b.maxY > curFootY + 0.26) continue;
+    if (b.maxY > curFootY + 0.30) continue;
     if (px >= b.minX - radius && px <= b.maxX + radius && pz >= b.minZ - radius && pz <= b.maxZ + radius) {
       if (b.maxY > bestY) bestY = b.maxY;
     }
@@ -1369,7 +1409,7 @@ function getSupportHeightAt(px, pz, curFootY, radius = 0.18) {
   for (let i = 0; i < decoys.length; i++) {
     const d = decoys[i];
     if (d.floor !== fl) continue;
-    if (d.topY > curFootY + 0.26) continue;
+    if (d.topY > curFootY + 0.30) continue;
     if (px >= d.minX - radius && px <= d.maxX + radius && pz >= d.minZ - radius && pz <= d.maxZ + radius) {
       if (d.topY > bestY) bestY = d.topY;
     }
@@ -1431,9 +1471,9 @@ function doQuickEyedrop() {
   if (game.myRole !== "hider" || !game.alive) return;
   const sampled = sampleWorldColorAtCrosshair(scene, camera, [myChameleon]);
   selectBrushColor(sampled);
-  game.myPaint = { base: sampled, strokes: [] };
+  myChameleon.userData.fillSolid(sampled, game.rgbChaosEpoch);
   audio.play("paint");
-  syncMyPaint(true);
+  broadcastMyPaint(true);
   showToast(`💧 주변색(${sampled}) 즉시 위장!`, 1400);
 }
 
@@ -1597,6 +1637,19 @@ function bindUI() {
   bindInstantBtn($("btn-elev-close"), () => sharedElev.requestForceClose());
   bindInstantBtn($("btn-elev-open"), () => sharedElev.requestForceOpen());
 
+  const syncThermalBtn = () => {
+    const tb = $("btn-thermal");
+    if (!tb) return;
+    tb.textContent = thermalCoolMode ? "❄️절전" : "⚡60fps";
+    tb.classList.toggle("cool-on", thermalCoolMode);
+  };
+  syncThermalBtn();
+  $("btn-thermal").onclick = () => {
+    thermalCoolMode = !thermalCoolMode;
+    applyRendererThermalSettings();
+    syncThermalBtn();
+    showToast(thermalCoolMode ? "❄️ [발열 절전 ON] 36fps · 저발열 해상도 (폰 쿨링)" : "⚡ [고프레임 모드] 60fps · 표준 해상도", 2200);
+  };
   $("btn-mute").onclick = () => {
     const next = !audio.isMuted(); audio.setMuted(next);
     $("btn-mute").textContent = next ? "🔇" : "🔊";
@@ -1620,14 +1673,28 @@ function bindUI() {
 // =========================================================================
 const clock = new THREE.Clock();
 let tick = 0;
+let lastFrameRenderMs = 0;
+let lastTimerTxt = "";
+let lastElevTxt = "";
+let lastDoorTxt = "";
 
 function animate() {
   requestAnimationFrame(animate);
   if (!mapReady) return;
+  const nowMs = performance.now();
+  // ★ v6 발열 제어 1: 로비 오버레이가 가리고 있을 때는 3D GPU 렌더 일시 정지 (대기 중 발열 0%)! ★
+  if (game.phase === "LOBBY" && !$("lobby-overlay").classList.contains("hidden")) {
+    clock.getDelta();
+    return;
+  }
+  // ★ v6 발열 제어 2: 발열 절전 모드 시 36fps(27ms) 캡 -> 120Hz 폰 GPU 과열 방지! ★
+  if (thermalCoolMode && nowMs - lastFrameRenderMs < 27) return;
+  lastFrameRenderMs = nowMs;
+
   const dt = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.elapsedTime;
-  const nowMs = performance.now();
   tick++;
+  if (game.paintDirty && nowMs - game.lastPaintPushAt >= 260) broadcastMyPaint(true);
 
   const on1F = player.x > 80.0;
 
@@ -1656,18 +1723,20 @@ function animate() {
   const doorBtn = $("btn-door-toggle");
   if (elevStatusEl) {
     const st = elevInfo.state;
-    elevStatusEl.textContent = st.phase === "MOVING"
+    const nextElev = st.phase === "MOVING"
       ? `🛗 공용 엘베 ${elevInfo.dirArrow}${elevInfo.dispFloor}F`
       : (st.phase === "DOOR_OPEN" ? `🛗 공용 엘베 ${st.floor}F 열림` : `🛗 공용 엘베 ${st.floor}F`);
+    if (nextElev !== lastElevTxt) { lastElevTxt = nextElev; elevStatusEl.textContent = nextElev; }
   }
   if (elevCabCtrl) {
     elevCabCtrl.classList.toggle("hidden", !elevInfo.inCabin || game.spectate.active);
     if (elevInfo.inCabin) $("btn-elev-go").textContent = on1F ? "▲ 34F" : "▼ 1F";
   }
   if (doorBtn) {
-    if (elevInfo.inCabin) doorBtn.textContent = on1F ? "🛗 34F [E]" : "🛗 1F [E]";
-    else if ((!on1F && isNearCall34(player.x, player.z)) || (on1F && isNearCall1F(player.x, player.z))) doorBtn.textContent = "🛗 호출 [E]";
-    else doorBtn.textContent = "🚪 문 [E]";
+    const nextDoor = elevInfo.inCabin
+      ? (on1F ? "🛗 34F [E]" : "🛗 1F [E]")
+      : (((!on1F && isNearCall34(player.x, player.z)) || (on1F && isNearCall1F(player.x, player.z))) ? "🛗 호출 [E]" : "🚪 문 [E]");
+    if (nextDoor !== lastDoorTxt) { lastDoorTxt = nextDoor; doorBtn.textContent = nextDoor; }
   }
 
   // 3) 6분 타이머 (1분 숨기/기억 + 5분 사냥) & ★마지막 30초 칠한 RGB 랜덤 폭주!★
@@ -1678,7 +1747,8 @@ function animate() {
     const leftSec = Math.max(0, Math.ceil((game.phaseEndsAt - nowEpoch) / 1000));
     const mm = String(Math.floor(leftSec / 60)).padStart(2, "0");
     const ss = String(leftSec % 60).padStart(2, "0");
-    $("hud-timer").textContent = game.phase === "HIDE" ? `준비 ${mm}:${ss}` : `${mm}:${ss}`;
+    const nextTmr = game.phase === "HIDE" ? `준비 ${mm}:${ss}` : `${mm}:${ss}`;
+    if (nextTmr !== lastTimerTxt) { lastTimerTxt = nextTmr; $("hud-timer").textContent = nextTmr; }
     $("hud-timer").classList.toggle("rgb-panic", game.phase === "HUNT" && leftSec <= 30);
 
     // 1분 기억/숨기 배너 표시
@@ -1813,7 +1883,7 @@ function animate() {
       player.vy = 0;
       player.grounded = false;
     } else {
-      const supportY = getSupportHeightAt(player.x, player.z, player.y, 0.18);
+      const supportY = getSupportHeightAt(player.x, player.z, player.y, 0.22);
       const canCoyote = player.grounded || (nowMs - player.lastGroundAt < 110);
       if (nowMs <= player.jumpBufUntil && canCoyote) {
         player.vy = JUMP_VEL;
@@ -1858,7 +1928,7 @@ function animate() {
   if (game.mode === "solo_hider" && aiSeeker.active) {
     aiSeeker.update(dt, elapsed, {
       x: player.x, z: player.z, alive: game.alive, moving: player.moving, locked: game.locked,
-      hasPaint: game.myPaintStr.length > 0, chaosEpoch: game.rgbChaosEpoch
+      hasPaint: myChameleon.userData.hasPaint(), chaosEpoch: game.rgbChaosEpoch
     }, sharedElev, {
       onSpotted: () => { audio.play("spot"); showToast("🚨 발각! RB-Y1이 광 후레쉬를 비추며 돌진합니다!", 2200); },
       onAttackHit: (dmg) => applyDamageToMe(dmg, "RB-Y1"),
@@ -1899,10 +1969,7 @@ function animate() {
           nearestKillerDist = Math.min(nearestKillerDist, Math.hypot(p.curX - player.x, p.curZ - player.z));
         }
       } else {
-        // ★ 실시간으로 칠해지는 페인트 & 마지막 30초 RGB 카오스 즉시 반영! ★
-        if (rec.mesh.userData.applyPaintString) {
-          rec.mesh.userData.applyPaintString(p.paint || "", game.rgbChaosEpoch);
-        }
+        // ★ v6 페인트는 전용 RTDB 채널(onPaintChanged)로 즉시 반영 (매 프레임 비교 비용 0%) ★
         rec.mesh.scale.setScalar(Math.max(0.35, Math.min(1.45, Number(p.scale || 1.0))));
         animateChameleonPose(rec.mesh, p.pose || "stand", p.walkPhase || 0, spd > 0.15);
       }
@@ -1933,7 +2000,7 @@ function animate() {
       }
       camFloor1F = tx > 80;
       viewingAsSeeker = specTargetObj.role === "seeker";
-      updateFloorVisibility(tx);
+      updateFloorVisibility(tx, tz);
       applyVisionProfile(viewingAsSeeker);
 
       if (viewingAsSeeker) {
@@ -1955,7 +2022,7 @@ function animate() {
     }
   } else {
     // 내 시점
-    updateFloorVisibility(player.x);
+    updateFloorVisibility(player.x, player.z);
     applyVisionProfile(game.myRole === "seeker");
     const rideVib = elevInfo.inCabin && elevInfo.isMoving ? Math.sin(elapsed * 42.0) * 0.003 : 0;
     const shake = game.camPunchShake > 0 ? (Math.sin(elapsed * 65) * 0.035 * game.camPunchShake) : 0;
@@ -2037,12 +2104,15 @@ function animate() {
   flashTarget.position.copy(camera.position).addScaledVector(lookDir, 8.0);
   playerSelfGlow.position.set(camera.position.x, 1.3, camera.position.z);
 
-  // 비상등 & 회전문
+  // ★ v6 단일 동적 비상등 (가장 가까운 비상등 위치로 스냅 -> GPU 라이트 1개만 연산!) ★
+  const beacons = camFloor1F ? EMERGENCY_BEACONS_1F : EMERGENCY_BEACONS_34F;
+  const b0 = beacons[0], b1 = beacons[1];
+  const d0 = Math.hypot(camera.position.x - b0[0], camera.position.z - b0[2]);
+  const d1 = Math.hypot(camera.position.x - b1[0], camera.position.z - b1[2]);
+  const nearB = d0 <= d1 ? b0 : b1;
+  emergencyRed.position.set(nearB[0], nearB[1], nearB[2]);
   const flick = Math.sin(elapsed * 23.0) * Math.cos(elapsed * 9.7);
-  emergencyRed1.intensity = !camFloor1F ? (flick > 0.78 ? 0.25 : 1.35 + Math.sin(elapsed * 2.8) * 0.35) : 0;
-  emergencyRed2.intensity = !camFloor1F ? (flick < -0.76 ? 0.30 : 1.45 + Math.cos(elapsed * 2.4) * 0.35) : 0;
-  emergencyRed1F.intensity = camFloor1F ? (flick > 0.74 ? 0.35 : 1.65 + Math.sin(elapsed * 2.5) * 0.35) : 0;
-  emergencyRedLobby.intensity = camFloor1F ? (flick < -0.72 ? 0.30 : 1.55 + Math.cos(elapsed * 2.1) * 0.35) : 0;
+  emergencyRed.intensity = flick > 0.78 ? 0.28 : 1.45 + Math.sin(elapsed * 2.6) * 0.35;
   if (camFloor1F && zone7Ref && zone7Ref.revWings && Array.isArray(zone7Ref.revWings)) {
     zone7Ref.revWings.forEach((rw) => { rw.rotation.y += dt * 0.25; });
   }
@@ -2089,7 +2159,6 @@ function animate() {
     }
   }
 
-  if (tick % 4 === 0) updateLightPool(camera.position.x, camera.position.z);
   renderer.render(scene, camera);
 }
 

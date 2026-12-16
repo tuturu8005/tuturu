@@ -30,7 +30,7 @@ html, body, #app { width: 100%; height: 100%; overflow: hidden; background: #050
 
 .overlay {
   position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
-  background: rgba(5, 3, 4, 0.88); backdrop-filter: blur(8px); padding: 16px;
+  background: rgba(5, 3, 4, 0.88);  padding: 16px;
 }
 .overlay.blindfold { background: #040102; z-index: 42; }
 .card {
@@ -190,7 +190,7 @@ h2 { font-size: 22px; color: #fff1f2; margin-bottom: 14px; }
 .paint-drawer {
   position: fixed; left: 12px; bottom: 64px; z-index: 33; width: min(350px, 94vw);
   background: rgba(14, 10, 12, 0.94); border: 1.5px solid #38bdf8; border-radius: 14px;
-  padding: 10px; box-shadow: 0 14px 40px rgba(0,0,0,0.75); backdrop-filter: blur(8px);
+  padding: 10px; box-shadow: 0 14px 40px rgba(0,0,0,0.75); 
 }
 .pd-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .pd-title { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 800; color: #e0f2fe; }
@@ -245,3 +245,16 @@ h2 { font-size: 22px; color: #fff1f2; margin-bottom: 14px; }
 #size-slider { width: 72px; accent-color: #38bdf8; cursor: pointer; }
 .joy-base { bottom: 96px; }
 .action-cluster { bottom: 96px; }
+
+/* ★ v6 발열 절전 토글 버튼 ★ */
+.pill.wide-pill {
+  width: auto;
+  padding: 0 10px;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.pill.wide-pill.cool-on {
+  border-color: #38bdf8;
+  color: #bae6fd;
+  background: rgba(12, 74, 110, 0.85);
+}

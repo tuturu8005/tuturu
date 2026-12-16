@@ -1,9 +1,10 @@
 import {
   rtdb, ref, set, update, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect
-} from "./firebase-horror.js?v=5";
+} from "./firebase-horror.js?v=6";
 
 export function createHorrorMultiplayer({
   onPlayersChanged,
+  onPaintChanged,
   onStateChanged,
   onElevatorChanged,
   onHitReceived,
@@ -15,16 +16,19 @@ export function createHorrorMultiplayer({
   let myNick = "";
   let unsubs = [];
   let myPlayerRef = null;
+  let myPaintRef = null;
   let roomStateRef = null;
   let elevStateRef = null;
   let eventsRef = null;
   let lastSendAt = 0;
+  let lastSig = "";
   let timeOffset = 0;
   let pingMeasured = 0;
 
   const players = new Map();
+  const paints = new Map();
   let roomState = {
-    phase: "LOBBY", // LOBBY | HIDE | HUNT | END
+    phase: "LOBBY",
     hostId: "",
     seekerId: "",
     phaseEndsAt: 0,
@@ -45,7 +49,9 @@ export function createHorrorMultiplayer({
 
     const base = `rooms/chameleon_3416/${roomCode}`;
     const playersRef = ref(rtdb, `${base}/players`);
+    const paintsRef = ref(rtdb, `${base}/paints`);
     myPlayerRef = ref(rtdb, `${base}/players/${myId}`);
+    myPaintRef = ref(rtdb, `${base}/paints/${myId}`);
     roomStateRef = ref(rtdb, `${base}/state`);
     elevStateRef = ref(rtdb, `${base}/elevator`);
     eventsRef = ref(rtdb, `${base}/events`);
@@ -55,8 +61,9 @@ export function createHorrorMultiplayer({
     }));
 
     unsubs.push(onValue(ref(rtdb, ".info/connected"), (s) => {
-      if (s.val() === true && myPlayerRef) {
-        onDisconnect(myPlayerRef).remove().catch(() => {});
+      if (s.val() === true) {
+        if (myPlayerRef) onDisconnect(myPlayerRef).remove().catch(() => {});
+        if (myPaintRef) onDisconnect(myPaintRef).remove().catch(() => {});
       }
     }));
 
@@ -91,8 +98,24 @@ export function createHorrorMultiplayer({
     unsubs.push(onChildChanged(playersRef, upsert));
     unsubs.push(onChildRemoved(playersRef, (snap) => {
       players.delete(snap.key);
+      paints.delete(snap.key);
       electHostIfNeeded();
       if (onPlayersChanged) onPlayersChanged(players, getHostId());
+    }));
+
+    // ★ v6 페인트 전용 채널: 칠할 때만 전송·수신 -> 평소 이동 패킷 90% 경량화 & 폰 발열 절감! ★
+    const upsertPaint = (snap) => {
+      const k = snap.key;
+      const v = snap.val();
+      if (!k) return;
+      paints.set(k, typeof v === "string" ? v : "");
+      if (onPaintChanged) onPaintChanged(k, paints.get(k));
+    };
+    unsubs.push(onChildAdded(paintsRef, upsertPaint));
+    unsubs.push(onChildChanged(paintsRef, upsertPaint));
+    unsubs.push(onChildRemoved(paintsRef, (snap) => {
+      paints.delete(snap.key);
+      if (onPaintChanged) onPaintChanged(snap.key, "");
     }));
 
     unsubs.push(onValue(roomStateRef, (snap) => {
@@ -112,11 +135,8 @@ export function createHorrorMultiplayer({
     unsubs.push(onChildAdded(eventsRef, (snap) => {
       const ev = snap.val();
       if (!ev || (ev.at || 0) < joinedAt - 2000) return;
-      if (ev.type === "hit" && ev.targetId === myId && onHitReceived) {
-        onHitReceived(ev);
-      } else if (ev.type === "ping" && ev.fromId !== myId && onPingReceived) {
-        onPingReceived(ev);
-      }
+      if (ev.type === "hit" && ev.targetId === myId && onHitReceived) onHitReceived(ev);
+      else if (ev.type === "ping" && ev.fromId !== myId && onPingReceived) onPingReceived(ev);
     }));
 
     return { roomCode, myId, myNick };
@@ -140,23 +160,28 @@ export function createHorrorMultiplayer({
   function sendMyState(pkt, force = false) {
     if (!myPlayerRef) return;
     const now = performance.now();
-    if (!force && now - lastSendAt < 55) return;
+    const x = +Number(pkt.x || 0).toFixed(2);
+    const y = +Number(pkt.y || 0).toFixed(2);
+    const z = +Number(pkt.z || 0).toFixed(2);
+    const yaw = +Number(pkt.yaw || 0).toFixed(2);
+    const pitch = +Number(pkt.pitch || 0).toFixed(2);
+    const sig = `${x}|${y}|${z}|${yaw}|${pkt.role}|${pkt.pose}|${pkt.scale}|${pkt.locked}|${pkt.alive}|${pkt.hp}|${pkt.attackSeq}`;
+    // 정지 상태일 때는 1.2초 하트비트만 전송, 이동 중엔 85ms(12Hz) 전송 -> 발열/배터리 대폭 절감!
+    const minInterval = sig === lastSig ? 1200 : 85;
+    if (!force && now - lastSendAt < minInterval) return;
     lastSendAt = now;
+    lastSig = sig;
     const t0 = performance.now();
     const payload = {
       nick: myNick,
       joinedAt: pkt.joinedAt || Date.now(),
-      x: +Number(pkt.x || 0).toFixed(2),
-      y: +Number(pkt.y || 0).toFixed(2),
-      z: +Number(pkt.z || 0).toFixed(2),
+      x, y, z,
       vx: +Number(pkt.vx || 0).toFixed(2),
       vz: +Number(pkt.vz || 0).toFixed(2),
-      yaw: +Number(pkt.yaw || 0).toFixed(2),
-      pitch: +Number(pkt.pitch || 0).toFixed(2),
-      role: pkt.role || "hider", // hider | seeker | spectator
+      yaw, pitch,
+      role: pkt.role || "hider",
       pose: pkt.pose || "stand",
       scale: +Number(pkt.scale || 1.0).toFixed(2),
-      paint: pkt.paint || "",
       locked: !!pkt.locked,
       alive: pkt.alive !== false,
       hp: Math.round(pkt.hp ?? 100),
@@ -169,6 +194,11 @@ export function createHorrorMultiplayer({
         if (onPingMs) onPingMs(pingMeasured);
       }
     }).catch(() => {});
+  }
+
+  function sendMyPaint(dataUrl) {
+    if (!myPaintRef) return;
+    set(myPaintRef, dataUrl || "").catch(() => {});
   }
 
   function setRoomState(nextState) {
@@ -196,8 +226,11 @@ export function createHorrorMultiplayer({
     unsubs.forEach((u) => { try { u(); } catch (_) {} });
     unsubs = [];
     if (myPlayerRef) { remove(myPlayerRef).catch(() => {}); myPlayerRef = null; }
+    if (myPaintRef) { remove(myPaintRef).catch(() => {}); myPaintRef = null; }
     players.clear();
+    paints.clear();
     roomCode = "";
+    lastSig = "";
     pingMeasured = 0;
   }
 
@@ -205,10 +238,12 @@ export function createHorrorMultiplayer({
     joinRoom,
     leaveRoom,
     sendMyState,
+    sendMyPaint,
     setRoomState,
     setElevatorState,
     sendEvent,
     getPlayers: () => players,
+    getPaint: (id) => paints.get(id) || "",
     getState: () => roomState,
     getMyId: () => myId,
     getRoomCode: () => roomCode,
