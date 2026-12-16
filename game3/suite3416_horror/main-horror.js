@@ -11,13 +11,13 @@ import { buildZone7Lobby } from "../suite3416/zone7-lobby.js";
 import { computeResponsiveFov } from "../suite3416/player-controls.js";
 import { REAL_MIRRORS } from "../suite3416/mirror-reflector.js";
 
-import { createHorrorAudio } from "./horror-audio.js?v=6";
+import { createHorrorAudio } from "./horror-audio.js?v=8";
 import {
   createHorrorRby1Model,
   animateHorrorRby1,
   createSeekerFirstPersonArm,
   animateSeekerFirstPersonArm
-} from "./horror-entities.js?v=6";
+} from "./horror-entities.js?v=8";
 import {
   PAINT_SWATCHES,
   POSE_LIST,
@@ -25,17 +25,17 @@ import {
   createPaintableChameleon,
   animateChameleonPose,
   sampleWorldColorAtCrosshair
-} from "./horror-paint.js?v=6";
-import { createChaosPropManager } from "./horror-props-chaos.js?v=6";
+} from "./horror-paint.js?v=8";
+import { createChaosPropManager } from "./horror-props-chaos.js?v=8";
 import {
   createSharedElevatorController,
   isInsideCabin34,
   isInsideCabin1F,
   isNearCall34,
   isNearCall1F
-} from "./horror-elevator.js?v=6";
-import { createAiSeeker, createSoloAiHiders, HIDER_SPAWNS } from "./horror-ai.js?v=6";
-import { createHorrorMultiplayer } from "./horror-multiplayer.js?v=6";
+} from "./horror-elevator.js?v=8";
+import { createAiSeeker, createSoloAiHiders, HIDER_SPAWNS } from "./horror-ai.js?v=8";
+import { createHorrorMultiplayer } from "./horror-multiplayer.js?v=8";
 
 const $ = (id) => document.getElementById(id);
 const yieldUI = (ms = 12) =>
@@ -433,6 +433,9 @@ const game = {
   phase: "LOBBY",       // "LOBBY" | "HIDE" | "HUNT" | "END"
   phaseEndsAt: 0,
   roundSeed: 0,
+  multiPlayedRound: 0,
+  huntStartedLocalMs: 0,
+  phaseTransLockUntil: 0,
   myRole: "hider",      // "hider" | "seeker" | "spectator"
   alive: true,
   hp: 100,
@@ -457,7 +460,7 @@ const game = {
   brushSize: 12,
   paintDirty: false,
   lastPaintPushAt: 0,
-  spectate: { active: false, targetId: null }
+  spectate: { active: false, targetId: null, seekerPov1p: true }
 };
 
 const player = {
@@ -577,13 +580,14 @@ function spawnSeekerSonarPulse(x, z, maxRadius = 13.0, detected = false) {
 // 5. ★ 3D 머리 위 실시간 닉네임 라벨 프로젝션 (`#name-labels`) ★
 // =========================================================================
 const nameLabelMap = new Map();
-const _projVec = new THREE.Vector3();
+const _camSpaceVec = new THREE.Vector3();
 
 function clearAllNameLabels() {
   nameLabelMap.forEach((el) => el.remove());
   nameLabelMap.clear();
 }
 
+// ★ v8 무제한 거리 3D 이름표 투영: camera.far(38m/54m) 밖의 먼 복도·1F 끝(75m+) 팀원도 벽 너머로 선명하게 표시! ★
 function showNameLabel(key, wx, wy, wz, text, cls = "") {
   const wrap = $("name-labels");
   if (!wrap) return;
@@ -594,14 +598,19 @@ function showNameLabel(key, wx, wy, wz, text, cls = "") {
     wrap.appendChild(el);
     nameLabelMap.set(key, el);
   }
-  _projVec.set(wx, wy, wz).project(camera);
-  if (_projVec.z > 1 || _projVec.z < -1) {
+  _camSpaceVec.set(wx, wy, wz).applyMatrix4(camera.matrixWorldInverse);
+  // 카메라 뒤쪽(z >= -0.15)이면 미표시, 앞쪽이면 거리가 100m여도 정확히 투영!
+  if (_camSpaceVec.z >= -0.15) {
     el.style.display = "none";
     return;
   }
-  const sx = (_projVec.x * 0.5 + 0.5) * window.innerWidth;
-  const sy = (-_projVec.y * 0.5 + 0.5) * window.innerHeight;
-  if (sx < -80 || sx > window.innerWidth + 80 || sy < -40 || sy > window.innerHeight + 40) {
+  const depth = -_camSpaceVec.z;
+  const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
+  const ndcY = _camSpaceVec.y / (depth * tanHalfFov);
+  const ndcX = _camSpaceVec.x / (depth * tanHalfFov * camera.aspect);
+  const sx = (ndcX * 0.5 + 0.5) * window.innerWidth;
+  const sy = (-ndcY * 0.5 + 0.5) * window.innerHeight;
+  if (sx < -90 || sx > window.innerWidth + 90 || sy < -40 || sy > window.innerHeight + 40) {
     el.style.display = "none";
     return;
   }
@@ -621,35 +630,41 @@ function hideUnusedLabels(activeKeys) {
 // =========================================================================
 // 6. ★ 실시간 관전 시스템 (생존자끼리 숨은 모습 구경 + 사망 시 술래뷰까지 완전 관전!) ★
 // =========================================================================
+// ★ v7 숨은 상태에서도 심심하지 않게 술래(RB-Y1) 실시간 시야 + 생존자 팀원 관전 전부 허용! ★
 function getSpectateTargets() {
-  const list = [];
-  const allowSeeker = !game.alive || game.myRole === "spectator"; // 죽으면 술래뷰까지 관전 가능!
+  const seekers = [];
+  const hiders = [];
 
   if (game.mode === "multi") {
     mp.getPlayers().forEach((p, id) => {
       if (id === mp.getMyId()) return;
-      if (p.role === "hider" && p.alive !== false) {
-        list.push({ id, nick: p.nick || "생존자", role: "hider", src: "multi", p });
-      } else if (allowSeeker && p.role === "seeker") {
-        list.push({ id, nick: `${p.nick || "RB-Y1"} (술래)`, role: "seeker", src: "multi", p });
+      if (p.role === "seeker") {
+        seekers.push({ id, nick: `${p.nick || "RB-Y1"} (술래)`, role: "seeker", src: "multi", p });
+      } else if (p.role === "hider" && p.alive !== false) {
+        hiders.push({ id, nick: p.nick || "생존자", role: "hider", src: "multi", p });
       }
     });
   } else if (game.mode === "solo_hider") {
-    if (allowSeeker && aiSeeker.active) {
-      list.push({ id: "__ai_seeker__", nick: "AI RB-Y1 (술래)", role: "seeker", src: "ai_seeker" });
+    if (aiSeeker.active) {
+      seekers.push({ id: "__ai_seeker__", nick: "AI RB-Y1 (술래)", role: "seeker", src: "ai_seeker" });
     }
   } else if (game.mode === "solo_seeker") {
     aiHiders.bots.forEach((b) => {
-      if (b.alive) list.push({ id: b.id, nick: b.nick, role: "hider", src: "ai_hider", bot: b });
+      if (b.alive) hiders.push({ id: b.id, nick: b.nick, role: "hider", src: "ai_hider", bot: b });
     });
   }
-  return list;
+  // 술래 시야를 맨 앞으로 배치해 숨은 상태에서 버튼 한 번에 바로 술래 시점 진입!
+  return [...seekers, ...hiders];
 }
 
 function setSpectateMode(on, preferredId = null) {
   const targets = getSpectateTargets();
   if (on && targets.length === 0) {
-    if (game.alive) showToast("관전할 다른 숨은 플레이어가 없습니다.", 1800);
+    if (game.mode === "solo_hider" && game.phase === "HIDE") {
+      showToast("⏳ 1분 준비 후 술래가 등장하면 술래 시야를 볼 수 있습니다! (⏭️ 바로 사냥 가능)", 2600);
+    } else if (game.alive) {
+      showToast("관전할 술래나 팀원이 없습니다.", 1800);
+    }
     return;
   }
   game.spectate.active = !!on;
@@ -681,13 +696,14 @@ function cycleSpectateTarget(dir = 1) {
 function syncSpectateBar() {
   const bar = $("spectate-bar");
   const lbl = $("spec-target-label");
+  const povBtn = $("btn-spec-pov");
   const exitBtn = $("btn-spec-exit");
   const hiderBtn = $("btn-hider-spectate");
   if (!bar) return;
 
   if (!game.spectate.active) {
     bar.classList.add("hidden");
-    if (hiderBtn) hiderBtn.textContent = "👁️ 팀원관전";
+    if (hiderBtn) hiderBtn.textContent = "👁️ 술래시야";
     return;
   }
   const targets = getSpectateTargets();
@@ -697,12 +713,17 @@ function syncSpectateBar() {
     game.spectate.targetId = cur.id;
   }
   bar.classList.remove("hidden");
+  const isSeekerTgt = !!(cur && cur.role === "seeker");
   if (lbl) {
     lbl.textContent = cur
-      ? `👁️ 관전: ${cur.nick}${cur.role === "seeker" ? " [술래 시점]" : " [생존자]"}`
+      ? `👁️ ${cur.nick}${isSeekerTgt ? (game.spectate.seekerPov1p ? " [1인칭 시야]" : " [3인칭]") : " [생존자]"}`
       : "👁️ 관전 대상 없음";
   }
-  if (exitBtn) exitBtn.classList.toggle("hidden", !game.alive); // 죽었으면 내 시점 복귀 불가
+  if (povBtn) {
+    povBtn.classList.toggle("hidden", !isSeekerTgt);
+    povBtn.textContent = game.spectate.seekerPov1p ? "🎥 3인칭" : "🎥 1인칭";
+  }
+  if (exitBtn) exitBtn.classList.toggle("hidden", !game.alive);
   if (hiderBtn) hiderBtn.textContent = "🔙 내 몸으로";
 }
 
@@ -735,9 +756,33 @@ const mp = createHorrorMultiplayer({
   },
   onStateChanged(st) {
     if (game.mode !== "multi") return;
+    const nextPhase = st.phase || "LOBBY";
+    const nextRound = Number(st.round || 0);
+    const sNow = mp.serverNow();
+
+    // ★ v8 핵심 버그 수정: 방에 처음 들어왔을 때 RTDB에 남아있던 이전 판의 만료 상태(END 또는 시간 지난 HIDE/HUNT) 무시 & 자동 초기화! ★
+    const isStaleEnd = nextPhase === "END" && (game.multiPlayedRound === 0 || game.multiPlayedRound !== nextRound);
+    const isStaleExpired = (nextPhase === "HIDE" || nextPhase === "HUNT")
+      && (game.multiPlayedRound === 0 || game.multiPlayedRound !== nextRound)
+      && (!st.phaseEndsAt || st.phaseEndsAt < sNow - 4000);
+
+    if (isStaleEnd || isStaleExpired) {
+      game.phase = "LOBBY";
+      game.phaseEndsAt = 0;
+      setSpectateMode(false);
+      $("result-overlay").classList.add("hidden");
+      $("lobby-overlay").classList.remove("hidden");
+      if (mp.isHost() || mp.getPlayers().size <= 1) {
+        mp.setRoomState({ phase: "LOBBY", winner: "", seekerId: "", phaseEndsAt: 0 });
+      }
+      updateHud();
+      return;
+    }
+
     const prevPhase = game.phase;
-    game.phase = st.phase || "LOBBY";
-    game.phaseEndsAt = st.phaseEndsAt || 0;
+    const isNewRoundStart = nextPhase === "HIDE" && (prevPhase !== "HIDE" || nextRound !== game.multiPlayedRound);
+    game.phase = nextPhase;
+    game.phaseEndsAt = Number(st.phaseEndsAt || 0);
 
     if (st.roundSeed && st.roundSeed !== game.roundSeed) {
       game.roundSeed = st.roundSeed;
@@ -748,21 +793,37 @@ const mp = createHorrorMultiplayer({
       setSpectateMode(false);
       $("lobby-overlay").classList.remove("hidden");
       $("result-overlay").classList.add("hidden");
+      updateHud();
       return;
     }
 
-    if (prevPhase !== game.phase) {
+    if (isNewRoundStart) {
+      game.multiPlayedRound = nextRound || (game.multiPlayedRound + 1);
+      game.phaseTransLockUntil = performance.now() + 2500;
+      game.rgbChaosEpoch = 0;
+      $("lobby-overlay").classList.add("hidden");
+      $("result-overlay").classList.add("hidden");
+      const isSeeker = st.seekerId === mp.getMyId();
+      startRoleSetup(isSeeker ? "seeker" : "hider");
+      pushMyMultiPacket(true); // ★ 역할/생존 상태 즉시 RTDB 동기화 -> 조기 종료 버그 차단!
+      showToast(isSeeker
+        ? "🧠 [1분 기억 타임] 숨는 사람 없는 방을 자유롭게 돌아다니며 오브젝트를 기억하세요!"
+        : "🎨 [1분 숨기 타임] 다 같이 메인룸에서 출발! 흰 몸을 칠해 숨으세요!", 5200);
+      updateHud();
+    } else if (prevPhase !== game.phase) {
       $("lobby-overlay").classList.add("hidden");
       $("result-overlay").classList.add("hidden");
 
-      if (game.phase === "HIDE") {
-        game.rgbChaosEpoch = 0;
-        const isSeeker = st.seekerId === mp.getMyId();
-        startRoleSetup(isSeeker ? "seeker" : "hider");
-        showToast(isSeeker
-          ? "🧠 [1분 기억 타임] 숨는 사람 없는 방을 자유롭게 돌아다니며 오브젝트를 기억하세요!"
-          : "🎨 [1분 숨기 타임] 올 흰색 몸에 주변 색을 칠해 완벽히 위장하세요!", 5200);
-      } else if (game.phase === "HUNT") {
+      if (game.phase === "HUNT") {
+        // 중도 관전/정상 진입 시에도 HIDE를 못 거쳤으면 역할 보정
+        if (game.multiPlayedRound !== nextRound) {
+          game.multiPlayedRound = nextRound;
+          const isSeeker = st.seekerId === mp.getMyId();
+          startRoleSetup(isSeeker ? "seeker" : "hider");
+          pushMyMultiPacket(true);
+        }
+        game.huntStartedLocalMs = performance.now();
+        game.phaseTransLockUntil = performance.now() + 2500;
         audio.play("spot");
         showToast("🚨 5분 사냥 개시! 술래의 머리 광 후레쉬가 켜졌습니다!", 4400);
         game.nextAutoPingAt = performance.now() + 38000;
@@ -867,9 +928,27 @@ function startRoleSetup(role) {
     applyVisionProfile(true); // ★ 술래 광 후레쉬 즉시 가동!
     closePaintDrawer();
   } else if (role === "hider") {
-    const sp = HIDER_SPAWNS[Math.floor(Math.random() * HIDER_SPAWNS.length)];
-    player.x = sp.x; player.y = 0; player.vy = 0; player.z = sp.z; player.yaw = Math.random() * Math.PI * 2; player.pitch = -0.05;
-    game.bodyYaw = player.yaw;
+    // ★ v8 숨는 사람 전원 한곳(3416호 메인룸 중앙 X=3.05, Z=3.70)에서 함께 시작! ★
+    let ox = 0, oz = 0;
+    if (game.mode === "multi") {
+      const st = mp.getState();
+      const hiderIds = Array.from(mp.getPlayers().keys())
+        .filter((id) => id !== st.seekerId)
+        .sort();
+      const myIdx = Math.max(0, hiderIds.indexOf(mp.getMyId()));
+      if (hiderIds.length > 1) {
+        const ang = (myIdx / hiderIds.length) * Math.PI * 2;
+        ox = Math.cos(ang) * 0.36;
+        oz = Math.sin(ang) * 0.36;
+      }
+    }
+    player.x = 3.05 + ox;
+    player.y = 0;
+    player.vy = 0;
+    player.z = 3.70 + oz;
+    player.yaw = Math.PI * 0.05;
+    player.pitch = -0.05;
+    game.bodyYaw = player.yaw + Math.PI;
     game.hp = 100; game.maxHp = 100;
     myChameleon.visible = true;
     myChameleon.scale.setScalar(1.0);
@@ -1002,7 +1081,14 @@ function joinMultiLobby() {
   localStorage.setItem("suite3416_horror_nick", nick);
   game.mode = "multi";
   game.phase = "LOBBY";
+  game.phaseEndsAt = 0;
+  game.multiPlayedRound = 0;
+  game.myRole = "hider";
+  game.alive = true;
+  game.hp = 100;
+  game.spectate.active = false;
   game.joinedAt = Date.now();
+  $("result-overlay").classList.add("hidden");
   const info = mp.joinRoom(code, nick);
   $("multi-room-code-badge").textContent = `방 코드: ${info.roomCode}`;
   $("multi-lobby-panel").classList.remove("hidden");
@@ -1016,15 +1102,17 @@ function startMultiRoundAsHost() {
   if (arr.length < 2) return showToast("최소 2명이 접속해야 시작할 수 있습니다!");
   const chosenSeeker = arr[Math.floor(Math.random() * arr.length)].id;
   const newSeed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
+  const nextRound = Math.max(Number(mp.getState().round || 0), game.multiPlayedRound || 0) + 1;
+  game.phaseTransLockUntil = performance.now() + 2500;
   mp.setElevatorState({ floor: 34, targetFloor: 34, phase: "IDLE", doorOpenUntil: 0, closeStartAt: 0, moveStartAt: 0, pendingFloor: 0, seq: Date.now() % 100000 });
   mp.setRoomState({
     phase: "HIDE",
     hostId: mp.getMyId(),
     seekerId: chosenSeeker,
     roundSeed: newSeed,
-    phaseEndsAt: mp.serverNow() + HIDE_DURATION_MS, // 정확히 1분(60초)!
+    phaseEndsAt: mp.serverNow() + HIDE_DURATION_MS,
     winner: "",
-    round: (mp.getState().round || 0) + 1
+    round: nextRound
   });
 }
 
@@ -1622,6 +1710,11 @@ function bindUI() {
   });
   bindInstantBtn($("btn-spec-prev"), () => cycleSpectateTarget(-1));
   bindInstantBtn($("btn-spec-next"), () => cycleSpectateTarget(1));
+  bindInstantBtn($("btn-spec-pov"), () => {
+    game.spectate.seekerPov1p = !game.spectate.seekerPov1p;
+    audio.play("click");
+    syncSpectateBar();
+  });
   bindInstantBtn($("btn-spec-exit"), () => { if (game.alive) setSpectateMode(false); });
 
   bindInstantBtn($("btn-door-toggle"), handleInteractAction);
@@ -1665,6 +1758,9 @@ function bindUI() {
   $("btn-res-lobby").onclick = () => {
     $("result-overlay").classList.add("hidden");
     $("lobby-overlay").classList.remove("hidden");
+    if (game.mode === "multi" && mp.isHost()) {
+      mp.setRoomState({ phase: "LOBBY", winner: "", seekerId: "", phaseEndsAt: 0 });
+    }
   };
 }
 
@@ -1791,7 +1887,7 @@ function animate() {
           game.phaseEndsAt = Date.now() + HUNT_DURATION_MS;
           aiSeeker.spawn(4.55, 4.95);
           audio.play("spot");
-          showToast("🚨 5분 사냥 시작! 광 후레쉬를 켠 RB-Y1이 당신을 찾기 시작합니다!", 4500);
+          showToast("🚨 5분 사냥 시작! 숨은 뒤 [👁️ 술래시야]로 RB-Y1의 눈을 실시간 구경할 수 있습니다!", 4800);
           game.nextAutoPingAt = nowMs + 38000;
         } else if (game.phase === "HUNT") {
           game.phase = "END";
@@ -1809,16 +1905,25 @@ function animate() {
           game.phase = "END";
           showEndResult("⏱️ 시간 초과 — 생존자 승리", `아직 ${aiHiders.bots.filter((b) => b.alive).length}명이 살아남았습니다.`);
         }
-      } else if (game.mode === "multi" && mp.isHost()) {
+      } else if (game.mode === "multi" && mp.isHost() && game.phaseEndsAt > 1000000000000 && nowMs > game.phaseTransLockUntil) {
+        game.phaseTransLockUntil = nowMs + 2500;
         if (game.phase === "HIDE") mp.setRoomState({ phase: "HUNT", phaseEndsAt: mp.serverNow() + HUNT_DURATION_MS });
         else if (game.phase === "HUNT") mp.setRoomState({ phase: "END", winner: "hider", phaseEndsAt: 0 });
       }
     }
 
-    if (game.mode === "multi" && game.phase === "HUNT" && mp.isHost() && tick % 15 === 0) {
+    // ★ v8 조기 종료 원천 차단: 사냥 시작 후 3.5초 유예 + seekerId 제외 생존 인원 정확 집계! ★
+    if (game.mode === "multi" && game.phase === "HUNT" && mp.isHost() && tick % 15 === 0 && nowMs - game.huntStartedLocalMs > 3500 && nowMs > game.phaseTransLockUntil) {
+      const curSt = mp.getState();
       let aliveHiders = 0;
-      mp.getPlayers().forEach((p) => { if (p.role === "hider" && p.alive !== false) aliveHiders++; });
-      if (aliveHiders === 0 && mp.getPlayers().size >= 2) mp.setRoomState({ phase: "END", winner: "seeker", phaseEndsAt: 0 });
+      mp.getPlayers().forEach((p, pid) => {
+        if (pid === curSt.seekerId) return;
+        if (p.role !== "spectator" && p.alive !== false) aliveHiders++;
+      });
+      if (aliveHiders === 0 && mp.getPlayers().size >= 2) {
+        game.phaseTransLockUntil = nowMs + 2500;
+        mp.setRoomState({ phase: "END", winner: "seeker", phaseEndsAt: 0 });
+      }
     }
 
     if (game.phase === "HUNT" && game.myRole === "hider" && game.alive && nowMs >= game.nextAutoPingAt && game.nextAutoPingAt > 0) {
@@ -2004,11 +2109,23 @@ function animate() {
       applyVisionProfile(viewingAsSeeker);
 
       if (viewingAsSeeker) {
-        // ★ 술래 관전 뷰: 술래 어깨 너머/1인칭 시점으로 광 후레쉬 + 쭉 뻗는 펀치까지 생생히 관전! ★
-        const backX = Math.sin(tyaw) * 1.45, backZ = Math.cos(tyaw) * 1.45;
-        camera.position.set(tx + backX, ty + 1.88, tz + backZ);
-        camera.rotation.set(tpitch - 0.08, tyaw, 0, "YXZ");
-        seekerFpArm.visible = false;
+        // ★ v7 술래 실시간 시야 관전: 1인칭(술래 눈 그대로 + 광 후레쉬 + 뻗는 팔!) / 3인칭 전환 지원 ★
+        if (game.spectate.seekerPov1p) {
+          camera.position.set(tx, Math.min(tx > 80 ? 3.85 : 2.54, ty + 1.66), tz);
+          camera.rotation.set(tpitch, tyaw, 0, "YXZ");
+          seekerFpArm.visible = true;
+          const specAtkStart = specTargetObj.src === "ai_seeker" ? aiSeeker.atkStartMs : (specTargetObj.p ? (specTargetObj.p.atkStartMs || 0) : 0);
+          const specSpd = specTargetObj.src === "ai_seeker" ? 2.5 : (specTargetObj.p ? Math.hypot(specTargetObj.p.vx || 0, specTargetObj.p.vz || 0) : 0);
+          const specAtkProg = specAtkStart > 0 ? Math.max(0, Math.min(1, (nowMs - specAtkStart) / 650)) : 0;
+          animateSeekerFirstPersonArm(seekerFpArm, elapsed, specSpd > 0.15, specAtkProg < 1 ? specAtkProg : 0);
+        } else {
+          let sDist = 1.55;
+          const backX = Math.sin(tyaw), backZ = Math.cos(tyaw);
+          while (sDist > 0.45 && collidesAt(tx + backX * sDist, tz + backZ * sDist, 0.15, ty + 0.9, false)) sDist -= 0.14;
+          camera.position.set(tx + backX * sDist, Math.min(tx > 80 ? 3.85 : 2.52, ty + 1.86), tz + backZ * sDist);
+          camera.rotation.set(tpitch - 0.08, tyaw, 0, "YXZ");
+          seekerFpArm.visible = false;
+        }
       } else {
         // 숨은 사람 관전 뷰: 마우스/터치로 주위를 둘러보며 어떻게 칠하고 숨었는지 구경!
         let dist = 1.95;
@@ -2051,6 +2168,15 @@ function animate() {
   }
 
   // ★ 중요: 원격 플레이어 가시성 (1분 기억 타임 중 술래 화면에서는 숨는 사람 100% 숨김!) ★
+  // ★ v7 관전 중 층 동기화: 내 숨은 몸은 관전 카메라가 같은 층일 때만 표시 -> 술래 눈앞에 숨어있는 내 몸이 그대로 보임! ★
+  if (game.myRole === "hider" && game.alive) {
+    myChameleon.visible = (player.x > 80) === camFloor1F;
+  }
+  const hidingSpectatedSeeker1p = !!(game.spectate.active && viewingAsSeeker && game.spectate.seekerPov1p && specTargetObj);
+  if (game.mode === "solo_hider" && aiSeeker.active) {
+    aiSeeker.model.visible = ((aiSeeker.floor === 1) === camFloor1F) && !(hidingSpectatedSeeker1p && specTargetObj.src === "ai_seeker");
+  }
+
   const hideHidersFromSeeker = game.phase === "HIDE" && game.myRole === "seeker" && !game.spectate.active;
   const activeLabels = new Set();
 
@@ -2063,20 +2189,34 @@ function animate() {
       const sameFl = (px > 80) === camFloor1F;
       const isHiddenHider = hideHidersFromSeeker && p.role === "hider";
       const isDead = p.role === "spectator" || p.alive === false;
-      rec.mesh.visible = sameFl && !isHiddenHider && !isDead;
+      const hideSpecSelf = hidingSpectatedSeeker1p && specTargetObj.id === id;
+      rec.mesh.visible = sameFl && !isHiddenHider && !isDead && !hideSpecSelf;
 
-      // ★ v5 닉네임 규칙: 술래 시점에서는 숨은 사람 닉네임 절대 비표시(0m여도 안 보임)! 생존자·관전자만 닉네임 표시! ★
-      if (rec.mesh.visible) {
-        const distCam = Math.hypot(px - camera.position.x, pz - camera.position.z);
-        const showLabel = p.role === "seeker"
-          ? distCam < 24
-          : (game.myRole !== "seeker" || game.spectate.active);
-        if (showLabel) {
+      // ★ v8 닉네임 규칙: 술래 시점에서는 숨은 사람 닉네임 절대 비표시! 숨는 사람끼리·관전자는 거리 무제한(+다른 층 포함) 상시 표시! ★
+      const viewerCanSeeHiders = game.myRole !== "seeker" || game.spectate.active;
+      if (p.role === "seeker") {
+        if (rec.mesh.visible) {
+          const distCam = Math.hypot(px - camera.position.x, pz - camera.position.z);
+          if (distCam < 28) {
+            showNameLabel(id, px, (p.curY || 0) + 2.02, pz, `🤖 ${p.nick}`, "seeker");
+            activeLabels.add(id);
+          }
+        }
+      } else if (!isDead && !isHiddenHider && viewerCanSeeHiders) {
+        if (sameFl) {
+          const distCam = Math.hypot(px - camera.position.x, pz - camera.position.z);
           const pSc = Math.max(0.35, Math.min(1.45, Number(p.scale || 1.0)));
-          const baseH = p.role === "seeker" ? 2.02 : ((p.pose === "lie" || p.pose === "prone" || p.pose === "side_lie" ? 0.58 : (p.pose === "ball" || p.pose === "split" ? 0.85 : 1.72)) * pSc + 0.14);
+          const baseH = (p.pose === "lie" || p.pose === "prone" || p.pose === "side_lie" ? 0.58 : (p.pose === "ball" || p.pose === "split" ? 0.85 : 1.72)) * pSc + 0.16;
           const headY = (p.curY || 0) + baseH;
-          const tag = p.role === "seeker" ? `🤖 ${p.nick}` : `🦎 ${p.nick}`;
-          showNameLabel(id, px, headY, pz, tag, p.role === "seeker" ? "seeker" : "hider");
+          const distTxt = distCam >= 6 ? ` · ${Math.round(distCam)}m` : "";
+          showNameLabel(id, px, headY, pz, `🦎 ${p.nick}${distTxt}`, distCam >= 14 ? "hider far" : "hider");
+          activeLabels.add(id);
+        } else {
+          // 다른 층(34F↔1F)에 있는 팀원은 엘리베이터 홀 방향에 층 표시 이름표 띄우기!
+          const otherFl = px > 80 ? "1F" : "34F";
+          const ex = camFloor1F ? 115.65 : 12.64;
+          const ez = camFloor1F ? 3.80 : 15.80;
+          showNameLabel(id, ex, 2.15, ez, `🦎 ${p.nick} [${otherFl}]`, "hider far");
           activeLabels.add(id);
         }
       }

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>메카 카멜레온</title>
-  <link rel="stylesheet" href="./style.css?v=6" />
+  <link rel="stylesheet" href="./style.css?v=8" />
 </head>
 <body>
   <div id="app">
@@ -122,6 +122,7 @@
       <button id="btn-spec-prev" class="sbtn">◀</button>
       <span id="spec-target-label">👁️ 관전 중</span>
       <button id="btn-spec-next" class="sbtn">▶</button>
+      <button id="btn-spec-pov" class="sbtn pov hidden">🎥 3인칭</button>
       <button id="btn-spec-exit" class="sbtn exit">내 시점</button>
     </div>
 
@@ -139,7 +140,7 @@
         <button id="btn-open-paint" class="act-btn paint-open">🎨 칠하기 [P]</button>
         <button id="btn-quick-eyedrop" class="act-btn eye">💧 주변색 흡수</button>
         <button id="btn-lock-prop" class="act-btn">🔒 자리 고정</button>
-        <button id="btn-hider-spectate" class="act-btn spec">👁️ 팀원관전</button>
+        <button id="btn-hider-spectate" class="act-btn spec">👁️ 술래시야</button>
       </div>
       <div id="seeker-actions" class="role-acts hidden">
         <button id="btn-seeker-attack" class="act-btn kill">👊 뻗어 치기!</button>
@@ -180,7 +181,7 @@
             <button class="pbtn bsize-btn" data-sz="7">붓 소</button>
             <button class="pbtn bsize-btn on" data-sz="12">붓 중</button>
             <button class="pbtn bsize-btn" data-sz="22">붓 대</button>
-            <input id="paint-color-input" type="color" value="#8b6b4a" title="직접 색 선택" />
+            <label class="color-pick-lbl" title="자유 RGB 색상">🎨<input id="paint-color-input" type="color" value="#8b6b4a" /></label>
           </div>
           <div id="paint-swatches" class="swatch-grid"></div>
         </div>
@@ -205,6 +206,6 @@
       }, 15000);
     })();
   </script>
-  <script type="module" src="./main-horror.js?v=6"></script>
+  <script type="module" src="./main-horror.js?v=8"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 import {
   rtdb, ref, set, update, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect
-} from "./firebase-horror.js?v=6";
+} from "./firebase-horror.js?v=8";
 
 export function createHorrorMultiplayer({
   onPlayersChanged,
@@ -203,7 +203,9 @@ export function createHorrorMultiplayer({
 
   function setRoomState(nextState) {
     if (!roomStateRef) return;
-    set(roomStateRef, { ...roomState, ...nextState, updatedAt: Date.now() + timeOffset }).catch(() => {});
+    const merged = { ...roomState, ...nextState, updatedAt: Date.now() + timeOffset };
+    roomState = merged;
+    set(roomStateRef, merged).catch(() => {});
   }
 
   function setElevatorState(nextElev) {
@@ -232,6 +234,7 @@ export function createHorrorMultiplayer({
     roomCode = "";
     lastSig = "";
     pingMeasured = 0;
+    roomState = { phase: "LOBBY", hostId: "", seekerId: "", phaseEndsAt: 0, winner: "", round: 0, roundSeed: 0 };
   }
 
   return {
