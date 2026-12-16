@@ -1,6 +1,6 @@
 import {
   rtdb, ref, set, update, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect
-} from "./firebase-horror.js?v=4";
+} from "./firebase-horror.js?v=5";
 
 export function createHorrorMultiplayer({
   onPlayersChanged,
@@ -155,6 +155,7 @@ export function createHorrorMultiplayer({
       pitch: +Number(pkt.pitch || 0).toFixed(2),
       role: pkt.role || "hider", // hider | seeker | spectator
       pose: pkt.pose || "stand",
+      scale: +Number(pkt.scale || 1.0).toFixed(2),
       paint: pkt.paint || "",
       locked: !!pkt.locked,
       alive: pkt.alive !== false,

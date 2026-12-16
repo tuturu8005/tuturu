@@ -228,3 +228,20 @@ h2 { font-size: 22px; color: #fff1f2; margin-bottom: 14px; }
   scrollbar-width: none;
 }
 .pose-dock::-webkit-scrollbar { display: none; }
+
+/* ★ v5 숨는 사람 크기 조절 바 (0.35x ~ 1.45x) ★ */
+.size-bar {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: 52px; z-index: 26;
+  display: flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px;
+  background: rgba(12, 10, 14, 0.90); border: 1px solid rgba(56, 189, 248, 0.55);
+  max-width: 96vw; overflow-x: auto; scrollbar-width: none;
+}
+.size-bar::-webkit-scrollbar { display: none; }
+.sz-btn, .sz-preset {
+  padding: 3px 7px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.22);
+  background: #1e293b; color: #e0f2fe; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap;
+}
+.sz-lbl { font-family: ui-monospace, monospace; font-size: 11px; font-weight: 800; color: #7dd3fc; min-width: 38px; text-align: center; }
+#size-slider { width: 72px; accent-color: #38bdf8; cursor: pointer; }
+.joy-base { bottom: 96px; }
+.action-cluster { bottom: 96px; }

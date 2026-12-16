@@ -1,6 +1,6 @@
-import { createHorrorRby1Model, animateHorrorRby1 } from "./horror-entities.js?v=4";
-import { createPaintableChameleon, animateChameleonPose } from "./horror-paint.js?v=4";
-import { CABIN_34F, CABIN_1F, isInsideCabin34, isInsideCabin1F } from "./horror-elevator.js?v=4";
+import { createHorrorRby1Model, animateHorrorRby1 } from "./horror-entities.js?v=5";
+import { createPaintableChameleon, animateChameleonPose } from "./horror-paint.js?v=5";
+import { CABIN_34F, CABIN_1F, isInsideCabin34, isInsideCabin1F } from "./horror-elevator.js?v=5";
 
 const NAV_34F = [
   /* 0  */ { x: 4.55, z: 4.95, nbrs: [1, 2, 5] },
@@ -239,6 +239,8 @@ export function createSoloAiHiders(scene) {
         };
         mesh.userData.applyPaint(paintState, 0, true);
         animateChameleonPose(mesh, sp.pose, 0, false);
+        const botScale = +(0.55 + Math.random() * 0.55).toFixed(2);
+        mesh.scale.setScalar(botScale);
         mesh.position.set(sp.x, 0, sp.z);
         mesh.rotation.y = Math.random() * Math.PI * 2;
         scene.add(mesh);
@@ -270,15 +272,11 @@ export function createSoloAiHiders(scene) {
         if (b.alive && b.mesh.userData.refreshChaos) b.mesh.userData.refreshChaos(chaosEpoch);
       });
     },
-    checkScanCount(sx, sz, floorNum, range = 6.5) {
+    checkScanCount(sx, sz, floorNum, range = 13.0) {
       let found = 0;
       bots.forEach((b) => {
         if (!b.alive || b.floor !== floorNum) return;
-        if (Math.hypot(b.x - sx, b.z - sz) <= range) {
-          if (b.mesh.userData.scanWire) b.mesh.userData.scanWire.visible = true;
-          setTimeout(() => { if (b.mesh.userData.scanWire) b.mesh.userData.scanWire.visible = false; }, 1400);
-          found++;
-        }
+        if (Math.hypot(b.x - sx, b.z - sz) <= range) found++;
       });
       return found;
     }

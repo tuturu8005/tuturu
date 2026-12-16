@@ -6,13 +6,19 @@ export const PAINT_SWATCHES = [
 ];
 
 export const POSE_LIST = [
-  { id: "stand",  key: "1", label: "🧍 서기",   eyeH: 1.48 },
-  { id: "crouch", key: "2", label: "🧎 웅크림", eyeH: 0.96 },
-  { id: "sit",    key: "3", label: "🪑 앉기",   eyeH: 0.88 },
-  { id: "lie",    key: "4", label: "🛌 눕기",   eyeH: 0.42 },
-  { id: "ball",   key: "5", label: "🎱 공말기", eyeH: 0.62 },
-  { id: "wall",   key: "6", label: "🧱 벽밀착", eyeH: 1.46 },
-  { id: "statue", key: "7", label: "🗿 동상",   eyeH: 1.50 }
+  { id: "stand",     key: "1", label: "🧍 서기",     eyeH: 1.48 },
+  { id: "crouch",    key: "2", label: "🧎 웅크림",   eyeH: 0.96 },
+  { id: "sit",       key: "3", label: "🪑 앉기",     eyeH: 0.88 },
+  { id: "lie",       key: "4", label: "🛌 눕기",     eyeH: 0.42 },
+  { id: "ball",      key: "5", label: "🎱 공말기",   eyeH: 0.62 },
+  { id: "wall",      key: "6", label: "🧱 벽밀착",   eyeH: 1.46 },
+  { id: "statue",    key: "7", label: "🗿 동상",     eyeH: 1.50 },
+  { id: "prone",     key: "8", label: "🐊 납작엎드림", eyeH: 0.36 },
+  { id: "side_lie",  key: "9", label: "😴 옆눕기",   eyeH: 0.42 },
+  { id: "bridge",    key: "",  label: "🌉 엎드려아치", eyeH: 0.68 },
+  { id: "handstand", key: "",  label: "🤸 물구나무", eyeH: 1.25 },
+  { id: "split",     key: "",  label: "🩰 다리찢기", eyeH: 0.82 },
+  { id: "lean",      key: "",  label: "🕺 기대기",   eyeH: 1.40 }
 ];
 
 // UV 영역을 지정해 박스 각 면이 128x128 바디 캔버스의 해당 부위(머리/몸통/왼팔/오른팔/왼다리/오른다리)에 정확히 매핑되게 설정!
@@ -322,7 +328,7 @@ export function animateChameleonPose(model, poseId = "stand", walkPhase = 0, isM
     u.lLegG.rotation.set(sw * 0.4, 0, -0.02);
     u.rLegG.rotation.set(-sw * 0.4, 0, 0.02);
   } else if (poseId === "statue") {
-    // 동상(마네킹/만세-T포즈): 쇼윈도우/조형물 옆에서 동상인 척!
+    // 동상(만세-T포즈)
     u.rig.position.y = 0;
     u.torsoG.rotation.x = -0.04;
     u.headG.rotation.y = 0.28;
@@ -330,6 +336,59 @@ export function animateChameleonPose(model, poseId = "stand", walkPhase = 0, isM
     u.rArmG.rotation.set(-0.20, 0, 1.35);
     u.lLegG.rotation.set(0.08, 0, -0.10);
     u.rLegG.rotation.set(-0.08, 0, 0.10);
+  } else if (poseId === "prone") {
+    // 납작 엎드리기 (배를 바닥에 완전히 깔아 러그/카펫 위장!)
+    u.rig.position.set(0, 0.12, -0.42);
+    u.rig.rotation.x = Math.PI / 2;
+    u.headG.rotation.x = -0.45;
+    u.lArmG.rotation.set(-2.65, 0, -0.18);
+    u.rArmG.rotation.set(-2.65, 0, 0.18);
+    u.lLegG.rotation.set(0.04, 0, -0.06);
+    u.rLegG.rotation.set(0.04, 0, 0.06);
+  } else if (poseId === "side_lie") {
+    // 옆으로 눕기 (소파 등받이·침대 가장자리·벽 모서리에 착 붙기!)
+    u.rig.position.set(0.45, 0.16, 0);
+    u.rig.rotation.z = Math.PI / 2;
+    u.torsoG.rotation.x = 0.16;
+    u.lArmG.rotation.set(-0.45, 0, -0.18);
+    u.rArmG.rotation.set(-0.95, 0, 0.25);
+    u.lLegG.rotation.set(-0.55, 0, 0.05);
+    u.rLegG.rotation.set(-0.25, 0, -0.05);
+  } else if (poseId === "bridge") {
+    // 엎드려 아치/테이블 (네 발로 짚어 테이블·의자·박스 사이 위장!)
+    u.rig.position.set(0, -0.22, 0);
+    u.torsoG.rotation.x = 1.48;
+    u.headG.rotation.x = -0.75;
+    u.lArmG.rotation.set(-1.48, 0, 0.08);
+    u.rArmG.rotation.set(-1.48, 0, -0.08);
+    u.lLegG.rotation.set(-0.25 + sw * 0.25, 0, 0);
+    u.rLegG.rotation.set(-0.25 - sw * 0.25, 0, 0);
+  } else if (poseId === "handstand") {
+    // 물구나무 (거꾸로 서서 기둥·화분·램프인 척!)
+    u.rig.position.set(0, 1.62, 0);
+    u.rig.rotation.z = Math.PI;
+    u.lArmG.rotation.set(0, 0, -2.95);
+    u.rArmG.rotation.set(0, 0, 2.95);
+    u.lLegG.rotation.set(0.12, 0, -0.14);
+    u.rLegG.rotation.set(-0.12, 0, 0.14);
+  } else if (poseId === "split") {
+    // 다리찢기 (바닥에 좌우로 쫙 펼쳐 낮게 붙기!)
+    u.rig.position.set(0, -0.62, 0);
+    u.torsoG.rotation.x = 0.10;
+    u.lArmG.rotation.set(0, 0, -1.10);
+    u.rArmG.rotation.set(0, 0, 1.10);
+    u.lLegG.rotation.set(0, 0, -1.48);
+    u.rLegG.rotation.set(0, 0, 1.48);
+  } else if (poseId === "lean") {
+    // 벽/기둥에 삐딱하게 기대기
+    u.rig.position.set(0, -0.04, 0);
+    u.rig.rotation.z = 0.22;
+    u.torsoG.rotation.x = -0.14;
+    u.headG.rotation.set(0.08, -0.22, -0.18);
+    u.lArmG.rotation.set(-0.35, 0, -0.35);
+    u.rArmG.rotation.set(0.15, 0, 0.18);
+    u.lLegG.rotation.set(0.18, 0, -0.14);
+    u.rLegG.rotation.set(-0.22, 0, 0.12);
   } else {
     // stand
     u.rig.position.y = isMoving ? Math.abs(Math.sin(walkPhase)) * 0.04 : 0;

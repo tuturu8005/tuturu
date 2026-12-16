@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>메카 카멜레온</title>
-  <link rel="stylesheet" href="./style.css?v=4" />
+  <link rel="stylesheet" href="./style.css?v=5" />
 </head>
 <body>
   <div id="app">
@@ -56,7 +56,7 @@
 
         <div class="lobby-foot">
           <a href="../index.html" class="back-link">← 메뉴로</a>
-          <span>WASD 이동 · Space 점프(오브젝트 밟기) · 1~7 포즈 · P 칠하기 · G 흡수 · E 문/엘베 · Tab 관전</span>
+          <span>WASD 이동 · Space 점프 · 1~9/X 포즈(13종) · [/] 크기 · P 칠하기 · F 공중고정 · E 문/엘베 · V 공격 · R 파동</span>
         </div>
       </div>
     </div>
@@ -142,11 +142,23 @@
       </div>
       <div id="seeker-actions" class="role-acts hidden">
         <button id="btn-seeker-attack" class="act-btn kill">👊 뻗어 치기!</button>
-        <button id="btn-seeker-scan" class="act-btn scan">🔴 적외선 스캔</button>
+        <button id="btn-seeker-scan" class="act-btn scan">📡 파동 스캔 [R]</button>
       </div>
     </div>
 
-    <!-- 하단 포즈 선택 독 (서기 / 웅크림 / 앉기 / 눕기) -->
+    <!-- ★ v5 숨는 사람 크기 조절 바 (메챠카멜 스타일 0.35x ~ 1.45x) ★ -->
+    <div id="size-bar" class="size-bar hidden">
+      <button id="btn-size-down" class="sz-btn" title="작게">➖</button>
+      <span id="size-val-lbl" class="sz-lbl">1.00x</span>
+      <input id="size-slider" type="range" min="0.35" max="1.45" step="0.05" value="1.0" />
+      <button id="btn-size-up" class="sz-btn" title="크게">➕</button>
+      <button class="sz-preset" data-sc="0.4">초소형</button>
+      <button class="sz-preset" data-sc="0.7">소형</button>
+      <button class="sz-preset" data-sc="1.0">기본</button>
+      <button class="sz-preset" data-sc="1.35">대형</button>
+    </div>
+
+    <!-- 하단 13종 포즈 선택 독 -->
     <div id="pose-dock" class="pose-dock"></div>
 
     <!-- ★ 실시간 흰 사람 바디 페인터 패널 ★ -->
@@ -192,6 +204,6 @@
       }, 15000);
     })();
   </script>
-  <script type="module" src="./main-horror.js?v=4"></script>
+  <script type="module" src="./main-horror.js?v=5"></script>
 </body>
 </html>
