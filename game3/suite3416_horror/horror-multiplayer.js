@@ -1,6 +1,6 @@
 import {
   rtdb, ref, set, update, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect
-} from "./firebase-horror.js";
+} from "./firebase-horror.js?v=4";
 
 export function createHorrorMultiplayer({
   onPlayersChanged,
@@ -70,6 +70,7 @@ export function createHorrorMultiplayer({
           id: k,
           ...d,
           curX: d.x || 4.5,
+          curY: d.y || 0,
           curZ: d.z || 4.9,
           walkPhase: 0,
           lastAtkSeq: d.attackSeq || 0,
@@ -146,6 +147,7 @@ export function createHorrorMultiplayer({
       nick: myNick,
       joinedAt: pkt.joinedAt || Date.now(),
       x: +Number(pkt.x || 0).toFixed(2),
+      y: +Number(pkt.y || 0).toFixed(2),
       z: +Number(pkt.z || 0).toFixed(2),
       vx: +Number(pkt.vx || 0).toFixed(2),
       vz: +Number(pkt.vz || 0).toFixed(2),

@@ -1,6 +1,6 @@
-import { createHorrorRby1Model, animateHorrorRby1 } from "./horror-entities.js";
-import { createPaintableChameleon, animateChameleonPose } from "./horror-paint.js";
-import { CABIN_34F, CABIN_1F, isInsideCabin34, isInsideCabin1F } from "./horror-elevator.js";
+import { createHorrorRby1Model, animateHorrorRby1 } from "./horror-entities.js?v=4";
+import { createPaintableChameleon, animateChameleonPose } from "./horror-paint.js?v=4";
+import { CABIN_34F, CABIN_1F, isInsideCabin34, isInsideCabin1F } from "./horror-elevator.js?v=4";
 
 const NAV_34F = [
   /* 0  */ { x: 4.55, z: 4.95, nbrs: [1, 2, 5] },
@@ -211,14 +211,14 @@ export function createSoloAiHiders(scene) {
   const spots = [
     { x: 1.15, z: 6.80, floor: 34, base: "#3a2920", accent: "#c9baa3", pose: "crouch" },
     { x: 3.90, z: -3.20, floor: 34, base: "#c9baa3", accent: "#5c493a", pose: "sit" },
-    { x: 6.75, z: 6.60, floor: 34, base: "#2a2724", accent: "#8b6b4a", pose: "crouch" },
-    { x: 7.40, z: -1.10, floor: 34, base: "#d6d1c7", accent: "#42464c", pose: "stand" },
+    { x: 6.75, z: 6.60, floor: 34, base: "#2a2724", accent: "#8b6b4a", pose: "ball" },
+    { x: 7.40, z: -1.10, floor: 34, base: "#d6d1c7", accent: "#42464c", pose: "wall" },
     { x: 9.20, z: -9.80, floor: 34, base: "#8b6b4a", accent: "#4a3222", pose: "crouch" },
     { x: 14.80, z: 18.20, floor: 34, base: "#7c5c3e", accent: "#d4af6a", pose: "sit" },
     { x: 12.10, z: 12.30, floor: 34, base: "#525862", accent: "#2a2d34", pose: "lie" },
     { x: 105.5, z: 1.8, floor: 1, base: "#8b6b4a", accent: "#1f4d36", pose: "crouch" },
     { x: 128.2, z: -9.5, floor: 1, base: "#c9baa3", accent: "#4a3222", pose: "sit" },
-    { x: 135.4, z: 6.8, floor: 1, base: "#7f1d1d", accent: "#d4af6a", pose: "crouch" }
+    { x: 135.4, z: 6.8, floor: 1, base: "#7f1d1d", accent: "#d4af6a", pose: "statue" }
   ];
 
   return {

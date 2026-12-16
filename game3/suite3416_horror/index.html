@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>메카 카멜레온</title>
-  <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./style.css?v=4" />
 </head>
 <body>
   <div id="app">
@@ -56,7 +56,7 @@
 
         <div class="lobby-foot">
           <a href="../index.html" class="back-link">← 메뉴로</a>
-          <span>1분 준비·기억 + 5분 찾기(6분) · P 칠하기 · F 고정 · Tab 관전 · E 문/엘베</span>
+          <span>WASD 이동 · Space 점프(오브젝트 밟기) · 1~7 포즈 · P 칠하기 · G 흡수 · E 문/엘베 · Tab 관전</span>
         </div>
       </div>
     </div>
@@ -132,6 +132,7 @@
 
     <!-- 우하단 역할별 액션 버튼 -->
     <div class="action-cluster">
+      <button id="btn-jump" class="act-btn jump">⬆️ 점프</button>
       <button id="btn-door-toggle" class="act-btn door">🚪 문 [E]</button>
       <div id="hider-actions" class="role-acts">
         <button id="btn-open-paint" class="act-btn paint-open">🎨 칠하기 [P]</button>
@@ -174,6 +175,23 @@
     </div>
   </div>
 
-  <script type="module" src="./main-horror.js"></script>
+  <script>
+    (function () {
+      function showBootErr(msg) {
+        var el = document.getElementById("load-sub");
+        if (el) el.textContent = "❌ " + msg;
+      }
+      window.addEventListener("error", function (e) {
+        if (!window.__MC_BOOT_OK__) showBootErr(e.message || "스크립트 로드 오류");
+      });
+      window.addEventListener("unhandledrejection", function (e) {
+        if (!window.__MC_BOOT_OK__) showBootErr((e.reason && e.reason.message) || String(e.reason || "모듈 로드 실패"));
+      });
+      setTimeout(function () {
+        if (!window.__MC_BOOT_OK__) showBootErr("모듈 응답 지연 — 새로고침(Ctrl+Shift+R)해 주세요");
+      }, 15000);
+    })();
+  </script>
+  <script type="module" src="./main-horror.js?v=4"></script>
 </body>
 </html>

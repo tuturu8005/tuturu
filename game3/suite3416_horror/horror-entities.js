@@ -2,17 +2,21 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 
 // 랜덤 오브젝트 셔플(horror-props-chaos.js)용 소품 카탈로그
 export const PROP_CATALOG = [
-  { id: "extinguisher", name: "소화기",      emoji: "🧯", hp: 65,  speed: 1.0, eyeH: 0.52, camDist: 1.45, radius: 0.14 },
-  { id: "orange_crate", name: "주황 바구니", emoji: "🧺", hp: 90,  speed: 1.0, eyeH: 0.48, camDist: 1.60, radius: 0.24 },
-  { id: "barstool",     name: "흰색 바스툴", emoji: "🪑", hp: 100, speed: 1.0, eyeH: 0.84, camDist: 1.85, radius: 0.24 },
-  { id: "trash_bin",    name: "검정 휴지통", emoji: "🗑️", hp: 70,  speed: 1.0, eyeH: 0.44, camDist: 1.45, radius: 0.16 },
-  { id: "suitcase",     name: "블랙 캐리어", emoji: "🧳", hp: 120, speed: 1.0, eyeH: 0.72, camDist: 1.80, radius: 0.26 },
-  { id: "amber_lamp",   name: "홀 앰버램프", emoji: "🪔", hp: 75,  speed: 1.0, eyeH: 0.56, camDist: 1.50, radius: 0.16 },
-  { id: "water_pack",   name: "생수 6병팩",  emoji: "💧", hp: 50,  speed: 1.0, eyeH: 0.36, camDist: 1.35, radius: 0.14 },
-  { id: "vr_rig",       name: "VR 헤드셋",   emoji: "🥽", hp: 45,  speed: 1.0, eyeH: 0.34, camDist: 1.30, radius: 0.12 },
-  { id: "cardboard",    name: "택배 박스",   emoji: "📦", hp: 95,  speed: 1.0, eyeH: 0.46, camDist: 1.55, radius: 0.22 },
-  { id: "velvet_chair", name: "벨벳 의자",   emoji: "🛋️", hp: 130, speed: 1.0, eyeH: 0.86, camDist: 1.95, radius: 0.28 }
+  { id: "extinguisher", name: "소화기",      emoji: "🧯", hp: 65,  speed: 1.0, eyeH: 0.52, camDist: 1.45, radius: 0.16, topY: 0.55 },
+  { id: "orange_crate", name: "주황 바구니", emoji: "🧺", hp: 90,  speed: 1.0, eyeH: 0.48, camDist: 1.60, radius: 0.26, topY: 0.31 },
+  { id: "barstool",     name: "흰색 바스툴", emoji: "🪑", hp: 100, speed: 1.0, eyeH: 0.84, camDist: 1.85, radius: 0.24, topY: 0.75 },
+  { id: "trash_bin",    name: "검정 휴지통", emoji: "🗑️", hp: 70,  speed: 1.0, eyeH: 0.44, camDist: 1.45, radius: 0.18, topY: 0.35 },
+  { id: "suitcase",     name: "블랙 캐리어", emoji: "🧳", hp: 120, speed: 1.0, eyeH: 0.72, camDist: 1.80, radius: 0.27, topY: 0.66 },
+  { id: "amber_lamp",   name: "홀 앰버램프", emoji: "🪔", hp: 75,  speed: 1.0, eyeH: 0.56, camDist: 1.50, radius: 0.18, topY: 0.57 },
+  { id: "water_pack",   name: "생수 6병팩",  emoji: "💧", hp: 50,  speed: 1.0, eyeH: 0.36, camDist: 1.35, radius: 0.16, topY: 0.22 },
+  { id: "vr_rig",       name: "VR 헤드셋",   emoji: "🥽", hp: 45,  speed: 1.0, eyeH: 0.34, camDist: 1.30, radius: 0.14, topY: 0.14 },
+  { id: "cardboard",    name: "택배 박스",   emoji: "📦", hp: 95,  speed: 1.0, eyeH: 0.46, camDist: 1.55, radius: 0.25, topY: 0.35 },
+  { id: "velvet_chair", name: "벨벳 의자",   emoji: "🛋️", hp: 130, speed: 1.0, eyeH: 0.86, camDist: 1.95, radius: 0.30, topY: 0.50 }
 ];
+
+export function getPropInfo(propId) {
+  return PROP_CATALOG.find((p) => p.id === propId) || PROP_CATALOG[0];
+}
 
 function makeBloodMetalTex() {
   const c = document.createElement("canvas");

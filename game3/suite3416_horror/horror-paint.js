@@ -6,10 +6,13 @@ export const PAINT_SWATCHES = [
 ];
 
 export const POSE_LIST = [
-  { id: "stand",  label: "🧍 서기",   eyeH: 1.48 },
-  { id: "crouch", label: "🧎 웅크림", eyeH: 0.96 },
-  { id: "sit",    label: "🪑 앉기",   eyeH: 0.88 },
-  { id: "lie",    label: "🛌 눕기",   eyeH: 0.42 }
+  { id: "stand",  key: "1", label: "🧍 서기",   eyeH: 1.48 },
+  { id: "crouch", key: "2", label: "🧎 웅크림", eyeH: 0.96 },
+  { id: "sit",    key: "3", label: "🪑 앉기",   eyeH: 0.88 },
+  { id: "lie",    key: "4", label: "🛌 눕기",   eyeH: 0.42 },
+  { id: "ball",   key: "5", label: "🎱 공말기", eyeH: 0.62 },
+  { id: "wall",   key: "6", label: "🧱 벽밀착", eyeH: 1.46 },
+  { id: "statue", key: "7", label: "🗿 동상",   eyeH: 1.50 }
 ];
 
 // UV 영역을 지정해 박스 각 면이 128x128 바디 캔버스의 해당 부위(머리/몸통/왼팔/오른팔/왼다리/오른다리)에 정확히 매핑되게 설정!
@@ -302,6 +305,31 @@ export function animateChameleonPose(model, poseId = "stand", walkPhase = 0, isM
     u.rArmG.rotation.set(0.1, 0, -0.15);
     u.lLegG.rotation.set(0, 0, 0.06);
     u.rLegG.rotation.set(0, 0, -0.06);
+  } else if (poseId === "ball") {
+    // 웅크려 공말기: 무릎 감싸고 아주 작게 뭉쳐서 박스/바구니 틈에 숨기 최적!
+    u.rig.position.y = -0.52;
+    u.torsoG.rotation.x = 1.05;
+    u.headG.rotation.x = 0.48;
+    u.lArmG.rotation.set(-1.25, 0.25, -0.32);
+    u.rArmG.rotation.set(-1.25, -0.25, 0.32);
+    u.lLegG.rotation.set(-1.48, 0, 0.06);
+    u.rLegG.rotation.set(-1.48, 0, -0.06);
+  } else if (poseId === "wall") {
+    // 벽밀착: 차렷 자세로 팔·다리 딱 붙여 기둥/벽 모서리에 납작하게 은신!
+    u.rig.position.y = isMoving ? Math.abs(Math.sin(walkPhase)) * 0.03 : 0;
+    u.lArmG.rotation.set(0, 0, -0.05);
+    u.rArmG.rotation.set(0, 0, 0.05);
+    u.lLegG.rotation.set(sw * 0.4, 0, -0.02);
+    u.rLegG.rotation.set(-sw * 0.4, 0, 0.02);
+  } else if (poseId === "statue") {
+    // 동상(마네킹/만세-T포즈): 쇼윈도우/조형물 옆에서 동상인 척!
+    u.rig.position.y = 0;
+    u.torsoG.rotation.x = -0.04;
+    u.headG.rotation.y = 0.28;
+    u.lArmG.rotation.set(-0.20, 0, -1.35);
+    u.rArmG.rotation.set(-0.20, 0, 1.35);
+    u.lLegG.rotation.set(0.08, 0, -0.10);
+    u.rLegG.rotation.set(-0.08, 0, 0.10);
   } else {
     // stand
     u.rig.position.y = isMoving ? Math.abs(Math.sin(walkPhase)) * 0.04 : 0;

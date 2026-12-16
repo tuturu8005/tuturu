@@ -215,3 +215,16 @@ h2 { font-size: 22px; color: #fff1f2; margin-bottom: 14px; }
   width: 100%; aspect-ratio: 1 / 1; border-radius: 6px; border: 2px solid rgba(255,255,255,0.25); cursor: pointer;
 }
 .swatch-btn.on { border-color: #38bdf8; transform: scale(1.08); }
+
+/* ★ v4 점프 버튼 & 7종 포즈 독 반응형 스크롤 ★ */
+.act-btn.jump {
+  background: linear-gradient(135deg, #0369a1, #0284c7);
+  border-color: #7dd3fc;
+  color: #f0f9ff;
+}
+.pose-dock {
+  max-width: 96vw;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.pose-dock::-webkit-scrollbar { display: none; }
