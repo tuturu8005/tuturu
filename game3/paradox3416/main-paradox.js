@@ -18,18 +18,18 @@ import {
   isNearCall1F
 } from "../suite3416_horror/horror-elevator.js";
 
-import { createParadoxAudio } from "./paradox-audio.js?v=1";
+import { createParadoxAudio } from "./paradox-audio.js?v=2";
 import {
   LOOP_DURATION_SEC,
   MAX_LOOPS,
   createParadoxAvatar,
   animateParadoxAvatar,
   createTimeLoopManager
-} from "./paradox-timeloop.js?v=1";
-import { HUD_PIECES, createHudSlabMesh, createHudMetaManager } from "./paradox-hud-meta.js?v=1";
-import { CCTV_CAMS, createSentinelRby1 } from "./paradox-cctv.js?v=1";
-import { createParadoxMultiplayer } from "./paradox-multiplayer.js?v=1";
-import { createSoloParadoxRival } from "./paradox-ai.js?v=1";
+} from "./paradox-timeloop.js?v=2";
+import { HUD_PIECES, createHudSlabMesh, createHudMetaManager } from "./paradox-hud-meta.js?v=2";
+import { CCTV_CAMS, createSentinelRby1 } from "./paradox-cctv.js?v=2";
+import { createParadoxMultiplayer } from "./paradox-multiplayer.js?v=2";
+import { createSoloParadoxRival } from "./paradox-ai.js?v=2";
 
 const $ = (id) => document.getElementById(id);
 const yieldUI = (ms = 12) =>
@@ -64,12 +64,12 @@ function applyRendererThermal() {
 applyRendererThermal();
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.96;
+renderer.toneMappingExposure = 1.16;
 renderer.shadowMap.enabled = false;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x05070e);
-scene.fog = new THREE.FogExp2(0x060914, 0.042);
+scene.background = new THREE.Color(0x131724);
+scene.fog = new THREE.FogExp2(0x141826, 0.015);
 
 const camera = new THREE.PerspectiveCamera(
   computeResponsiveFov(window.innerWidth / window.innerHeight, false),
@@ -95,8 +95,11 @@ window.addEventListener("resize", () => {
   applyRendererThermal();
 });
 
-const hemi = new THREE.HemisphereLight(0x94b8e8, 0x161224, 0.68);
+const hemi = new THREE.HemisphereLight(0xf2f7ff, 0x7c8aa4, 1.28);
 scene.add(hemi);
+const fillDir = new THREE.DirectionalLight(0xfff8ee, 0.50);
+fillDir.position.set(12, 24, 10);
+scene.add(fillDir);
 
 const flashLight = new THREE.SpotLight(0xe0f2fe, 4.2, 26.0, Math.PI * 0.38, 0.48, 1.15);
 const flashTarget = new THREE.Object3D();
@@ -126,6 +129,17 @@ function triggerGlitchFlash(cls = "rewind") {
   void el.offsetWidth;
   el.classList.add(cls);
   setTimeout(() => el.classList.remove(cls), 580);
+}
+
+let rewBannerT = null;
+function showRewindBanner(title, sub, ms = 1750) {
+  const el = $("rewind-banner");
+  if (!el) return;
+  $("rew-title").textContent = title;
+  $("rew-sub").textContent = sub;
+  el.classList.remove("hidden");
+  clearTimeout(rewBannerT);
+  rewBannerT = setTimeout(() => el.classList.add("hidden"), ms);
 }
 
 function setLoad(pct, msg) {
@@ -159,15 +173,31 @@ const CORE_SPOTS = [
 
 const paradoxCores = [];
 function buildParadoxCores() {
-  const coreGeom = new THREE.OctahedronGeometry(0.24, 0);
+  const coreGeom = new THREE.OctahedronGeometry(0.26, 0);
   const coreMat = new THREE.MeshStandardMaterial({
-    color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.95, roughness: 0.15, metalness: 0.65
+    color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 1.05, roughness: 0.12, metalness: 0.60
   });
+  const beamGeom = new THREE.CylinderGeometry(0.05, 0.14, 2.3, 10, 1, true);
+  const beamMat = new THREE.MeshBasicMaterial({
+    color: 0x38bdf8, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false
+  });
+  const ringGeom = new THREE.RingGeometry(0.26, 0.34, 20);
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.72, side: THREE.DoubleSide });
+
   CORE_SPOTS.forEach((sp, i) => {
-    const m = new THREE.Mesh(coreGeom, coreMat);
-    m.position.set(sp.x, sp.y, sp.z);
-    scene.add(m);
-    paradoxCores.push({ id: i, x: sp.x, y: sp.y, z: sp.z, floor: sp.x > 80 ? 1 : 34, taken: false, mesh: m });
+    const g = new THREE.Group();
+    g.position.set(sp.x, sp.y, sp.z);
+    const orb = new THREE.Mesh(coreGeom, coreMat);
+    g.add(orb);
+    const beam = new THREE.Mesh(beamGeom, beamMat);
+    beam.position.y = 0.25;
+    g.add(beam);
+    const floorRing = new THREE.Mesh(ringGeom, ringMat);
+    floorRing.rotation.x = -Math.PI / 2;
+    floorRing.position.y = -sp.y + 0.03;
+    g.add(floorRing);
+    scene.add(g);
+    paradoxCores.push({ id: i, x: sp.x, y: sp.y, z: sp.z, floor: sp.x > 80 ? 1 : 34, taken: false, mesh: g, orb });
   });
 }
 
@@ -185,7 +215,7 @@ function applyCyberMoodPass(rootGroup) {
       if (m.emissive && m.emissiveIntensity > 0.25) {
         const hex = m.emissive.getHex();
         if (hex !== 0x4de6ff && hex !== 0x38bdf8 && hex !== 0xdc2626) {
-          m.emissiveIntensity = Math.min(m.emissiveIntensity * 0.42, 0.35);
+          m.emissiveIntensity = Math.min(m.emissiveIntensity * 0.72, 0.95);
         }
       }
     });
@@ -660,7 +690,7 @@ function beginNewMatchLocal(loopNum = 1) {
   }
   audio.play("rewind");
   triggerGlitchFlash("rewind");
-  showToast("⏳ [LOOP 1/4] 20초 뒤 시간이 되감기며 지금의 당신이 '과거의 나' 클론으로 남습니다!", 4600);
+  showRewindBanner("⏳ LOOP 1 / 4 시작!", "위쪽 HUD(⏱️/❤️/🏷️)를 뜯어 던지거나 발판으로 깔고 ⚡코어를 먹으세요!", 2100);
   updateHud();
 }
 
@@ -678,7 +708,7 @@ function advanceToLoopLocal(nextLoop) {
   audio.play("rewind");
   triggerGlitchFlash("rewind");
   const myCloneCnt = timeLoop.getClones().filter((c) => c.isMine).length;
-  showToast(`⏪ [타임 리와인드! LOOP ${nextLoop}/${MAX_LOOPS}] 과거의 나 ${myCloneCnt}명이 당신의 직전 행동을 그대로 재생합니다!`, 4600);
+  showRewindBanner(`⏪ 타임 리와인드! LOOP ${nextLoop} / ${MAX_LOOPS}`, `방금 당신의 행동이 [과거의 나 #${nextLoop - 1}] 클론으로 복제됐습니다! (내 클론 ${myCloneCnt}명)`, 2100);
   updateHud();
 }
 
@@ -1092,6 +1122,7 @@ function updateHud() {
   $("hud-loop").textContent = `LOOP ${game.loopNum}/${MAX_LOOPS}`;
   $("hud-score").textContent = `${game.score}점`;
   const now = performance.now();
+  const wantHint = game.phase === "PLAY" && !game.heldHud && !game.cctv.active;
 
   const tEl = $("hud-timer");
   const hEl = $("hud-hp");
@@ -1099,15 +1130,51 @@ function updateHud() {
   if (hEl) {
     const ripped = now < game.rippedUntil.hp;
     hEl.classList.toggle("ripped", ripped);
+    hEl.classList.toggle("pulse-rip", wantHint && !ripped);
     hEl.textContent = ripped ? "[HP 뜯김]" : `❤️ HP ${game.hp}`;
   }
   if (nEl) {
     const ripped = now < game.rippedUntil.nick;
     nEl.classList.toggle("ripped", ripped);
+    nEl.classList.toggle("pulse-rip", wantHint && !ripped);
     nEl.textContent = ripped ? "[닉 뜯김]" : `🏷️ ${mp.getMyNick() || $("inp-nick").value || "요원"}`;
   }
   if (tEl) {
-    tEl.classList.toggle("ripped", now < game.rippedUntil.timer);
+    const ripped = now < game.rippedUntil.timer;
+    tEl.classList.toggle("ripped", ripped);
+    tEl.classList.toggle("pulse-rip", wantHint && !ripped);
+  }
+
+  // ★ v2 직관적 라이브 점수 레이스 & 1줄 상황별 가이드 스트립! ★
+  const raceEl = $("score-race");
+  if (raceEl && game.phase === "PLAY") {
+    let rivalName = "AI", rivalScore = soloAi.score;
+    if (game.mode === "multi") {
+      rivalName = "상대"; rivalScore = 0;
+      mp.getPlayers().forEach((p, id) => {
+        if (id !== mp.getMyId() && (p.score || 0) >= rivalScore) { rivalScore = p.score || 0; rivalName = p.nick || "상대"; }
+      });
+    }
+    raceEl.textContent = `나 ${game.score}점  vs  ${rivalName} ${rivalScore}점`;
+  }
+
+  const gEl = $("guide-strip");
+  if (gEl) {
+    if (game.phase !== "PLAY") { gEl.classList.add("hidden"); return; }
+    gEl.classList.remove("hidden");
+    if (game.cctv.active) {
+      gEl.textContent = "📹 카메라를 고르고 아래 해킹 버튼(정전 · 문 봉쇄 · 엘베 · RB-Y1)을 누르세요!";
+    } else if (now < game.sense.visionHijackUntil) {
+      gEl.textContent = "👁️ 시야 강탈됨! 상대 눈을 보면서 파란 [🔵 내 몸]을 움직여 피하세요!";
+    } else if (game.heldHud) {
+      const info = HUD_PIECES[game.heldHud];
+      gEl.textContent = `✋ [${info.label}] 뜯어 들고 있음! 🎯 던지기(${info.desc})  또는  🪜 발판(밟고 점프!)`;
+    } else if (game.loopNum === 1) {
+      gEl.textContent = "👆 위쪽 [⏱️타이머 / ❤️HP / 🏷️닉네임]을 눌러 뜯거나, 빛기둥 ⚡코어(+25점)를 먹으세요!";
+    } else {
+      const myC = timeLoop.getClones().filter((c) => c.isMine && c.alive).length;
+      gEl.textContent = `⏳ 과거의 나 ${myC}명 재생 중! ⚡코어(+25) · 🎯상대 명중(+30) · 💥적 잔상 분쇄(+15)`;
+    }
   }
 }
 
@@ -1170,6 +1237,8 @@ function bindUI() {
     $("btn-mute").textContent = next ? "🔇" : "🔊";
   };
   $("btn-open-menu").onclick = () => $("lobby-overlay").classList.remove("hidden");
+  $("btn-open-help").onclick = () => $("modal-help").classList.remove("hidden");
+  $("btn-close-help").onclick = () => $("modal-help").classList.add("hidden");
   $("btn-res-retry").onclick = () => {
     $("result-overlay").classList.add("hidden");
     if (game.mode === "solo") startSoloMatch();
@@ -1239,6 +1308,8 @@ function animate() {
     const leftSec = Math.ceil(leftMs / 1000);
     const tRipped = nowMs < game.rippedUntil.timer;
     $("hud-timer").textContent = tRipped ? "[시간 뜯김]" : `⏱️ ${String(leftSec).padStart(2, "0")}s`;
+    const lbFill = $("loop-bar-fill");
+    if (lbFill) lbFill.style.width = `${Math.max(0, Math.min(100, (leftMs / (LOOP_DURATION_SEC * 1000)) * 100))}%`;
 
     if (leftMs <= 0 && nowMs > game.transLockUntil) {
       if (game.mode === "solo") {
@@ -1319,8 +1390,8 @@ function animate() {
   if (inPlay) {
     paradoxCores.forEach((c) => {
       if (c.taken) { c.mesh.visible = false; return; }
-      c.mesh.rotation.y = elapsed * 2.2;
-      c.mesh.position.y = c.y + Math.sin(elapsed * 3.0 + c.id) * 0.08;
+      c.orb.rotation.y = elapsed * 2.5;
+      c.orb.position.y = Math.sin(elapsed * 3.2 + c.id) * 0.10;
       if (Math.hypot(c.x - player.x, c.z - player.z) < 0.72 && Math.abs(c.y - (player.y + 0.9)) < 0.85) {
         c.taken = true; c.mesh.visible = false;
         game.score += 25;
@@ -1385,9 +1456,9 @@ function animate() {
     flashLight.intensity = stolenDark ? 0.25 : 1.3;
     scene.fog.density = 0.125;
   } else {
-    hemi.intensity = superBright ? 1.15 : 0.68;
+    hemi.intensity = superBright ? 1.55 : 1.28;
     flashLight.intensity = superBright ? 8.5 : 4.2;
-    scene.fog.density = 0.042;
+    scene.fog.density = 0.015;
   }
 
   flashLight.position.copy(camera.position);
@@ -1574,6 +1645,14 @@ function animate() {
       }
     });
   }
+  paradoxCores.forEach((c) => {
+    if (c.taken || !c.mesh.visible) return;
+    const d = Math.hypot(c.x - camera.position.x, c.z - camera.position.z);
+    if (d < 13) {
+      showLabel(`core_${c.id}`, c.x, c.y + 0.55, c.z, c.y > 1.5 ? "⚡ 공중코어 +25 (발판 점프!)" : "⚡ 코어 +25", "core");
+      activeLabels.add(`core_${c.id}`);
+    }
+  });
   timeLoop.getClones().forEach((c) => {
     if (!c.alive || !c.mesh.visible) return;
     showLabel(c.id, c.x, c.y + 1.82, c.z, `${c.isMine ? "⏳ 과거의 나" : `👻 ${c.nick}`} #${c.loopIdx}`, c.isMine ? "mine" : "enemy");
