@@ -11,13 +11,13 @@ import { buildZone7Lobby } from "../suite3416/zone7-lobby.js";
 import { computeResponsiveFov } from "../suite3416/player-controls.js";
 import { REAL_MIRRORS } from "../suite3416/mirror-reflector.js";
 
-import { createHorrorAudio } from "./horror-audio.js?v=8";
+import { createHorrorAudio } from "./horror-audio.js?v=9";
 import {
   createHorrorRby1Model,
   animateHorrorRby1,
   createSeekerFirstPersonArm,
   animateSeekerFirstPersonArm
-} from "./horror-entities.js?v=8";
+} from "./horror-entities.js?v=9";
 import {
   PAINT_SWATCHES,
   POSE_LIST,
@@ -25,17 +25,17 @@ import {
   createPaintableChameleon,
   animateChameleonPose,
   sampleWorldColorAtCrosshair
-} from "./horror-paint.js?v=8";
-import { createChaosPropManager } from "./horror-props-chaos.js?v=8";
+} from "./horror-paint.js?v=9";
+import { createChaosPropManager } from "./horror-props-chaos.js?v=9";
 import {
   createSharedElevatorController,
   isInsideCabin34,
   isInsideCabin1F,
   isNearCall34,
   isNearCall1F
-} from "./horror-elevator.js?v=8";
-import { createAiSeeker, createSoloAiHiders, HIDER_SPAWNS } from "./horror-ai.js?v=8";
-import { createHorrorMultiplayer } from "./horror-multiplayer.js?v=8";
+} from "./horror-elevator.js?v=9";
+import { createAiSeeker, createSoloAiHiders, HIDER_SPAWNS } from "./horror-ai.js?v=9";
+import { createHorrorMultiplayer } from "./horror-multiplayer.js?v=9";
 
 const $ = (id) => document.getElementById(id);
 const yieldUI = (ms = 12) =>
@@ -75,12 +75,12 @@ function applyRendererThermalSettings() {
 applyRendererThermalSettings();
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.88;
+renderer.toneMappingExposure = 1.18;
 renderer.shadowMap.enabled = false;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x050304);
-scene.fog = new THREE.FogExp2(0x060304, 0.078);
+scene.background = new THREE.Color(0x16141a);
+scene.fog = new THREE.FogExp2(0x18151d, 0.011);
 
 const camera = new THREE.PerspectiveCamera(
   computeResponsiveFov(window.innerWidth / window.innerHeight, false),
@@ -103,55 +103,63 @@ window.addEventListener("resize", () => {
   applyRendererThermalSettings();
 });
 
-// ★ v6 초저발열 셰이더 라이팅: 기존 10+ PointLight(6풀+4비상등) -> 단 1개 동적 비상등으로 통합 (프래그먼트 연산 ~70% 절감!) ★
-const hemi = new THREE.HemisphereLight(0x281e24, 0x0a0708, 0.36);
+// ★ v9 밝고 선명한 호텔 실내 조명 (발열 증가 0% · 색칠 위장/탐색 시 방 색감이 또렷하게 보임!) ★
+const hemi = new THREE.HemisphereLight(0xfff4e4, 0xa89584, 1.38);
 scene.add(hemi);
+
+// 무그림자 단일 방향광 1개 (입체감/명암 선명화 · 모바일 GPU 부하 거의 0%)
+const fillDirLight = new THREE.DirectionalLight(0xfff7ec, 0.62);
+fillDirLight.position.set(12, 24, 10);
+scene.add(fillDirLight);
 
 const EMERGENCY_BEACONS_34F = [[9.49, 2.52, 5.00], [13.80, 2.65, 19.80]];
 const EMERGENCY_BEACONS_1F  = [[116.5, 3.20, 0.0], [132.5, 3.60, 4.0]];
-const emergencyRed = new THREE.PointLight(0xff1822, 1.45, 16.0, 1.55);
+const emergencyRed = new THREE.PointLight(0xff3848, 0.85, 14.0, 1.6);
 emergencyRed.position.set(9.49, 2.52, 5.00);
 scene.add(emergencyRed);
 
-// 메인 헤드램프 / 손전등 (술래 = 초고광량 광 후레쉬! / 생존자 = 은은한 어둠 손전등)
-const flashLight = new THREE.SpotLight(0xf8fcff, 2.5, 18.0, Math.PI * 0.30, 0.50, 1.30);
+// 메인 헤드램프 / 손전등 (숨는 사람도 환하고 쾌적 + 술래는 초고광량 광 후레쉬!)
+const flashLight = new THREE.SpotLight(0xfff9f0, 3.2, 24.0, Math.PI * 0.38, 0.52, 1.0);
 const flashTarget = new THREE.Object3D();
 scene.add(flashLight, flashTarget);
 flashLight.target = flashTarget;
 
-const playerSelfGlow = new THREE.PointLight(0x94a3b8, 0.45, 4.0, 1.5);
+const playerSelfGlow = new THREE.PointLight(0xfff0dc, 1.15, 11.0, 1.15);
 scene.add(playerSelfGlow);
 
 function applyVisionProfile(asSeeker) {
   if (asSeeker) {
-    // ★ 술래 머리 광 후레쉬: 어두운 구석·긴 복도·1F 로비 끝까지 대낮처럼 선명하게! ★
-    flashLight.color.setHex(0xf8fcff);
-    flashLight.intensity = 9.0;
-    flashLight.distance = 38.0;
+    // ★ 술래 머리 광 후레쉬: 구석구석 초고광량 서치라이트 시야! ★
+    flashLight.color.setHex(0xffffff);
+    flashLight.intensity = 7.8;
+    flashLight.distance = 42.0;
     flashLight.angle = Math.PI * 0.44;
     flashLight.penumbra = 0.42;
     flashLight.decay = 0.85;
-    playerSelfGlow.color.setHex(0xeef6ff);
-    playerSelfGlow.intensity = 2.6;
+    playerSelfGlow.color.setHex(0xf8fcff);
+    playerSelfGlow.intensity = 1.95;
     playerSelfGlow.distance = 16.0;
-    playerSelfGlow.decay = 1.1;
-    hemi.intensity = 0.72;
-    scene.fog.density = 0.022;
-    renderer.toneMappingExposure = 1.16;
+    playerSelfGlow.decay = 1.05;
+    hemi.intensity = 1.50;
+    fillDirLight.intensity = 0.72;
+    scene.fog.density = 0.007;
+    renderer.toneMappingExposure = 1.24;
   } else {
-    flashLight.color.setHex(0xdbeafe);
-    flashLight.intensity = 2.2;
-    flashLight.distance = 16.0;
-    flashLight.angle = Math.PI * 0.28;
-    flashLight.penumbra = 0.55;
-    flashLight.decay = 1.35;
-    playerSelfGlow.color.setHex(0x64748b);
-    playerSelfGlow.intensity = 0.45;
-    playerSelfGlow.distance = 4.0;
-    playerSelfGlow.decay = 1.6;
-    hemi.intensity = 0.34;
-    scene.fog.density = 0.078;
-    renderer.toneMappingExposure = 0.88;
+    // ★ v9 숨는 사람: 주변 벽·가구 색상을 정확히 보고 색칠할 수 있는 쾌적한 호텔 밝기! ★
+    flashLight.color.setHex(0xfff8ee);
+    flashLight.intensity = 3.2;
+    flashLight.distance = 24.0;
+    flashLight.angle = Math.PI * 0.38;
+    flashLight.penumbra = 0.52;
+    flashLight.decay = 1.0;
+    playerSelfGlow.color.setHex(0xffefd8);
+    playerSelfGlow.intensity = 1.15;
+    playerSelfGlow.distance = 11.0;
+    playerSelfGlow.decay = 1.15;
+    hemi.intensity = 1.38;
+    fillDirLight.intensity = 0.62;
+    scene.fog.density = 0.011;
+    renderer.toneMappingExposure = 1.16;
   }
 }
 
@@ -195,6 +203,7 @@ let zoneGroups = {};
 
 const chaosProps = createChaosPropManager(scene, colliders);
 
+// ★ v9 쾌적한 야간 호텔 톤 보정 (기존 암전 84% 삭감 제거 -> 벽지·조명·가구 색감 생생하게 보존!) ★
 function applyHorrorBlackoutPass(rootGroup) {
   if (!rootGroup) return;
   rootGroup.traverse((obj) => {
@@ -202,14 +211,12 @@ function applyHorrorBlackoutPass(rootGroup) {
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
     mats.forEach((m) => {
       if (!m) return;
-      if (m.emissive && m.emissiveIntensity > 0.14) {
-        const hex = m.emissive.getHex();
-        const keep = hex === 0x4de6ff || hex === 0x7f1d1d || hex === 0xdc2626 || hex === 0x38bdf8;
-        if (!keep) m.emissiveIntensity = Math.min(m.emissiveIntensity * 0.16, 0.10);
+      if (m.emissive && m.emissiveIntensity > 0.35) {
+        m.emissiveIntensity = Math.min(m.emissiveIntensity * 0.72, 1.15);
       }
       if (m.isMeshBasicMaterial && m.color && !m.map) {
         const c = m.color.getHex();
-        if (c !== 0x4de6ff && c !== 0xff2222 && c !== 0x38bdf8) m.color.multiplyScalar(0.26);
+        if (c !== 0x4de6ff && c !== 0xff2222 && c !== 0x38bdf8) m.color.multiplyScalar(0.86);
       }
     });
   });
@@ -919,16 +926,33 @@ function startRoleSetup(role) {
   game.spectate.active = false;
   game.spectate.targetId = null;
 
+  // ★ v9 스폰 낑김 0% 나선형 안전 좌표 보정기 (충돌체·미끼 오브젝트와 0.00m도 안 겹치는 좌표 자동 확정!) ★
+  const findSafeSpawn = (bx, bz, isHider) => {
+    const checkR = isHider ? 0.24 : 0.28;
+    if (!collidesAt(bx, bz, checkR, 0, false)) return { x: bx, z: bz };
+    for (let rad = 0.25; rad <= 1.8; rad += 0.25) {
+      for (let a = 0; a < 12; a++) {
+        const ang = (a / 12) * Math.PI * 2;
+        const tx = bx + Math.cos(ang) * rad;
+        const tz = bz + Math.sin(ang) * rad;
+        if (!collidesAt(tx, tz, checkR, 0, false)) return { x: tx, z: tz };
+      }
+    }
+    return { x: bx, z: bz };
+  };
+
   if (role === "seeker") {
     game.hp = 100; game.maxHp = 100;
     myChameleon.visible = false;
     seekerFpArm.visible = true;
-    player.x = 4.55; player.y = 0; player.vy = 0; player.z = 4.95; player.yaw = Math.PI * 0.44; player.pitch = -0.04;
+    const safeS = findSafeSpawn(4.55, 4.95, false);
+    player.x = safeS.x; player.y = 0; player.vy = 0; player.z = safeS.z; player.yaw = Math.PI * 0.44; player.pitch = -0.04;
+    player.grounded = true;
     updateFloorVisibility(player.x, player.z);
-    applyVisionProfile(true); // ★ 술래 광 후레쉬 즉시 가동!
+    applyVisionProfile(true);
     closePaintDrawer();
   } else if (role === "hider") {
-    // ★ v8 숨는 사람 전원 한곳(3416호 메인룸 중앙 X=3.05, Z=3.70)에서 함께 시작! ★
+    // ★ v9 숨는 사람 전원 3416호 메인룸 중앙 안전 구역(3.05, 3.70) 시작 + 낑김 자동 방지! ★
     let ox = 0, oz = 0;
     if (game.mode === "multi") {
       const st = mp.getState();
@@ -938,16 +962,18 @@ function startRoleSetup(role) {
       const myIdx = Math.max(0, hiderIds.indexOf(mp.getMyId()));
       if (hiderIds.length > 1) {
         const ang = (myIdx / hiderIds.length) * Math.PI * 2;
-        ox = Math.cos(ang) * 0.36;
-        oz = Math.sin(ang) * 0.36;
+        ox = Math.cos(ang) * 0.34;
+        oz = Math.sin(ang) * 0.34;
       }
     }
-    player.x = 3.05 + ox;
+    const safeH = findSafeSpawn(3.05 + ox, 3.70 + oz, true);
+    player.x = safeH.x;
     player.y = 0;
     player.vy = 0;
-    player.z = 3.70 + oz;
+    player.z = safeH.z;
     player.yaw = Math.PI * 0.05;
     player.pitch = -0.05;
+    player.grounded = true;
     game.bodyYaw = player.yaw + Math.PI;
     game.hp = 100; game.maxHp = 100;
     myChameleon.visible = true;

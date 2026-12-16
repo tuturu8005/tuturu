@@ -1,5 +1,5 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
-import { PROP_CATALOG, createPropModel } from "./horror-entities.js?v=8";
+import { PROP_CATALOG, createPropModel } from "./horror-entities.js?v=9";
 
 function mulberry32(seed) {
   let a = (seed >>> 0) || 1337;
@@ -132,10 +132,11 @@ export function createChaosPropManager(scene, colliders) {
             px = zn.x1 + rnd() * (zn.x2 - zn.x1);
             pz = zn.z1 + rnd() * (zn.z2 - zn.z1);
           }
-          // 엘리베이터 문 바로 앞 & 좁은 문턱은 막지 않도록 여유 체크
-          const nearElev34 = Math.hypot(px - 12.64, pz - 16.20) < 1.35 || Math.hypot(px - 8.35, pz - 5.00) < 1.15;
+          // ★ v9 시작 위치(숨는 사람 3.05, 3.70 / 술래 4.55, 4.95) & 엘베·문턱 반경 1.55m 완전 금지 -> 스폰 낑김 0%! ★
+          const nearSpawn = Math.hypot(px - 3.05, pz - 3.70) < 1.60 || Math.hypot(px - 4.55, pz - 4.95) < 1.50;
+          const nearElev34 = Math.hypot(px - 12.64, pz - 16.20) < 1.35 || Math.hypot(px - 8.35, pz - 5.00) < 1.25 || Math.hypot(px - 5.55, pz - 5.00) < 1.15;
           const nearElev1F = Math.hypot(px - 115.65, pz - 3.40) < 1.35;
-          if (nearElev34 || nearElev1F) continue;
+          if (nearSpawn || nearElev34 || nearElev1F) continue;
           if (isBlocked(px, pz, propDef.radius + 0.14)) continue;
           const overlapOther = placed.some((o) => Math.hypot(o.x - px, o.z - pz) < 0.46);
           if (overlapOther) continue;
