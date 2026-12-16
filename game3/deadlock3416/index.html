@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>데드락 3416</title>
+  <link rel="stylesheet" href="./style.css?v=1" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="deadlock-canvas"></canvas>
+    <div id="name-labels" aria-hidden="true"></div>
+
+    <!-- 로딩 화면 -->
+    <div id="loading-screen" class="overlay">
+      <div class="card">
+        <div class="kicker">AI MURDER MYSTERY × 3D ESCAPE ROOM</div>
+        <h1>데드락 3416</h1>
+        <p id="load-sub" class="sub">[0%] 준비 중...</p>
+        <div class="bar-wrap"><div id="load-bar"></div></div>
+      </div>
+    </div>
+
+    <!-- 로비 / 솔로·협동 멀티 선택 -->
+    <div id="lobby-overlay" class="overlay hidden">
+      <div class="card lobby-card">
+        <div class="kicker">SUITE 3416 : DEADLOCK · INFINITE PROCEDURAL + AI</div>
+        <h2>데드락 3416</h2>
+        <p class="desc">
+          새벽 03:16, 3416호 문이 비상 데드락으로 잠기고 수석 연구원이 숨진 채 발견됐다.<br/>
+          <b>매 판 새로 짜이는 사건</b> 속에서 ROS2·금고·<b>VR ZED-M 녹화</b>를 풀고,<br/>
+          용의자 4명을 <b>AI 심문</b>해 진범·수법·동기를 밝혀 탈출하라.
+        </p>
+
+        <div class="form-row">
+          <input id="inp-nick" type="text" maxlength="12" placeholder="수사관 닉네임" />
+          <input id="inp-room" type="text" maxlength="10" value="3416" placeholder="방 코드" />
+        </div>
+
+        <div class="mode-btns">
+          <button id="btn-solo-play" class="btn crimson">🔍 솔로 수사 시작 (매 판 새 사건)</button>
+          <button id="btn-multi-join" class="btn ghost">🤝 실시간 협동 수사 방 입장 (RTDB)</button>
+        </div>
+
+        <div id="multi-lobby-panel" class="mp-panel hidden">
+          <div class="mp-head">
+            <span id="multi-room-code-badge" class="code-pill">협동 수사방: 3416</span>
+            <button id="btn-multi-leave" class="mini-x">나가기</button>
+          </div>
+          <div id="multi-player-list" class="mp-list"></div>
+          <button id="btn-multi-newcase" class="btn crimson hidden">🎲 새 사건 생성 & 시작</button>
+        </div>
+
+        <div class="lobby-foot">
+          <a href="../index.html" class="back-link">← 메뉴로</a>
+          <span>WASD 이동 · E 조사/심문/장치 · N 수첩 · V VR 녹화 · G 최종 추리</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 상단 수사 HUD -->
+    <header id="hud-top">
+      <div class="hud-left">
+        <button id="btn-open-menu" class="pill" title="메뉴">☰</button>
+        <div class="case-box">
+          <strong id="hud-case-code">CASE-3416</strong>
+          <div id="hud-progress" class="case-meta">단서 0/6 · ROS2 🔒 · 금고 🔒 · VR ⏳</div>
+        </div>
+      </div>
+      <div class="hud-right">
+        <button id="hud-ai-badge" class="pill wide-pill" title="선택형 Gemini API 키 설정">🧠 내장 추리AI</button>
+        <span id="hud-ping" class="ping-pill">SOLO</span>
+        <button id="btn-thermal" class="pill wide-pill">❄️절전</button>
+        <button id="btn-mute" class="pill">🔊</button>
+      </div>
+    </header>
+
+    <div id="crosshair">+</div>
+    <div id="interact-prompt" class="prompt-pill hidden">[E] 조사하기</div>
+    <div id="dl-toast" class="toast hidden"></div>
+
+    <!-- 모바일 조이스틱 -->
+    <div id="joy-base" class="joy-base"><div id="joy-knob" class="joy-knob"></div></div>
+
+    <!-- 우하단 수사 액션 버튼 -->
+    <div class="action-cluster">
+      <button id="btn-act-e" class="act-btn primary">🔎 조사 / 심문 [E]</button>
+      <button id="btn-open-nb" class="act-btn">📒 수사 수첩 [N]</button>
+      <button id="btn-open-deduce" class="act-btn danger">🚨 진범 지목 [G]</button>
+    </div>
+
+    <!-- 모달 1: 수사 수첩 -->
+    <div id="modal-notebook" class="overlay modal hidden">
+      <div class="card modal-card">
+        <div class="m-head">
+          <h3 id="nb-case-title">📒 수사 수첩</h3>
+          <button class="mini-x btn-close-modal">닫기 ✕</button>
+        </div>
+        <div class="m-scroll">
+          <div class="sec-lbl">확보한 단서 & 방탈출 암호</div>
+          <div id="nb-clues-list" class="nb-list"></div>
+          <div class="sec-lbl">용의자 4명 실시간 심박수</div>
+          <div id="nb-suspects-list" class="nb-sus-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 모달 2: 방탈출 PIN 키패드 (ROS2 / 대리석 금고) -->
+    <div id="modal-keypad" class="overlay modal hidden">
+      <div class="card modal-card sm">
+        <div class="m-head">
+          <h3 id="kp-title">🔐 비밀번호 입력</h3>
+          <button class="mini-x btn-close-modal">닫기 ✕</button>
+        </div>
+        <p id="kp-hint" class="desc"></p>
+        <input id="kp-input" class="kp-input" type="text" maxlength="6" inputmode="numeric" placeholder="4자리 PIN 입력" />
+        <div id="kp-err" class="err-txt"></div>
+        <button id="btn-kp-submit" class="btn crimson">🔓 잠금 해제</button>
+      </div>
+    </div>
+
+    <!-- 모달 3: VR 헤드셋 · ZED-M 스테레오 타임라인 리와인드! -->
+    <div id="modal-vr" class="overlay modal hidden">
+      <div class="card modal-card">
+        <div class="m-head">
+          <h3>🥽 ZED-M 타임라인 리와인드 (02:00~03:16)</h3>
+          <button class="mini-x btn-close-modal">VR 벗기 ✕</button>
+        </div>
+        <canvas id="vr-canvas" width="380" height="190"></canvas>
+        <div class="vr-ctrl">
+          <button id="btn-vr-prev" class="vbtn">◀ -2분</button>
+          <span id="vr-time-readout" class="vr-time">02:05</span>
+          <input id="vr-slider" type="range" min="0" max="76" step="1" value="5" />
+          <button id="btn-vr-next" class="vbtn">+2분 ▶</button>
+          <button id="btn-vr-play" class="vbtn play">▶ 재생</button>
+        </div>
+        <div class="vr-log">
+          <b id="vr-event-title">녹화 분석 중...</b>
+          <p id="vr-event-detail"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 모달 4: 하이브리드 AI 용의자 심문 -->
+    <div id="modal-chat" class="overlay modal hidden">
+      <div class="card modal-card">
+        <div class="m-head">
+          <div>
+            <h3 id="chat-sus-name">🗣️ 용의자 심문</h3>
+            <small id="chat-sus-trait" class="sub-sm"></small>
+          </div>
+          <div class="head-r">
+            <span id="chat-bpm" class="bpm-pill">♥ 76 BPM</span>
+            <button class="mini-x btn-close-modal">닫기 ✕</button>
+          </div>
+        </div>
+        <div id="chat-log" class="chat-log"></div>
+        <div class="q-chips">
+          <button class="q-chip" data-q="범행 시각에 어디서 뭐 하고 있었어? 알리바이 말해봐.">⏰ 알리바이</button>
+          <button class="q-chip" data-q="현장에서 나온 흉기 증거와 네 소지품에 대해 해명해!">🔪 흉기 추궁</button>
+          <button class="q-chip" data-q="동쪽 대리석 금고에서 나온 동기 서류에 네 이름이 적혀있던데?">📂 금고 동기</button>
+          <button class="q-chip" data-q="VR ZED-M 녹화 영상을 돌려봤어! 거짓말이 다 찍혔다고!">🥽 VR 들이대기</button>
+        </div>
+        <div class="chat-bar">
+          <input id="chat-input" type="text" maxlength="100" placeholder="자유롭게 직접 추궁해 보세요..." />
+          <button id="btn-chat-send" class="btn crimson sm-btn">질문</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 모달 5: 최종 추리 & 3416 데드락 해제 -->
+    <div id="modal-deduce" class="overlay modal hidden">
+      <div class="card modal-card sm">
+        <div class="m-head">
+          <h3>🚨 3416 데드락 최종 추리</h3>
+          <button class="mini-x btn-close-modal">닫기 ✕</button>
+        </div>
+        <p id="ded-strikes" class="desc"></p>
+        <div class="ded-form">
+          <label>1. 진범 지목<select id="sel-culprit"></select></label>
+          <label>2. 살해 수법<select id="sel-method"></select></label>
+          <label>3. 범행 동기<select id="sel-motive"></select></label>
+        </div>
+        <div id="ded-err" class="err-txt"></div>
+        <button id="btn-ded-submit" class="btn crimson">🔓 데드락 해제 제출</button>
+      </div>
+    </div>
+
+    <!-- 모달 6: 선택형 실시간 Gemini AI 키 설정 (브라우저 세션 전용) -->
+    <div id="modal-aikey" class="overlay modal hidden">
+      <div class="card modal-card sm">
+        <div class="m-head">
+          <h3>✨ 실시간 Gemini AI 심문 설정 (선택)</h3>
+          <button class="mini-x btn-close-modal">닫기 ✕</button>
+        </div>
+        <p class="desc">
+          키 없이도 <b>무료 내장 한국어 추궁 AI</b>로 100% 플레이 가능합니다.<br/>
+          본인 Gemini API 키를 넣으면 용의자들이 <b>실시간 생성형 AI</b>로 자유 대화합니다.<br/>
+          (키는 현재 브라우저 세션에만 임시 보관되며 서버/GitHub에 절대 저장되지 않습니다.)
+        </p>
+        <input id="inp-gemini-key" class="kp-input" type="password" placeholder="AIza... (비워두면 내장 AI 사용)" />
+        <button id="btn-save-aikey" class="btn crimson">저장</button>
+      </div>
+    </div>
+
+    <!-- 결과 오버레이 -->
+    <div id="result-overlay" class="overlay hidden">
+      <div class="card">
+        <h2 id="res-title">수사 종료</h2>
+        <p id="res-desc" class="desc"></p>
+        <div class="solo-row">
+          <button id="btn-res-new" class="btn crimson">🎲 다음 새 사건</button>
+          <button id="btn-res-lobby" class="btn ghost">🏠 로비로</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      function showBootErr(msg) {
+        var el = document.getElementById("load-sub");
+        if (el) el.textContent = "❌ " + msg;
+      }
+      window.addEventListener("error", function (e) {
+        if (!window.__DEADLOCK_BOOT_OK__) showBootErr(e.message || "스크립트 오류");
+      });
+      window.addEventListener("unhandledrejection", function (e) {
+        if (!window.__DEADLOCK_BOOT_OK__) showBootErr((e.reason && e.reason.message) || String(e.reason || "모듈 로드 실패"));
+      });
+      setTimeout(function () {
+        if (!window.__DEADLOCK_BOOT_OK__) showBootErr("모듈 응답 지연 — 새로고침해 주세요");
+      }, 15000);
+    })();
+  </script>
+  <script type="module" src="./main-deadlock.js?v=1"></script>
+</body>
+</html>
