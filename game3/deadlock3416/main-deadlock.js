@@ -9,12 +9,12 @@ import { buildZone5Bathroom } from "../suite3416/zone5-bathroom.js";
 import { computeResponsiveFov } from "../suite3416/player-controls.js";
 import { REAL_MIRRORS } from "../suite3416/mirror-reflector.js";
 
-import { createDeadlockAudio } from "./deadlock-audio.js?v=1";
-import { generateDeadlockCase, METHODS, MOTIVES } from "./deadlock-case.js?v=1";
-import { renderVrTimelineFrame } from "./deadlock-vr.js?v=1";
-import { getSavedGeminiKey, setSavedGeminiKey, interrogateSuspect } from "./deadlock-ai-chat.js?v=1";
-import { createSuspectNpc, animateSuspectNpc, createClueMarker, createCoopInvestigator } from "./deadlock-entities.js?v=1";
-import { createDeadlockMultiplayer } from "./deadlock-multiplayer.js?v=1";
+import { createDeadlockAudio } from "./deadlock-audio.js?v=2";
+import { generateDeadlockCase, METHODS, MOTIVES } from "./deadlock-case.js?v=2";
+import { renderVrTimelineFrame } from "./deadlock-vr.js?v=2";
+import { getSavedGeminiKey, setSavedGeminiKey, interrogateSuspect } from "./deadlock-ai-chat.js?v=2";
+import { createSuspectNpc, animateSuspectNpc, createClueMarker, createCoopInvestigator } from "./deadlock-entities.js?v=2";
+import { createDeadlockMultiplayer } from "./deadlock-multiplayer.js?v=2";
 
 const $ = (id) => document.getElementById(id);
 const yieldUI = (ms = 12) =>
@@ -46,12 +46,12 @@ function applyRendererThermal() {
 applyRendererThermal();
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.88;
+renderer.toneMappingExposure = 1.12;
 renderer.shadowMap.enabled = false;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x040306);
-scene.fog = new THREE.FogExp2(0x050307, 0.088);
+scene.fog = new THREE.FogExp2(0x0f0d16, 0.022);
 
 const camera = new THREE.PerspectiveCamera(
   computeResponsiveFov(window.innerWidth / window.innerHeight, false),
@@ -70,10 +70,10 @@ window.addEventListener("resize", () => {
   applyRendererThermal();
 });
 
-const hemi = new THREE.HemisphereLight(0x282436, 0x0b0810, 0.38);
+const hemi = new THREE.HemisphereLight(0xeae2f2, 0x7c7084, 1.05);
 scene.add(hemi);
 
-const flashLight = new THREE.SpotLight(0xf1f5ff, 3.8, 16.0, Math.PI * 0.30, 0.50, 1.30);
+const flashLight = new THREE.SpotLight(0xfffaf2, 5.2, 22.0, Math.PI * 0.38, 0.50, 1.05);
 const flashTarget = new THREE.Object3D();
 scene.add(flashLight, flashTarget);
 flashLight.target = flashTarget;
@@ -121,11 +121,11 @@ function applyBlackoutMood(grp) {
       if (!m) return;
       if (m.emissive && m.emissiveIntensity > 0.14) {
         const h = m.emissive.getHex();
-        if (h !== 0x4de6ff && h !== 0xdc2626 && h !== 0x38bdf8) m.emissiveIntensity = Math.min(m.emissiveIntensity * 0.16, 0.11);
+        if (h !== 0x4de6ff && h !== 0xdc2626 && h !== 0x38bdf8) m.emissiveIntensity = Math.min(m.emissiveIntensity * 0.58, 0.72);
       }
       if (m.isMeshBasicMaterial && m.color && !m.map) {
         const h = m.color.getHex();
-        if (h !== 0x4de6ff && h !== 0xff2222) m.color.multiplyScalar(0.28);
+        if (h !== 0x4de6ff && h !== 0xff2222) m.color.multiplyScalar(0.75);
       }
     });
   });
@@ -391,34 +391,64 @@ function renderMultiLobby(playersMap, hostId) {
 // =========================================================================
 // 7. 단서 · 방탈출 장치 · 용의자 근접 상호작용 (`[E]` 스마트 탐지!)
 // =========================================================================
+// ★ v2 시선 방향·조준점 일치 상호작용 탐지 (등 뒤/벽 너머 대상 절대 오선택 안 함!) ★
+function isBlockedByWallBetween(x1, z1, x2, z2) {
+  const steps = 6;
+  for (let s = 1; s < steps; s++) {
+    const t = s / steps;
+    const mx = x1 + (x2 - x1) * t;
+    const mz = z1 + (z2 - z1) * t;
+    for (let i = 0; i < colliders.length; i++) {
+      const b = colliders[i];
+      if (b.disabled) continue;
+      // 벽체(폭 또는 길이가 긴 구조물)만 시야 차단 검사
+      const w = b.maxX - b.minX, d = b.maxZ - b.minZ;
+      if (w < 1.2 && d < 1.2) continue;
+      if (mx > b.minX + 0.04 && mx < b.maxX - 0.04 && mz > b.minZ + 0.04 && mz < b.maxZ - 0.04) return true;
+    }
+  }
+  return false;
+}
+
 function findNearestInteractable() {
   if (!state.caseData || !state.playing) return null;
+  const fwdX = -Math.sin(player.yaw);
+  const fwdZ = -Math.cos(player.yaw);
   const cands = [];
-  const addC = (type, id, x, z, label, maxD = 2.15) => {
-    const d = Math.hypot(x - player.x, z - player.z);
-    if (d <= maxD) cands.push({ type, id, d, label });
+  const addC = (type, id, x, z, label, maxD = 2.65) => {
+    const dx = x - player.x;
+    const dz = z - player.z;
+    const d = Math.hypot(dx, dz);
+    if (d > maxD) return;
+    const dot = d > 0.05 ? (dx * fwdX + dz * fwdZ) / d : 1.0;
+    // 전방 시야각 안에 있을 때만 후보 채택 (등 뒤 대상은 절대 선택 안 됨!)
+    if (dot < (d < 1.05 ? 0.28 : 0.56)) return;
+    if (d > 1.0 && isBlockedByWallBetween(player.x, player.z, x, z)) return;
+    // 조준점 정중앙(dot→1)과 가까운 대상을 최우선 정렬
+    const score = d - dot * 1.45;
+    cands.push({ type, id, d, dot, score, label });
   };
 
   // 1) 미발견 3D 물증
   state.caseData.clues.forEach((cl) => {
     if (state.discovered.has(cl.id)) return;
     if (cl.lockedBySafe && !state.puzzles.safeUnlocked) return;
-    addC("clue", cl.id, cl.pos.x, cl.pos.z, `🔎 단서 조사: ${cl.title}`, 2.15);
+    addC("clue", cl.id, cl.pos.x, cl.pos.z, `🔎 단서 조사: ${cl.title}`, 2.45);
   });
 
   // 2) 방탈출 핵심 장치 4개 (ROS2 PC · VR 헤드셋 · 대리석 금고 · 3416 데드락 출입문!)
-  addC("ros", "ros", 2.95, 1.56, state.puzzles.rosUnlocked ? "💻 ROS2 터미널 로그 확인" : "💻 ROS2 터미널 잠금 해제 (PIN 필요)", 2.25);
-  addC("vr", "vr", 3.45, 1.56, state.puzzles.rosUnlocked ? "🥽 VR 헤드셋 — ZED-M 타임라인 리와인드" : "🥽 VR 헤드셋 (ROS2 해제 후 접속 가능)", 2.15);
-  addC("safe", "safe", 5.45, 1.75, state.puzzles.safeUnlocked ? "🔐 대리석 금고 (열림)" : "🔐 동쪽 대리석 하부장 금고 해제 (PIN 필요)", 2.15);
-  addC("deadlock", "deadlock", 8.10, 5.00, "🚨 3416 데드락 해제 & 최종 진범 지목", 2.45);
+  addC("ros", "ros", 2.95, 1.56, state.puzzles.rosUnlocked ? "💻 ROS2 터미널 로그 확인" : "💻 ROS2 터미널 잠금 해제 (PIN 필요)", 2.55);
+  addC("vr", "vr", 3.45, 1.56, state.puzzles.rosUnlocked ? "🥽 VR 헤드셋 — ZED-M 타임라인 리와인드" : "🥽 VR 헤드셋 (ROS2 해제 후 접속 가능)", 2.45);
+  addC("safe", "safe", 5.45, 1.75, state.puzzles.safeUnlocked ? "🔐 대리석 금고 (열림)" : "🔐 동쪽 대리석 하부장 금고 해제 (PIN 필요)", 2.45);
+  addC("deadlock", "deadlock", 8.10, 5.00, "🚨 3416 데드락 해제 & 최종 진범 지목", 2.65);
 
-  // 3) 4명의 용의자 심문
+  // 3) 4명의 용의자 심문 (정면에서 바라보는 캐릭터와 100% 일치!)
   state.caseData.suspects.forEach((sp) => {
-    addC("suspect", sp.id, sp.pos.x, sp.pos.z, `🗣️ [${sp.name}] 심문하기 (${sp.role})`, 2.25);
+    addC("suspect", sp.id, sp.pos.x, sp.pos.z, `🗣️ [${sp.name}] 심문하기 (${sp.role})`, 3.10);
   });
 
   if (!cands.length) return null;
-  cands.sort((a, b) => a.d - b.d);
+  cands.sort((a, b) => a.score - b.score);
   return cands[0];
 }
 
@@ -950,7 +980,7 @@ function animate() {
 
   // 조명 & 손전등
   const flickering = nowMs < state.flickerUntil;
-  flashLight.intensity = flickering ? (Math.sin(elapsed * 65) > 0 ? 0.5 : 3.2) : 3.8;
+  flashLight.intensity = flickering ? (Math.sin(elapsed * 65) > 0 ? 0.6 : 4.4) : 5.2;
   flashLight.position.copy(camera.position);
   const lookDir = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation);
   flashTarget.position.copy(camera.position).addScaledVector(lookDir, 6.0);

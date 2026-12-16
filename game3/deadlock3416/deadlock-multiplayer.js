@@ -1,6 +1,6 @@
 import {
   rtdb, ref, set, update, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect
-} from "./firebase-deadlock.js?v=1";
+} from "./firebase-deadlock.js?v=2";
 
 export function createDeadlockMultiplayer({
   onPlayersChanged,
