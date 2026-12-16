@@ -1,6 +1,6 @@
 import {
   rtdb, ref, set, update, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect
-} from "./firebase-paradox.js?v=2";
+} from "./firebase-paradox.js?v=3";
 
 export function createParadoxMultiplayer({
   onPlayersChanged,

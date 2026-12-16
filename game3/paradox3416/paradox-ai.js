@@ -1,4 +1,4 @@
-import { createParadoxAvatar, animateParadoxAvatar } from "./paradox-timeloop.js?v=2";
+import { createParadoxAvatar, animateParadoxAvatar } from "./paradox-timeloop.js?v=3";
 
 const AI_ROUTES = [
   [ { x: 4.45, z: 4.95 }, { x: 2.35, z: 5.55 }, { x: 2.80, z: 2.45 }, { x: 2.85, z: -2.10 }, { x: 4.40, z: 0.90 }, { x: 6.90, z: 4.95 } ],

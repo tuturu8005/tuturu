@@ -18,18 +18,18 @@ import {
   isNearCall1F
 } from "../suite3416_horror/horror-elevator.js";
 
-import { createParadoxAudio } from "./paradox-audio.js?v=2";
+import { createParadoxAudio } from "./paradox-audio.js?v=3";
 import {
   LOOP_DURATION_SEC,
   MAX_LOOPS,
   createParadoxAvatar,
   animateParadoxAvatar,
   createTimeLoopManager
-} from "./paradox-timeloop.js?v=2";
-import { HUD_PIECES, createHudSlabMesh, createHudMetaManager } from "./paradox-hud-meta.js?v=2";
-import { CCTV_CAMS, createSentinelRby1 } from "./paradox-cctv.js?v=2";
-import { createParadoxMultiplayer } from "./paradox-multiplayer.js?v=2";
-import { createSoloParadoxRival } from "./paradox-ai.js?v=2";
+} from "./paradox-timeloop.js?v=3";
+import { HUD_PIECES, createHudSlabMesh, createHudMetaManager } from "./paradox-hud-meta.js?v=3";
+import { CCTV_CAMS, createSentinelRby1 } from "./paradox-cctv.js?v=3";
+import { createParadoxMultiplayer } from "./paradox-multiplayer.js?v=3";
+import { createSoloParadoxRival } from "./paradox-ai.js?v=3";
 
 const $ = (id) => document.getElementById(id);
 const yieldUI = (ms = 12) =>
@@ -1160,20 +1160,18 @@ function updateHud() {
 
   const gEl = $("guide-strip");
   if (gEl) {
-    if (game.phase !== "PLAY") { gEl.classList.add("hidden"); return; }
+    if (game.phase !== "PLAY" || game.cctv.active) { gEl.classList.add("hidden"); return; }
     gEl.classList.remove("hidden");
-    if (game.cctv.active) {
-      gEl.textContent = "📹 카메라를 고르고 아래 해킹 버튼(정전 · 문 봉쇄 · 엘베 · RB-Y1)을 누르세요!";
-    } else if (now < game.sense.visionHijackUntil) {
-      gEl.textContent = "👁️ 시야 강탈됨! 상대 눈을 보면서 파란 [🔵 내 몸]을 움직여 피하세요!";
+    if (now < game.sense.visionHijackUntil) {
+      gEl.textContent = "👁️ 시야 강탈됨! 상대 눈으로 [🔵 내 몸]을 피해 움직이세요!";
     } else if (game.heldHud) {
       const info = HUD_PIECES[game.heldHud];
-      gEl.textContent = `✋ [${info.label}] 뜯어 들고 있음! 🎯 던지기(${info.desc})  또는  🪜 발판(밟고 점프!)`;
+      gEl.textContent = `✋ [${info.label}] 들고 있음 · 🎯 던지기(${info.desc}) / 🪜 발판`;
     } else if (game.loopNum === 1) {
-      gEl.textContent = "👆 위쪽 [⏱️타이머 / ❤️HP / 🏷️닉네임]을 눌러 뜯거나, 빛기둥 ⚡코어(+25점)를 먹으세요!";
+      gEl.textContent = "👆 상단 ⏱️/❤️/🏷️ 뜯기 · 빛기둥 ⚡코어(+25) 획득!";
     } else {
       const myC = timeLoop.getClones().filter((c) => c.isMine && c.alive).length;
-      gEl.textContent = `⏳ 과거의 나 ${myC}명 재생 중! ⚡코어(+25) · 🎯상대 명중(+30) · 💥적 잔상 분쇄(+15)`;
+      gEl.textContent = `⏳ 과거의 나 ${myC}명 재생 중 · ⚡코어+25 · 🎯명중+30 · 💥잔상+15`;
     }
   }
 }
