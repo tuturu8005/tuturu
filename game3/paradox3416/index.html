@@ -4,49 +4,65 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>패러독스 3416</title>
-  <link rel="stylesheet" href="./style.css?v=3" />
+  <link rel="stylesheet" href="./style.css?v=4" />
 </head>
 <body>
   <div id="app">
     <canvas id="paradox-canvas"></canvas>
     <div id="name-labels" aria-hidden="true"></div>
-    <div id="glitch-flash" aria-hidden="true"></div>
 
-    <!-- ★ v2 타임루프 리와인드 대형 안내 배너 ★ -->
-    <div id="rewind-banner" class="rewind-banner hidden">
-      <h2 id="rew-title">⏪ 타임 리와인드!</h2>
-      <p id="rew-sub"></p>
+    <!-- 어몽어스 역할 공개 · 시체 신고 · 추방 연출 스플래시 -->
+    <div id="drama-splash" class="drama-splash hidden">
+      <h1 id="drama-title">🚨 EMERGENCY MEETING!</h1>
+      <p id="drama-sub"></p>
     </div>
 
-    <!-- 로딩 오버레이 -->
+    <!-- 로딩 화면 -->
     <div id="loading-screen" class="overlay">
       <div class="card">
-        <div class="kicker">TIME LOOP · HUD DESTRUCTION · SENSE HIJACK · CCTV HACK</div>
+        <div class="kicker">AMONG US × 3D CHAINED ESCAPE ROOM</div>
         <h1>패러독스 3416</h1>
         <p id="load-sub" class="sub">[0%] 준비 중...</p>
         <div class="bar-wrap"><div id="load-bar"></div></div>
       </div>
     </div>
 
-    <!-- 로비 / 대기실 -->
+    <!-- 로비 (직관적 3단계 카드 + 구역/AI 선택 + 멀티/솔로!) -->
     <div id="lobby-overlay" class="overlay hidden">
       <div class="card lobby-card">
-        <div class="kicker">PARADOX 3416 · v3 · 80초 타임루프 점수 대전</div>
+        <div class="kicker">PARADOX 3416 · v4 REBOOT · 어몽어스 × 3D 방탈출</div>
         <h2>패러독스 3416</h2>
         <div class="how-grid">
-          <div class="how-box"><b>① 상단 HUD 뜯기</b><span>화면 위 ⏱️·❤️·🏷️을 눌러 무기로 뜯어내기!</span></div>
-          <div class="how-box"><b>② 던지기 / 발판</b><span>던져 맞추면 +30점+감각강탈! 깔면 점프 발판!</span></div>
-          <div class="how-box"><b>③ 20초 복제 & CCTV</b><span>20초마다 '과거의 나' 복제! 4루프 점수 1등 승리!</span></div>
+          <div class="how-box"><b>① 퓨즈→배전반</b><span>퓨즈 2개 찾아 전원 ON! 보안실 6대 CCTV 가동!</span></div>
+          <div class="how-box"><b>② 분할암호→카드키</b><span>앞·뒤 2자리 암호 모아 금고 열고 카드키 획득!</span></div>
+          <div class="how-box"><b>③ 어몽어스 심리전</b><span>미션4개→카드키 탈출 vs 임포스터 암살·벤트·사보타지!</span></div>
         </div>
 
         <div class="form-row">
           <input id="inp-nick" type="text" maxlength="12" placeholder="닉네임" />
           <input id="inp-room" type="text" maxlength="10" value="3416" placeholder="방 코드" />
         </div>
+        <div class="scope-row two-col">
+          <select id="sel-scope">
+            <option value="RANDOM">🎲 구역: 매 판 랜덤 (밀실/34F/1F)</option>
+            <option value="SUITE_ONLY">🚪 3416호 밀실 탈출</option>
+            <option value="FLOOR_34">🏃 34층 복도 · 3418 화물실</option>
+            <option value="FULL_HOTEL">🏨 호텔 전층 (34F↔엘베↔1F)</option>
+          </select>
+          <select id="sel-multi-ai">
+            <option value="AUTO">🤖 멀티AI: 자동(4인+ 0명)</option>
+            <option value="0">👥 멀티AI: 0명(순수 유저)</option>
+            <option value="2">🤖 멀티AI: 2명 보충</option>
+            <option value="4">🤖 멀티AI: 4명 풀방</option>
+          </select>
+        </div>
 
         <div class="mode-btns">
-          <button id="btn-multi-join" class="btn cyan">🌐 실시간 멀티 방 입장</button>
-          <button id="btn-solo-play" class="btn ghost">🤖 솔로 플레이 (AI 패러독스 + 과거 클론전)</button>
+          <button id="btn-multi-join" class="btn cyan">🌐 실시간 멀티 어몽어스 × 방탈출 입장</button>
+          <div class="solo-row">
+            <button id="btn-solo-crew" class="btn ghost">🕵️ 솔로 크루원 (방탈출)</button>
+            <button id="btn-solo-imp" class="btn crimson">🔪 솔로 임포스터</button>
+          </div>
         </div>
 
         <div id="multi-lobby-panel" class="mp-panel hidden">
@@ -56,45 +72,26 @@
           </div>
           <div id="multi-player-list" class="mp-list"></div>
           <div id="multi-wait-note" class="mp-note">대기 중...</div>
-          <button id="btn-multi-start" class="btn cyan hidden">⏳ 패러독스 시작</button>
+          <button id="btn-multi-newcase" class="btn cyan hidden">🚀 패러독스 방탈출 시작</button>
         </div>
 
         <div class="lobby-foot">
           <a href="../index.html" class="back-link">← 메뉴로</a>
-          <span>WASD · Space 점프 · 1/2/3(또는 상단 터치) HUD 뜯기 · V 던지기 · B 발판 · H 관제실 · E 문/엘베</span>
+          <span>WASD · E 조작/미션/CCTV · R 시체신고 · P 집결핑 · N 목표 · K 암살 · V 벤트 · X 사보타지</span>
         </div>
       </div>
     </div>
 
-    <!-- 라운드 종료 오버레이 -->
-    <div id="result-overlay" class="overlay hidden">
-      <div class="card">
-        <h2 id="res-title">패러독스 종료</h2>
-        <p id="res-desc" class="desc"></p>
-        <div class="solo-row">
-          <button id="btn-res-retry" class="btn cyan">🔄 다시 시작</button>
-          <button id="btn-res-lobby" class="btn ghost">🏠 대기실로</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- ★ 상단 뜯을 수 있는(Grabbable!) 인터랙티브 HUD ★ -->
+    <!-- 상단 HUD -->
     <header id="hud-top">
       <div class="hud-left">
         <button id="btn-open-menu" class="pill" title="메뉴">☰</button>
-        <button id="btn-open-help" class="pill" title="게임 방법">?</button>
-        <div class="hud-chip-group">
-          <button id="hud-nick" class="rip-chip nick" title="클릭해서 닉네임 HUD 뜯기! [3]">🏷️ 요원</button>
-          <button id="hud-hp" class="rip-chip hp" title="클릭해서 HP바 HUD 뜯기! [2]">❤️ HP 100</button>
+        <span id="hud-role-badge" class="role-pill crew">🕵️ 크루원</span>
+        <div class="case-box">
+          <strong id="hud-scope">3416 밀실</strong>
+          <div id="hud-progress" class="case-meta">[34F] 암호:____ · 미션 0/4</div>
         </div>
       </div>
-
-      <div class="hud-center">
-        <span id="hud-loop" class="loop-pill">LOOP 1/4</span>
-        <button id="hud-timer" class="rip-chip timer" title="클릭해서 타이머 HUD 뜯기! [1]">⏱️ 20s</button>
-        <span id="hud-score" class="score-pill">0점</span>
-      </div>
-
       <div class="hud-right">
         <span id="hud-ping" class="ping-pill">SOLO</span>
         <button id="btn-thermal" class="pill wide-pill">❄️절전</button>
@@ -102,75 +99,145 @@
       </div>
     </header>
 
-    <!-- ★ v2 20초 루프 게이지 + 실시간 점수 레이스 ★ -->
-    <div id="loop-bar-wrap" class="loop-bar-wrap">
-      <div id="loop-bar-fill" class="loop-bar-fill"></div>
-      <span id="score-race" class="score-race">나 0점 vs 상대 0점</span>
+    <!-- 연쇄 4단계 방탈출 진행도 바 -->
+    <div id="task-bar-wrap" class="task-bar-wrap">
+      <div id="task-bar-fill" class="task-bar-fill"></div>
+      <span id="task-bar-text" class="task-bar-text">방탈출 0% (0/9) · 퓨즈 0/2</span>
     </div>
 
-    <!-- 감각 강탈 / 호텔 해킹 경보 배너 -->
-    <div id="sense-banner" class="sense-banner hidden"></div>
+    <!-- 사보타지 경보 배너 -->
+    <div id="sabotage-banner" class="sabotage-banner hidden">☢️ 사보타지 경보!</div>
 
-    <!-- 실시간 공용 엘리베이터 상태 바 -->
-    <div id="elev-status-bar" class="elev-status-bar">
-      <span id="elev-status-text">🛗 엘베 34F</span>
+    <!-- FULL_HOTEL 실시간 공용 엘베 바 -->
+    <div id="elev-status-bar" class="elev-status-bar hidden">
+      <span id="elev-status-text">🛗 공용 엘베 34F</span>
       <div id="elev-cabin-controls" class="elev-cab-btns hidden">
         <button id="btn-elev-go" class="ebtn go">▼ 1F</button>
-        <button id="btn-elev-close" class="ebtn close">▶|◀ 닫기</button>
+        <button id="btn-elev-close" class="ebtn">▶|◀ 닫기</button>
       </div>
     </div>
 
-    <!-- ★ 호텔 관제실 CCTV 원격 해킹 오버레이 ★ -->
+    <!-- ★ 어몽어스 보안실 6대 라이브 CCTV 오버레이 ★ -->
     <div id="cctv-overlay" class="cctv-overlay hidden">
       <div class="cctv-top">
-        <span class="rec-dot">● REC</span>
+        <span class="rec-dot">● LIVE SEC</span>
         <span id="cctv-cam-name">CAM-01 · 3416호 메인룸</span>
-        <button id="btn-cctv-exit" class="cbtn exit">✕ 관제 종료 [H]</button>
+        <button id="btn-cctv-exit" class="cbtn exit">✕ 감시 종료 [H]</button>
       </div>
       <div class="cctv-bottom">
         <div id="cctv-cam-row" class="cam-row"></div>
-        <div class="hack-row">
-          <button id="btn-hack-blackout" class="hbtn">💡 전체 정전</button>
-          <button id="btn-hack-lockdown" class="hbtn">🚪 문 봉쇄</button>
-          <button id="btn-hack-elev" class="hbtn">🛗 엘베 강제이동</button>
-          <button id="btn-hack-rby1" class="hbtn danger">🤖 RB-Y1 투입</button>
-        </div>
       </div>
     </div>
 
     <div id="crosshair">+</div>
-    <div id="paradox-toast" class="toast hidden"></div>
-
-    <!-- ★ v2 하단 1줄 실시간 상황 가이드 ★ -->
-    <div id="guide-strip" class="guide-strip hidden">👆 위쪽 HUD를 눌러 뜯어보세요!</div>
-
-    <!-- 10초 규칙 도움말 모달 -->
-    <div id="modal-help" class="overlay hidden">
-      <div class="card">
-        <div class="kicker">10초 핵심 가이드</div>
-        <h2>패러독스 3416 하는 법</h2>
-        <div class="help-list">
-          <div><b>🏆 승리 목표:</b> 20초 × 4루프(총 80초) 동안 점수를 더 많이 모으세요!</div>
-          <div><b>⚡ 점수 획득:</b> 파란 빛기둥 코어 <b>+25점</b> · 상대 맞추기 <b>+30점</b> · 상대 과거 잔상 맞추기 <b>+15점</b></div>
-          <div><b>💥 HUD 뜯기:</b> 상단 <b>⏱️ 타이머 / ❤️ HP / 🏷️ 닉네임</b>을 직접 누르면(또는 1·2·3) 손에 뜯어 듭니다.</div>
-          <div><b>🎯 던지기(V) vs 🪜 발판(B):</b> 던지면 상대 <b>시야 강탈 / 조작 역전 / 암전</b>! 발판은 허공에 깔아 밟고 점프!</div>
-          <div><b>⏳ 타임루프:</b> 20초마다 리와인드되며 <b>직전 루프의 내 행동 그대로 '과거의 나' 클론</b>이 생성됩니다!</div>
-          <div><b>📹 관제실(H):</b> 6대 호텔 CCTV를 보며 <b>정전 · 문 봉쇄 · 엘베 · RB-Y1 투입</b>으로 방해!</div>
-        </div>
-        <button id="btn-close-help" class="btn cyan" style="width:100%;margin-top:12px">이해했어! 계속하기</button>
-      </div>
-    </div>
+    <div id="interact-prompt" class="prompt-pill hidden">[E] 상호작용</div>
+    <div id="px-toast" class="toast hidden"></div>
 
     <!-- 모바일 조이스틱 -->
     <div id="joy-base" class="joy-base"><div id="joy-knob" class="joy-knob"></div></div>
 
-    <!-- 우하단 풀 동시 입력 액션 버튼 -->
+    <!-- 우하단 풀 동시 입력 액션 버튼 (겹침 0%!) -->
     <div class="action-cluster">
-      <button id="btn-jump" class="act-btn jump">⬆️ 점프</button>
-      <button id="btn-door-toggle" class="act-btn">🚪 문/엘베 [E]</button>
-      <button id="btn-hud-throw" class="act-btn throw">🎯 HUD 던지기 [V]</button>
-      <button id="btn-hud-place" class="act-btn place">🪜 HUD 발판 [B]</button>
-      <button id="btn-cctv-toggle" class="act-btn cctv">📹 관제실 [H]</button>
+      <div id="impostor-actions" class="imp-acts hidden">
+        <button id="btn-imp-kill" class="act-btn kill">🔪 암살 [K]</button>
+        <button id="btn-imp-vent" class="act-btn vent">🕳️ 벤트 [V]</button>
+        <button id="btn-imp-sab" class="act-btn sab">⚡ 사보타지 [X]</button>
+      </div>
+      <button id="btn-report" class="act-btn report">📢 신고 [R]</button>
+      <button id="btn-act-e" class="act-btn primary">🔧 조작/미션 [E]</button>
+      <button id="btn-coop-ping" class="act-btn ping-btn">📣 집결 핑 [P]</button>
+      <button id="btn-open-cl" class="act-btn">📋 방탈출목표 [N]</button>
+    </div>
+
+    <!-- 모달 1: 방탈출 4단계 체크리스트 -->
+    <div id="modal-checklist" class="overlay modal hidden">
+      <div class="card modal-card">
+        <div class="m-head">
+          <h3 id="cl-title">📋 방탈출 4단계 목표</h3>
+          <button class="mini-x btn-close-modal">닫기 ✕</button>
+        </div>
+        <div id="cl-steps" class="nb-list"></div>
+      </div>
+    </div>
+
+    <!-- 모달 2: 6종 인터랙티브 미니게임 (배선/시퀀스/3x3패턴/스캔/주파수/카드키 스와이프!) -->
+    <div id="modal-task" class="overlay modal hidden">
+      <div class="card modal-card sm">
+        <div class="m-head">
+          <h3 id="task-modal-title">🔧 보안 장치</h3>
+          <button class="mini-x btn-close-modal">닫기 ✕</button>
+        </div>
+        <div id="task-modal-body"></div>
+      </div>
+    </div>
+
+    <!-- 모달 3: 임포스터 사보타지 4종 (정전 · 멜트다운 · 문봉쇄 · 패러독스 조작반전!) -->
+    <div id="modal-sabotage" class="overlay modal hidden">
+      <div class="card modal-card sm">
+        <div class="m-head">
+          <h3>⚡ 임포스터 사보타지 4종</h3>
+          <button class="mini-x btn-close-modal">닫기 ✕</button>
+        </div>
+        <p class="desc">크루원의 방탈출을 방해하고 완벽한 암살 각을 만드세요!</p>
+        <div class="mode-btns">
+          <button id="btn-sab-lights" class="btn ghost">💡 정전 사보타지 (크루원 시야 암흑 · 나는 야간투시)</button>
+          <button id="btn-sab-meltdown" class="btn crimson">☢️ 보안 코어 멜트다운 (35초 미복구 시 즉시 승리!)</button>
+          <button id="btn-sab-invert" class="btn cyan">🔀 패러독스 조작 반전 (8초간 크루원 상하좌우 반전!)</button>
+          <button id="btn-sab-doors" class="btn ghost">🚪 전 구역 문 10초 긴급 봉쇄</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 모달 4: 어몽어스 긴급 회의 · 빠른 채팅 칩 · 실시간 추방 투표! -->
+    <div id="modal-meeting" class="overlay modal hidden">
+      <div class="card modal-card meet-card">
+        <div class="m-head">
+          <div>
+            <h3 id="meet-title">🚨 긴급 회의</h3>
+            <small id="meet-sub" class="sub-sm"></small>
+          </div>
+          <span id="meet-timer" class="bpm-pill hot">⏱️ 45s</span>
+        </div>
+        <div id="meet-vote-list" class="vote-list"></div>
+        <button id="btn-vote-skip" class="btn ghost" style="padding:8px">⏭️ 투표 스킵</button>
+        <div id="meet-chat-log" class="chat-log" style="height:118px"></div>
+        <div class="q-chips">
+          <button class="q-chip m-qchip" data-q="나 보안실 CCTV로 수상한 거 봤어!">📹 CCTV 목격!</button>
+          <button class="q-chip m-qchip" data-q="방금 벤트 뚜껑 닫히는 소리 들었어!">🕳️ 벤트 소리!</button>
+          <button class="q-chip m-qchip" data-q="나 퓨즈/암호 찾는 중이었어!">🔋 퓨즈·암호중</button>
+          <button class="q-chip m-qchip" data-q="증거 부족, 이번엔 스킵하자">⏭️ 스킵하자</button>
+        </div>
+        <div class="chat-bar">
+          <input id="meet-chat-inp" type="text" maxlength="90" placeholder="회의 채팅 발언..." />
+          <button id="btn-meet-send" class="btn cyan sm-btn">발언</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 모달 5: 동쪽 대리석 금고 4자리 PIN 키패드 -->
+    <div id="modal-keypad" class="overlay modal hidden">
+      <div class="card modal-card sm">
+        <div class="m-head">
+          <h3>🔐 동쪽 대리석 금고 비밀번호</h3>
+          <button class="mini-x btn-close-modal">닫기 ✕</button>
+        </div>
+        <p id="kp-hint" class="desc"></p>
+        <input id="kp-input" class="kp-input" type="text" maxlength="6" inputmode="numeric" placeholder="앞2자리 + 뒤2자리 입력" />
+        <div id="kp-err" class="err-txt"></div>
+        <button id="btn-kp-submit" class="btn cyan">🔓 금고 열기</button>
+      </div>
+    </div>
+
+    <!-- 결과 오버레이 -->
+    <div id="result-overlay" class="overlay hidden">
+      <div class="card">
+        <h2 id="res-title">게임 종료</h2>
+        <p id="res-desc" class="desc"></p>
+        <div class="solo-row">
+          <button id="btn-res-new" class="btn cyan">🎲 다음 올랜덤 판</button>
+          <button id="btn-res-lobby" class="btn ghost">🏠 로비로</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -191,6 +258,6 @@
       }, 15000);
     })();
   </script>
-  <script type="module" src="./main-paradox.js?v=3"></script>
+  <script type="module" src="./main-paradox.js?v=4"></script>
 </body>
 </html>

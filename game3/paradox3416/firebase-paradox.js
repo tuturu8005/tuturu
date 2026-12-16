@@ -26,13 +26,5 @@ const app = initializeApp(firebaseConfig);
 export const rtdb = getDatabase(app);
 
 export {
-  ref,
-  set,
-  update,
-  remove,
-  onValue,
-  onChildAdded,
-  onChildChanged,
-  onChildRemoved,
-  onDisconnect
+  ref, set, update, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect
 };
