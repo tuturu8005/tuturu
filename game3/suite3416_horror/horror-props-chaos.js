@@ -1,5 +1,5 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
-import { PROP_CATALOG, createPropModel } from "./horror-entities.js?v=9";
+import { PROP_CATALOG, createPropModel } from "./horror-entities.js?v=10";
 
 function mulberry32(seed) {
   let a = (seed >>> 0) || 1337;

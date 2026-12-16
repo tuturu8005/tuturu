@@ -202,5 +202,53 @@ export function createHorrorAudio() {
     if (droneGain && ctx) droneGain.gain.setValueAtTime(muted ? 0 : 0.042, ctx.currentTime);
   }
 
-  return { play, startAmbientDrone, updateProximityHeartbeat, setMuted, isMuted: () => muted };
+
+  // ★ v10 숨은 사람 미세 소리 힌트 (눈에 보이는 파동 0% — 순수 좌/우 스테레오 패닝 + 거리별 음량/먹먹함으로만 슬쩍 암시!) ★
+  function playSpatialHiderHint(pan = 0, distMeters = 10) {
+    const c = ensure();
+    if (!c) return;
+    const t = c.currentTime;
+    const clampedDist = Math.max(1.2, Math.min(22, Number(distMeters) || 10));
+    const atten = Math.pow(Math.max(0.08, 1 - clampedDist / 23), 1.45);
+    const vol = 0.02 + atten * 0.14;
+    const cutoff = 420 + atten * 2400;
+
+    try {
+      const lp = c.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(cutoff, t);
+
+      const masterG = c.createGain();
+      masterG.gain.setValueAtTime(vol, t);
+
+      if (typeof c.createStereoPanner === "function") {
+        const panner = c.createStereoPanner();
+        panner.pan.setValueAtTime(Math.max(-0.92, Math.min(0.92, pan)), t);
+        masterG.connect(panner);
+        panner.connect(c.destination);
+      } else {
+        masterG.connect(c.destination);
+      }
+      lp.connect(masterG);
+
+      // 짧고 은은한 2음 소리 힌트 (시각 파동 전혀 없이 귀로만 방향/거리 추론!)
+      [0, 0.16].forEach((off, idx) => {
+        const o = c.createOscillator();
+        const g = c.createGain();
+        o.type = "sine";
+        const f0 = idx === 0 ? 780 : 620;
+        o.frequency.setValueAtTime(f0, t + off);
+        o.frequency.exponentialRampToValueAtTime(f0 * 0.84, t + off + 0.14);
+        g.gain.setValueAtTime(0.001, t + off);
+        g.gain.linearRampToValueAtTime(0.9, t + off + 0.025);
+        g.gain.exponentialRampToValueAtTime(0.001, t + off + 0.15);
+        o.connect(g);
+        g.connect(lp);
+        o.start(t + off);
+        o.stop(t + off + 0.17);
+      });
+    } catch (_) {}
+  }
+
+  return { play, playSpatialHiderHint, startAmbientDrone, updateProximityHeartbeat, setMuted, isMuted: () => muted };
 }

@@ -1,6 +1,6 @@
 import {
   rtdb, ref, set, update, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect
-} from "./firebase-horror.js?v=9";
+} from "./firebase-horror.js?v=10";
 
 export function createHorrorMultiplayer({
   onPlayersChanged,

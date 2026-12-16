@@ -1,6 +1,6 @@
-import { createHorrorRby1Model, animateHorrorRby1 } from "./horror-entities.js?v=9";
-import { createPaintableChameleon, animateChameleonPose } from "./horror-paint.js?v=9";
-import { CABIN_34F, CABIN_1F, isInsideCabin34, isInsideCabin1F } from "./horror-elevator.js?v=9";
+import { createHorrorRby1Model, animateHorrorRby1 } from "./horror-entities.js?v=10";
+import { createPaintableChameleon, animateChameleonPose } from "./horror-paint.js?v=10";
+import { CABIN_34F, CABIN_1F, isInsideCabin34, isInsideCabin1F } from "./horror-elevator.js?v=10";
 
 const NAV_34F = [
   /* 0  */ { x: 4.55, z: 4.95, nbrs: [1, 2, 5] },

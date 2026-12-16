@@ -11,13 +11,13 @@ import { buildZone7Lobby } from "../suite3416/zone7-lobby.js";
 import { computeResponsiveFov } from "../suite3416/player-controls.js";
 import { REAL_MIRRORS } from "../suite3416/mirror-reflector.js";
 
-import { createHorrorAudio } from "./horror-audio.js?v=9";
+import { createHorrorAudio } from "./horror-audio.js?v=10";
 import {
   createHorrorRby1Model,
   animateHorrorRby1,
   createSeekerFirstPersonArm,
   animateSeekerFirstPersonArm
-} from "./horror-entities.js?v=9";
+} from "./horror-entities.js?v=10";
 import {
   PAINT_SWATCHES,
   POSE_LIST,
@@ -25,17 +25,17 @@ import {
   createPaintableChameleon,
   animateChameleonPose,
   sampleWorldColorAtCrosshair
-} from "./horror-paint.js?v=9";
-import { createChaosPropManager } from "./horror-props-chaos.js?v=9";
+} from "./horror-paint.js?v=10";
+import { createChaosPropManager } from "./horror-props-chaos.js?v=10";
 import {
   createSharedElevatorController,
   isInsideCabin34,
   isInsideCabin1F,
   isNearCall34,
   isNearCall1F
-} from "./horror-elevator.js?v=9";
-import { createAiSeeker, createSoloAiHiders, HIDER_SPAWNS } from "./horror-ai.js?v=9";
-import { createHorrorMultiplayer } from "./horror-multiplayer.js?v=9";
+} from "./horror-elevator.js?v=10";
+import { createAiSeeker, createSoloAiHiders, HIDER_SPAWNS } from "./horror-ai.js?v=10";
+import { createHorrorMultiplayer } from "./horror-multiplayer.js?v=10";
 
 const $ = (id) => document.getElementById(id);
 const yieldUI = (ms = 12) =>
@@ -536,16 +536,15 @@ function clearRemoteMeshes() {
 const aiSeeker = createAiSeeker(scene);
 const aiHiders = createSoloAiHiders(scene);
 
-const pingWaves = [];
-function spawnPingWave(x, z, color = 0x38bdf8) {
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.18, 0.28, 24),
-    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.88, side: THREE.DoubleSide })
-  );
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.set(x, 0.12, z);
-  scene.add(ring);
-  pingWaves.push({ mesh: ring, t: 0 });
+// ★ v10 숨은 사람 위치 기준 좌/우 스테레오 패닝 계산 (눈에 보이는 파동 0% — 오직 입체 소리로만 슬쩍 힌트!) ★
+function computeStereoPanTo(srcX, srcZ) {
+  const dx = srcX - camera.position.x;
+  const dz = srcZ - camera.position.z;
+  const d = Math.hypot(dx, dz);
+  if (d < 0.2) return 0;
+  const rightX = Math.cos(camera.rotation.y);
+  const rightZ = -Math.sin(camera.rotation.y);
+  return Math.max(-0.92, Math.min(0.92, (dx * rightX + dz * rightZ) / d));
 }
 
 // ★ v5 술래 넓은 파동 범위 3D 시각화 (확산되는 반투명 3D 돔 + 바닥 경계 파동 링 — 숨은 사람 윤곽 노출 0%!) ★
@@ -850,13 +849,13 @@ const mp = createHorrorMultiplayer({
   },
   onPingReceived(ev) {
     if (game.phase !== "HUNT") return;
-    const refX = player.x;
+    const refX = camera.position.x;
     if ((refX > 80) !== ((ev.x || 0) > 80)) return;
-    const d = Math.hypot((ev.x || 0) - player.x, (ev.z || 0) - player.z);
-    if (d <= 16.5) {
-      spawnPingWave(ev.x, ev.z, 0xff3b3b);
-      audio.play("ping");
-      if (game.myRole === "seeker") showToast(`📡 근처 전자음 핑 감지! (약 ${Math.round(d)}m)`, 2000);
+    const d = Math.hypot((ev.x || 0) - camera.position.x, (ev.z || 0) - camera.position.z);
+    // ★ v10 눈에 보이는 파동/거리숫자 완전 제거 — 순수 좌우 입체 소리로만 슬쩍 들림! ★
+    if (d <= 21.0) {
+      const pan = computeStereoPanTo(ev.x || 0, ev.z || 0);
+      audio.playSpatialHiderHint(pan, d);
     }
   },
   onPingMs(ms) {
@@ -1280,11 +1279,11 @@ function doSeekerScan() {
 
 function doHiderPing(manual = false) {
   if (game.myRole !== "hider" || !game.alive) return;
-  audio.play("ping");
-  spawnPingWave(player.x, player.z, 0x38bdf8);
+  // ★ v10 시각 파동 완전 제거 — 소리만 슬쩍 새어 나감! ★
+  audio.playSpatialHiderHint(0, 4.5);
   if (game.mode === "solo_hider") aiSeeker.alertPing(player.x, player.z);
   else if (game.mode === "multi") mp.sendEvent({ type: "ping", x: player.x, z: player.z });
-  showToast(manual ? "📡 도발 핑 발신!" : "⚠️ 미세한 전자음 핑이 새어 나갔습니다...", 1900);
+  showToast(manual ? "🔊 도발 소리를 냈습니다!" : "🔊 미세한 소리가 새어 나갔습니다...", 1700);
 }
 
 function handleInteractAction() {
@@ -1926,6 +1925,7 @@ function animate() {
           game.phaseEndsAt = Date.now() + HUNT_DURATION_MS;
           aiHiders.syncVisibility(player.x > 80, false); // 숨은 카멜레온들 등장!
           audio.play("spot");
+          game.nextAutoPingAt = nowMs + 18000;
           showToast("🚨 5분 사냥 개시! 기억해 둔 방에서 숨은 카멜레온 5명을 찾으세요!", 4500);
         } else if (game.phase === "HUNT") {
           game.phase = "END";
@@ -1955,6 +1955,17 @@ function animate() {
     if (game.phase === "HUNT" && game.myRole === "hider" && game.alive && nowMs >= game.nextAutoPingAt && game.nextAutoPingAt > 0) {
       game.nextAutoPingAt = nowMs + 38000;
       doHiderPing(false);
+    }
+    // ★ v10 솔로 술래 모드에서도 숨은 AI가 26초마다 시각 파동 없이 순수 입체 소리만 슬쩍 흘림! ★
+    if (game.mode === "solo_seeker" && game.phase === "HUNT" && nowMs >= game.nextAutoPingAt && game.nextAutoPingAt > 0) {
+      game.nextAutoPingAt = nowMs + 26000;
+      const myFl = player.x > 80 ? 1 : 34;
+      const cands = aiHiders.bots.filter((b) => b.alive && b.floor === myFl);
+      if (cands.length > 0) {
+        const pickB = cands[Math.floor(Math.random() * cands.length)];
+        const d = Math.hypot(pickB.x - camera.position.x, pickB.z - camera.position.z);
+        if (d <= 22.0) audio.playSpatialHiderHint(computeStereoPanTo(pickB.x, pickB.z), d);
+      }
     }
   } else {
     $("hud-timer").textContent = "대기실";
@@ -2293,16 +2304,7 @@ function animate() {
     vig.style.opacity = "0";
   }
 
-  for (let i = pingWaves.length - 1; i >= 0; i--) {
-    const pw = pingWaves[i];
-    pw.t += dt * 1.4;
-    pw.mesh.scale.setScalar(1 + pw.t * 8.5);
-    pw.mesh.material.opacity = Math.max(0, 0.88 * (1 - pw.t));
-    if (pw.t >= 1) {
-      scene.remove(pw.mesh); pw.mesh.geometry.dispose(); pw.mesh.material.dispose();
-      pingWaves.splice(i, 1);
-    }
-  }
+  // ★ v10 숨은 사람 시각 파동(pingWaves) 완전 제거 — 순수 입체 소리로만 힌트! ★
 
   // ★ v5 술래 넓은 파동 범위 3D 돔 + 바닥 링 애니메이션 ★
   for (let i = sonarPulses.length - 1; i >= 0; i--) {
