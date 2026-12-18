@@ -40,15 +40,6 @@ const GAMES = [
     theme: 'bout-theme',
     path: './game4/',
     active: true
-  },
-  {
-    id: 'game5',
-    title: '다크폴',
-    desc: '',
-    badge: 'SOON',
-    theme: 'darkfall-theme',
-    path: './game5/',
-    active: false
   }
 ];
 
