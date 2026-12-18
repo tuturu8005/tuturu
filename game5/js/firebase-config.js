@@ -8,13 +8,13 @@
   // 기존 game1/game2가 사용하는 Firebase 프로젝트 설정을 그대로 붙여넣으면
   // game5 전용 경로('game5/rooms')로 자동 격리되어 온라인 멀티가 즉시 동작합니다.
   const DEFAULT_CONFIG = {
-    apiKey: 'AIzaSyDKJKRZqFVxFUdyPN2cQYi4Y1TdjIC0rL4',
-    authDomain: 'fisherman-8005.firebaseapp.com',
-    databaseURL: 'https://fisherman-8005-default-rtdb.asia-southeast1.firebasedatabase.app',
-    projectId: 'fisherman-8005',
-    storageBucket: 'fisherman-8005.firebasestorage.app',
-    messagingSenderId: '887736941850',
-    appId: '1:887736941850:web:4c22f8f74e6f2a47f540a3'
+    apiKey: 'AIzaSyCygQMUcbA2dp31Y8CbdsbP-niTX55zHs0',
+    authDomain: 'game5-coop-delivery.firebaseapp.com',
+    databaseURL: 'https://game5-coop-delivery-default-rtdb.asia-southeast1.firebasedatabase.app',
+    projectId: 'game5-coop-delivery',
+    storageBucket: 'game5-coop-delivery.firebasestorage.app',
+    messagingSenderId: '46819232124',
+    appId: '1:46819232124:web:975f84f626b65a7c847cf9'
   };
 
   function sanitizeConfig(raw) {
