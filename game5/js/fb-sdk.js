@@ -55,8 +55,49 @@
     return Date.now() + serverOffsetMs;
   }
 
+  function registerPresenceDisconnect(sdk, dbRef, basePath, uid, slotIdx) {
+    if (!sdk || !dbRef || !basePath || !uid) return Promise.resolve();
+    const db = sdk.db;
+    const tasks = [
+      db.onDisconnect(db.ref(dbRef, basePath + '/players/' + uid)).remove(),
+      db.onDisconnect(db.ref(dbRef, basePath + '/inputs/' + uid)).remove()
+    ];
+    if (slotIdx >= 0) {
+      tasks.push(db.onDisconnect(db.ref(dbRef, basePath + '/slots/' + slotIdx)).remove());
+    }
+    return Promise.all(tasks).catch(function () {});
+  }
+
+  function cancelPresenceDisconnect(sdk, dbRef, basePath, uid, slotIdx) {
+    if (!sdk || !dbRef || !basePath || !uid) return;
+    const db = sdk.db;
+    db.onDisconnect(db.ref(dbRef, basePath + '/players/' + uid)).cancel().catch(function () {});
+    db.onDisconnect(db.ref(dbRef, basePath + '/inputs/' + uid)).cancel().catch(function () {});
+    if (slotIdx >= 0) {
+      db.onDisconnect(db.ref(dbRef, basePath + '/slots/' + slotIdx)).cancel().catch(function () {});
+    }
+  }
+
+  function watchConnected(sdk, dbRef, onReconnectState) {
+    if (!sdk || !dbRef) return function () {};
+    let wasDisconnected = false;
+    return sdk.db.onValue(sdk.db.ref(dbRef, '.info/connected'), function (snap) {
+      const connected = Boolean(snap.val());
+      if (!connected) {
+        wasDisconnected = true;
+        return;
+      }
+      const isReconnect = wasDisconnected;
+      wasDisconnected = false;
+      if (onReconnectState) onReconnectState(isReconnect);
+    });
+  }
+
   global.CoopFbSdk = {
     ensureAuth: ensureAuth,
-    serverNow: serverNow
+    serverNow: serverNow,
+    registerPresenceDisconnect: registerPresenceDisconnect,
+    cancelPresenceDisconnect: cancelPresenceDisconnect,
+    watchConnected: watchConnected
   };
 })(window);

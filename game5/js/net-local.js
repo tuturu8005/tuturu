@@ -10,6 +10,18 @@
     return out;
   }
 
+  function findFreeSlot(playersMap) {
+    const used = {};
+    Object.keys(playersMap || {}).forEach(function (k) {
+      const p = playersMap[k];
+      if (p && typeof p.slot === 'number') used[p.slot] = true;
+    });
+    for (let s = 0; s < MAX_PLAYERS; s++) {
+      if (!used[s]) return s;
+    }
+    return -1;
+  }
+
   function createLocalDriver(handlers) {
     const uid = 'local_' + Math.random().toString(36).slice(2, 10);
     let roomCode = '';
@@ -17,6 +29,7 @@
     let room = null;
     let ch = null;
     let lastStateWrite = 0;
+    let pendingJoin = null;
 
     function playersList(r) {
       const pMap = r.players || {};
@@ -32,6 +45,13 @@
       });
     }
 
+    function clearPendingJoin() {
+      if (pendingJoin) {
+        clearTimeout(pendingJoin.timer);
+        pendingJoin = null;
+      }
+    }
+
     function broadcast() {
       if (!room) return;
       if (handlers.onSnapshot) handlers.onSnapshot(room, playersList(room), isHost);
@@ -40,14 +60,15 @@
 
     function ensureBus() {
       if (ch || typeof BroadcastChannel === 'undefined') return;
-      ch = new BroadcastChannel('game5_coop_delivery_local_v3');
+      ch = new BroadcastChannel('game5_coop_delivery_local_v4');
       ch.onmessage = function (ev) {
         const msg = ev.data || {};
         if (msg.roomCode !== roomCode) return;
         if (isHost && room) {
           if (msg.type === 'join_req') {
-            if (room.meta.status !== 'waiting' || Object.keys(room.players).length >= MAX_PLAYERS) return;
-            const slot = Object.keys(room.players).length;
+            if (room.meta.status !== 'waiting') return;
+            const slot = findFreeSlot(room.players);
+            if (slot < 0) return;
             msg.player.slot = slot;
             msg.player.side = slot % 2 === 1 ? 'R' : 'L';
             room.players[msg.player.id] = msg.player;
@@ -65,8 +86,15 @@
           room = msg.room;
           if (!room || !room.meta) return;
           const pList = playersList(room);
+          if (pendingJoin && room.players && room.players[uid]) {
+            const done = pendingJoin;
+            clearPendingJoin();
+            done.resolve({ code: roomCode, uid: uid, transport: 'local' });
+          }
           if (!room.players[room.meta.hostId] && pList.length > 0) {
-            const first = pList.slice().sort(function (a, b) { return a.joinedAt - b.joinedAt; })[0];
+            const first = pList.slice().sort(function (a, b) {
+              return (a.joinedAt - b.joinedAt) || (a.id < b.id ? -1 : 1);
+            })[0];
             if (first.id === uid) {
               isHost = true;
               room.meta.hostId = uid;
@@ -111,26 +139,15 @@
       roomCode = code;
       isHost = false;
       ensureBus();
-      const player = { id: uid, name: profile.name, avatar: profile.avatar, side: 'R', slot: 1, joinedAt: Date.now() };
+      const player = { id: uid, name: profile.name, avatar: profile.avatar, side: 'R', slot: -1, joinedAt: Date.now() };
       return new Promise(function (resolve, reject) {
-        let settled = false;
         const timer = setTimeout(function () {
-          if (!settled) {
-            settled = true;
-            leaveRoom();
-            reject(new Error('로컬 방을 찾지 못했습니다. (다른 탭에서 방 생성 또는 Firebase 설정)'));
-          }
+          if (!pendingJoin) return;
+          clearPendingJoin();
+          leaveRoom();
+          reject(new Error('로컬 방을 찾지 못했습니다. (다른 탭에서 방 생성 또는 Firebase 설정)'));
         }, 1600);
-        const prev = handlers.onSnapshot;
-        handlers.onSnapshot = function (r, pl, h) {
-          if (!settled) {
-            settled = true;
-            clearTimeout(timer);
-            handlers.onSnapshot = prev;
-            resolve({ code: code, uid: uid, transport: 'local' });
-          }
-          if (prev) prev(r, pl, h);
-        };
+        pendingJoin = { timer: timer, resolve: resolve, reject: reject };
         if (ch) ch.postMessage({ type: 'join_req', roomCode: code, player: player });
       });
     }
@@ -175,6 +192,7 @@
     }
 
     function leaveRoom() {
+      clearPendingJoin();
       if (roomCode && ch) {
         if (isHost && room) {
           delete room.players[uid];

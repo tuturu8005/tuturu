@@ -13,6 +13,9 @@
 .modal-card {
   width: 100%;
   max-width: 348px;
+  max-height: 92dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: #FFFDF7;
   border: 3.5px solid #2B2D42;
   border-radius: 22px;

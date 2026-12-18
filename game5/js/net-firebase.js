@@ -14,8 +14,10 @@
     let uid = '';
     let roomCode = '';
     let mySlot = -1;
+    let myProfile = null;
     let isHost = false;
     let unsubRoom = null;
+    let unsubConn = null;
     let sdkRef = null;
     let dbRef = null;
     let claimingHost = false;
@@ -29,11 +31,34 @@
       return global.CoopConfig.roomRoot + '/' + code + (sub ? '/' + sub : '');
     }
 
-    function registerOnDisconnect(code, myUid, slotIdx) {
+    function restorePresenceAfterReconnect() {
+      if (!roomCode || !sdkRef || !dbRef || !uid || !myProfile) return;
       const db = sdkRef.db;
-      db.onDisconnect(db.ref(dbRef, roomPath(code, 'players/' + myUid))).remove();
-      db.onDisconnect(db.ref(dbRef, roomPath(code, 'inputs/' + myUid))).remove();
-      if (slotIdx >= 0) db.onDisconnect(db.ref(dbRef, roomPath(code, 'slots/' + slotIdx))).remove();
+      const code = roomCode;
+      db.get(db.ref(dbRef, roomPath(code))).then(function (snap) {
+        const room = snap.val();
+        if (!room || !room.meta || room.meta.expiresAt <= FbSdk.serverNow()) return;
+        if (room.players && room.players[uid]) {
+          db.set(db.ref(dbRef, roomPath(code, 'inputs/' + uid)),
+            Object.assign({ updatedAt: db.serverTimestamp() }, lastInputObj)).catch(function () {});
+          return;
+        }
+        if (room.meta.status === 'waiting') {
+          tryClaimSlot(code, uid).then(function (slotIdx) {
+            return writeSelfMember(code, myProfile, slotIdx % 2 === 1 ? 'R' : 'L', slotIdx);
+          }).catch(function () {});
+        }
+      }).catch(function () {});
+    }
+
+    function bindConnectionWatcher() {
+      if (unsubConn) { unsubConn(); unsubConn = null; }
+      unsubConn = FbSdk.watchConnected(sdkRef, dbRef, function (isReconnect) {
+        if (!roomCode || !uid) return;
+        FbSdk.registerPresenceDisconnect(sdkRef, dbRef, roomPath(roomCode), uid, mySlot).then(function () {
+          if (isReconnect) restorePresenceAfterReconnect();
+        });
+      });
     }
 
     function attemptHostMigration(code, oldHostId, remainingCount) {
@@ -108,14 +133,16 @@
       const db = sdkRef.db;
       roomCode = code;
       mySlot = slotIdx;
+      myProfile = profile;
       lastInputObj = { holding: false, shout: '', shoutSeq: 0 };
       const pObj = { id: uid, name: profile.name, avatar: profile.avatar, side: side, slot: slotIdx, joinedAt: db.serverTimestamp() };
       const iObj = Object.assign({ updatedAt: db.serverTimestamp() }, lastInputObj);
-      registerOnDisconnect(code, uid, slotIdx);
-      return Promise.all([
-        db.set(db.ref(dbRef, roomPath(code, 'players/' + uid)), pObj),
-        db.set(db.ref(dbRef, roomPath(code, 'inputs/' + uid)), iObj)
-      ]);
+      return FbSdk.registerPresenceDisconnect(sdkRef, dbRef, roomPath(code), uid, slotIdx).then(function () {
+        return Promise.all([
+          db.set(db.ref(dbRef, roomPath(code, 'players/' + uid)), pObj),
+          db.set(db.ref(dbRef, roomPath(code, 'inputs/' + uid)), iObj)
+        ]);
+      });
     }
 
     function createRoom(cfg, profile) {
@@ -150,6 +177,7 @@
               isHost = true;
               return writeSelfMember(code, profile, 'L', 0);
             }).then(function () {
+              bindConnectionWatcher();
               subscribeRoom(code);
               return { code: code, uid: uid, transport: 'firebase' };
             });
@@ -173,6 +201,7 @@
           isHost = false;
           return writeSelfMember(code, profile, slotIdx % 2 === 1 ? 'R' : 'L', slotIdx);
         }).then(function () {
+          bindConnectionWatcher();
           subscribeRoom(code);
           return { code: code, uid: uid, transport: 'firebase' };
         });
@@ -233,13 +262,15 @@
       clearTimeout(inputTimer);
       inputTimer = null; queuedInput = null;
       if (unsubRoom) { unsubRoom(); unsubRoom = null; }
+      if (unsubConn) { unsubConn(); unsubConn = null; }
       if (roomCode && sdkRef && uid) {
         const db = sdkRef.db;
+        FbSdk.cancelPresenceDisconnect(sdkRef, dbRef, roomPath(roomCode), uid, mySlot);
         db.remove(db.ref(dbRef, roomPath(roomCode, 'players/' + uid))).catch(function () {});
         db.remove(db.ref(dbRef, roomPath(roomCode, 'inputs/' + uid))).catch(function () {});
         if (mySlot >= 0) db.remove(db.ref(dbRef, roomPath(roomCode, 'slots/' + mySlot))).catch(function () {});
       }
-      roomCode = ''; mySlot = -1; isHost = false;
+      roomCode = ''; mySlot = -1; myProfile = null; isHost = false;
     }
 
     return {

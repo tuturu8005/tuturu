@@ -2,99 +2,101 @@
   "rules": {
     ".read": false,
     ".write": false,
-    "game5_coop_delivery_rooms": {
-      "$roomCode": {
-        ".read": "auth != null && $roomCode.matches(/^[A-Z0-9]{4,6}$/)",
-        ".write": false,
-        "meta": {
-          ".write": "auth != null && $roomCode.matches(/^[A-Z0-9]{4,6}$/) && ((!data.exists() && newData.child('hostId').val() === auth.uid) || (data.child('expiresAt').val() <= now && newData.child('hostId').val() === auth.uid) || (data.child('hostId').val() === auth.uid) || (data.exists() && !data.parent().child('players/' + data.child('hostId').val()).exists() && data.parent().child('players/' + auth.uid).exists() && newData.child('hostId').val() === auth.uid))",
-          ".validate": "newData.hasChildren(['code', 'status', 'hostId', 'createdAt', 'updatedAt', 'expiresAt', 'startAt', 'matchDuration'])",
-          "code": { ".validate": "newData.isString() && newData.val() === $roomCode" },
-          "status": { ".validate": "newData.isString() && (newData.val() === 'waiting' || newData.val() === 'playing' || newData.val() === 'finished')" },
-          "hostId": { ".validate": "newData.isString() && newData.val().length >= 6 && newData.val().length <= 128" },
-          "createdAt": { ".validate": "newData.isNumber() && newData.val() > 0" },
-          "updatedAt": { ".validate": "newData.isNumber() && newData.val() > 0" },
-          "expiresAt": { ".validate": "newData.isNumber() && newData.val() > now && newData.val() <= now + 3600000" },
-          "startAt": { ".validate": "newData.isNumber() && newData.val() >= 0" },
-          "matchDuration": { ".validate": "newData.isNumber() && newData.val() >= 15 && newData.val() <= 120" },
-          "endReason": { ".validate": "newData.isString() && newData.val().length <= 40" },
-          "$other": { ".validate": false }
-        },
-        "slots": {
-          ".write": "auth != null && root.child('game5_coop_delivery_rooms/' + $roomCode + '/meta/hostId').val() === auth.uid && !newData.exists()",
-          "$slot": {
-            ".write": "auth != null && ($slot === '0' || $slot === '1' || $slot === '2' || $slot === '3') && ((!data.exists() && newData.val() === auth.uid && root.child('game5_coop_delivery_rooms/' + $roomCode + '/meta/status').val() === 'waiting' && root.child('game5_coop_delivery_rooms/' + $roomCode + '/meta/expiresAt').val() > now) || (data.val() === auth.uid && !newData.exists()) || (root.child('game5_coop_delivery_rooms/' + $roomCode + '/meta/hostId').val() === auth.uid && !newData.exists()))",
-            ".validate": "newData.isString() && newData.val() === auth.uid"
-          }
-        },
-        "players": {
-          ".write": "auth != null && root.child('game5_coop_delivery_rooms/' + $roomCode + '/meta/hostId').val() === auth.uid && !newData.exists()",
-          "$uid": {
-            ".write": "auth != null && ($uid === auth.uid || (root.child('game5_coop_delivery_rooms/' + $roomCode + '/meta/hostId').val() === auth.uid && !newData.exists()))",
-            ".validate": "newData.hasChildren(['id', 'name', 'avatar', 'side', 'slot', 'joinedAt']) && (!data.exists() ? (root.child('game5_coop_delivery_rooms/' + $roomCode + '/meta/status').val() === 'waiting' && root.child('game5_coop_delivery_rooms/' + $roomCode + '/meta/expiresAt').val() > now) : true)",
-            "id": { ".validate": "newData.isString() && newData.val() === $uid" },
-            "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 10" },
-            "avatar": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3" },
-            "side": { ".validate": "newData.isString() && (newData.val() === 'L' || newData.val() === 'R')" },
-            "slot": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3" },
-            "joinedAt": { ".validate": "newData.isNumber() && newData.val() > 0" },
-            "$other": { ".validate": false }
-          }
-        },
-        "inputs": {
-          ".write": "auth != null && root.child('game5_coop_delivery_rooms/' + $roomCode + '/meta/hostId').val() === auth.uid && !newData.exists()",
-          "$uid": {
-            ".write": "auth != null && ($uid === auth.uid || (root.child('game5_coop_delivery_rooms/' + $roomCode + '/meta/hostId').val() === auth.uid && !newData.exists()))",
-            ".validate": "newData.hasChildren(['holding', 'shout', 'shoutSeq', 'updatedAt'])",
-            "holding": { ".validate": "newData.isBoolean()" },
-            "shout": { ".validate": "newData.isString() && newData.val().length <= 16" },
-            "shoutSeq": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999" },
+    "game5": {
+      "rooms": {
+        "$roomCode": {
+          ".read": "auth != null && $roomCode.matches(/^[A-Z0-9]{4,6}$/)",
+          ".write": false,
+          "meta": {
+            ".write": "auth != null && $roomCode.matches(/^[A-Z0-9]{4,6}$/) && ((!data.exists() && newData.child('hostId').val() === auth.uid) || (data.child('expiresAt').val() <= now && newData.child('hostId').val() === auth.uid) || (data.child('hostId').val() === auth.uid && newData.child('hostId').val() === auth.uid) || (data.exists() && !data.parent().child('players/' + data.child('hostId').val()).exists() && data.parent().child('players/' + auth.uid).exists() && newData.child('hostId').val() === auth.uid))",
+            ".validate": "newData.hasChildren(['code', 'status', 'hostId', 'createdAt', 'updatedAt', 'expiresAt', 'startAt', 'matchDuration'])",
+            "code": { ".validate": "newData.isString() && newData.val() === $roomCode" },
+            "status": { ".validate": "newData.isString() && (newData.val() === 'waiting' || newData.val() === 'playing' || newData.val() === 'finished')" },
+            "hostId": { ".validate": "newData.isString() && newData.val().length >= 6 && newData.val().length <= 128" },
+            "createdAt": { ".validate": "newData.isNumber() && newData.val() > 0" },
             "updatedAt": { ".validate": "newData.isNumber() && newData.val() > 0" },
+            "expiresAt": { ".validate": "newData.isNumber() && newData.val() > now && newData.val() <= now + 3600000" },
+            "startAt": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+            "matchDuration": { ".validate": "newData.isNumber() && newData.val() >= 15 && newData.val() <= 120" },
+            "endReason": { ".validate": "newData.isString() && newData.val().length <= 40" },
             "$other": { ".validate": false }
-          }
-        },
-        "state": {
-          ".write": "auth != null && root.child('game5_coop_delivery_rooms/' + $roomCode + '/meta/hostId').val() === auth.uid",
-          ".validate": "newData.hasChildren(['angle', 'leftLift', 'rightLift', 'distance', 'timeLeft', 'damageCost', 'score', 'finished', 'success', 'updatedAt'])",
-          "angle": { ".validate": "newData.isNumber() && newData.val() >= -1.0 && newData.val() <= 1.0" },
-          "leftLift": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1.5" },
-          "rightLift": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1.5" },
-          "distance": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
-          "timeLeft": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 120" },
-          "damageCost": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 500000" },
-          "score": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000" },
-          "finished": { ".validate": "newData.isBoolean()" },
-          "success": { ".validate": "newData.isBoolean()" },
-          "lastLog": { ".validate": "newData.isString() && newData.val().length <= 80" },
-          "updatedAt": { ".validate": "newData.isNumber() && newData.val() > 0" },
-          "event": {
-            "type": { ".validate": "newData.isString() && (newData.val() === 'cat' || newData.val() === 'wind' || newData.val() === 'banana' || newData.val() === 'bee')" },
-            "dir": { ".validate": "newData.isNumber() && (newData.val() === -1 || newData.val() === 1)" },
-            "label": { ".validate": "newData.isString() && newData.val().length <= 50" },
-            "timer": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10" }
           },
-          "items": {
-            "$idx": {
-              "x": { ".validate": "newData.isNumber() && newData.val() >= -200 && newData.val() <= 200" },
-              "alive": { ".validate": "newData.isBoolean()" }
+          "slots": {
+            ".write": "auth != null && root.child('game5/rooms/' + $roomCode + '/meta/hostId').val() === auth.uid && !newData.exists()",
+            "$slot": {
+              ".write": "auth != null && ($slot === '0' || $slot === '1' || $slot === '2' || $slot === '3') && ((!data.exists() && newData.val() === auth.uid && root.child('game5/rooms/' + $roomCode + '/meta/status').val() === 'waiting' && root.child('game5/rooms/' + $roomCode + '/meta/expiresAt').val() > now) || (data.val() === auth.uid && !newData.exists()) || (root.child('game5/rooms/' + $roomCode + '/meta/hostId').val() === auth.uid && !newData.exists()))",
+              ".validate": "newData.isString() && newData.val() === auth.uid"
             }
           },
-          "receipt": {
-            "$idx": {
-              "name": { ".validate": "newData.isString() && newData.val().length <= 24" },
-              "price": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 200000" },
-              "dropMsg": { ".validate": "newData.isString() && newData.val().length <= 24" },
-              "culprit": { ".validate": "newData.isString() && newData.val().length <= 16" }
-            }
-          },
-          "blameStats": {
+          "players": {
+            ".write": "auth != null && root.child('game5/rooms/' + $roomCode + '/meta/hostId').val() === auth.uid && !newData.exists()",
             "$uid": {
-              "id": { ".validate": "newData.isString() && newData.val().length <= 128" },
-              "name": { ".validate": "newData.isString() && newData.val().length <= 10" },
+              ".write": "auth != null && ($uid === auth.uid || (root.child('game5/rooms/' + $roomCode + '/meta/hostId').val() === auth.uid && !newData.exists()))",
+              ".validate": "newData.hasChildren(['id', 'name', 'avatar', 'side', 'slot', 'joinedAt']) && (!data.exists() ? (root.child('game5/rooms/' + $roomCode + '/meta/status').val() === 'waiting' && root.child('game5/rooms/' + $roomCode + '/meta/expiresAt').val() > now) : true)",
+              "id": { ".validate": "newData.isString() && newData.val() === $uid" },
+              "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 10" },
               "avatar": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3" },
               "side": { ".validate": "newData.isString() && (newData.val() === 'L' || newData.val() === 'R')" },
-              "chaos": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000" },
-              "steady": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000" }
+              "slot": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3" },
+              "joinedAt": { ".validate": "newData.isNumber() && newData.val() > 0" },
+              "$other": { ".validate": false }
+            }
+          },
+          "inputs": {
+            ".write": "auth != null && root.child('game5/rooms/' + $roomCode + '/meta/hostId').val() === auth.uid && !newData.exists()",
+            "$uid": {
+              ".write": "auth != null && ($uid === auth.uid || (root.child('game5/rooms/' + $roomCode + '/meta/hostId').val() === auth.uid && !newData.exists()))",
+              ".validate": "newData.hasChildren(['holding', 'shout', 'shoutSeq', 'updatedAt'])",
+              "holding": { ".validate": "newData.isBoolean()" },
+              "shout": { ".validate": "newData.isString() && newData.val().length <= 16" },
+              "shoutSeq": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999" },
+              "updatedAt": { ".validate": "newData.isNumber() && newData.val() > 0" },
+              "$other": { ".validate": false }
+            }
+          },
+          "state": {
+            ".write": "auth != null && root.child('game5/rooms/' + $roomCode + '/meta/hostId').val() === auth.uid",
+            ".validate": "newData.hasChildren(['angle', 'leftLift', 'rightLift', 'distance', 'timeLeft', 'damageCost', 'score', 'finished', 'success', 'updatedAt'])",
+            "angle": { ".validate": "newData.isNumber() && newData.val() >= -1.0 && newData.val() <= 1.0" },
+            "leftLift": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1.5" },
+            "rightLift": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1.5" },
+            "distance": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+            "timeLeft": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 120" },
+            "damageCost": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 500000" },
+            "score": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000" },
+            "finished": { ".validate": "newData.isBoolean()" },
+            "success": { ".validate": "newData.isBoolean()" },
+            "lastLog": { ".validate": "newData.isString() && newData.val().length <= 80" },
+            "updatedAt": { ".validate": "newData.isNumber() && newData.val() > 0" },
+            "event": {
+              "type": { ".validate": "newData.isString() && (newData.val() === 'cat' || newData.val() === 'wind' || newData.val() === 'banana' || newData.val() === 'bee')" },
+              "dir": { ".validate": "newData.isNumber() && (newData.val() === -1 || newData.val() === 1)" },
+              "label": { ".validate": "newData.isString() && newData.val().length <= 50" },
+              "timer": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10" }
+            },
+            "items": {
+              "$idx": {
+                "x": { ".validate": "newData.isNumber() && newData.val() >= -200 && newData.val() <= 200" },
+                "alive": { ".validate": "newData.isBoolean()" }
+              }
+            },
+            "receipt": {
+              "$idx": {
+                "name": { ".validate": "newData.isString() && newData.val().length <= 24" },
+                "price": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 200000" },
+                "dropMsg": { ".validate": "newData.isString() && newData.val().length <= 24" },
+                "culprit": { ".validate": "newData.isString() && newData.val().length <= 16" }
+              }
+            },
+            "blameStats": {
+              "$uid": {
+                "id": { ".validate": "newData.isString() && newData.val().length <= 128" },
+                "name": { ".validate": "newData.isString() && newData.val().length <= 10" },
+                "avatar": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3" },
+                "side": { ".validate": "newData.isString() && (newData.val() === 'L' || newData.val() === 'R')" },
+                "chaos": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000" },
+                "steady": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000" }
+              }
             }
           }
         }

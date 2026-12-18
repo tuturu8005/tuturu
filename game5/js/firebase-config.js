@@ -1,17 +1,20 @@
 (function (global) {
   'use strict';
 
-  const STORAGE_KEY = 'game5_coop_firebase_cfg_v3';
+  const STORAGE_KEY = 'game5_coop_firebase_cfg_v4';
   const FB_URL_RE = /^https:\/\/[a-z0-9-]+\.(firebaseio\.com|firebasedatabase\.app)\/?$/i;
 
-  // 크리스티나 배포 설정: Firebase 웹 앱 설정(apiKey, databaseURL 등)을 입력하면
-  // 익명 인증 + Realtime Database(runTransaction, onDisconnect, serverTimestamp)가 자동 활성화됩니다.
+  // [크리스티나 배포 설정]
+  // 기존 game1/game2가 사용하는 Firebase 프로젝트 설정을 그대로 붙여넣으면
+  // game5 전용 경로('game5/rooms')로 자동 격리되어 온라인 멀티가 즉시 동작합니다.
   const DEFAULT_CONFIG = {
-    apiKey: '',
-    authDomain: '',
-    databaseURL: '',
-    projectId: '',
-    appId: ''
+    apiKey: 'AIzaSyDKJKRZqFVxFUdyPN2cQYi4Y1TdjIC0rL4',
+    authDomain: 'fisherman-8005.firebaseapp.com',
+    databaseURL: 'https://fisherman-8005-default-rtdb.asia-southeast1.firebasedatabase.app',
+    projectId: 'fisherman-8005',
+    storageBucket: 'fisherman-8005.firebasestorage.app',
+    messagingSenderId: '887736941850',
+    appId: '1:887736941850:web:4c22f8f74e6f2a47f540a3'
   };
 
   function sanitizeConfig(raw) {
@@ -19,13 +22,16 @@
     const url = typeof raw.databaseURL === 'string' ? raw.databaseURL.trim().replace(/\/+$/, '') : '';
     const apiKey = typeof raw.apiKey === 'string' ? raw.apiKey.trim() : '';
     if (!url || !FB_URL_RE.test(url) || !apiKey) return null;
-    return {
+    const out = {
       apiKey: apiKey,
       authDomain: typeof raw.authDomain === 'string' ? raw.authDomain.trim() : '',
       databaseURL: url,
       projectId: typeof raw.projectId === 'string' ? raw.projectId.trim() : '',
       appId: typeof raw.appId === 'string' ? raw.appId.trim() : ''
     };
+    if (typeof raw.storageBucket === 'string' && raw.storageBucket.trim()) out.storageBucket = raw.storageBucket.trim();
+    if (typeof raw.messagingSenderId === 'string' && raw.messagingSenderId.trim()) out.messagingSenderId = raw.messagingSenderId.trim();
+    return out;
   }
 
   function parseConfigInput(rawText) {
@@ -42,12 +48,16 @@
   }
 
   function getConfig() {
-    if (global.GAME5_FIREBASE_CONFIG) {
-      const injected = sanitizeConfig(global.GAME5_FIREBASE_CONFIG);
+    // 1. 전역 주입 설정(공용 Firebase 설정 재사용 지원)
+    const globals = [global.GAME5_FIREBASE_CONFIG, global.FIREBASE_CONFIG, global.firebaseConfig];
+    for (let i = 0; i < globals.length; i++) {
+      const injected = sanitizeConfig(globals[i]);
       if (injected) return injected;
     }
+    // 2. 내장 DEFAULT_CONFIG
     const builtIn = sanitizeConfig(DEFAULT_CONFIG);
     if (builtIn) return builtIn;
+    // 3. UI DB 설정 모달에서 저장한 localStorage 설정
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
       return sanitizeConfig(saved);
@@ -64,7 +74,7 @@
   }
 
   global.CoopConfig = {
-    roomRoot: 'game5_coop_delivery_rooms',
+    roomRoot: 'game5/rooms',
     roomTtlMs: 30 * 60 * 1000,
     hostWriteMs: 80,   // 12.5Hz (10~20Hz 준수)
     inputWriteMs: 75,  // 13.3Hz (10~20Hz 준수)
