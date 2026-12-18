@@ -37,7 +37,7 @@ const GAMES = [
     title: '토스트 머지',
     desc: '재료를 합쳐 주문 토스트를 완성하라',
     badge: 'NEW',
-    theme: 'bout-theme',
+    theme: 'toast-theme',
     path: './game4/',
     active: true
   }
