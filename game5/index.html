@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#FFE8CC">
+  <title>배달 대참사 - game5</title>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./modal.css">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="top-hud">
+      <div class="progress-card">
+        <div class="progress-top">
+          <span>🏁 배달</span>
+          <span id="hud-dist-text">0%</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="hud-dist-bar"></div>
+        </div>
+      </div>
+      <div class="mini-pill">
+        <span class="mini-k">시간</span>
+        <span class="mini-v" id="hud-timer">60s</span>
+      </div>
+      <div class="mini-pill">
+        <span class="mini-k">화물</span>
+        <span class="mini-v" id="hud-cargo">4/4</span>
+      </div>
+      <div class="mini-pill">
+        <span class="mini-k">배상금</span>
+        <span class="mini-v bill" id="hud-bill">0원</span>
+      </div>
+      <div class="hud-btns">
+        <button type="button" class="icon-btn" id="btn-sound" aria-label="소리 전환">🔊</button>
+        <button type="button" class="icon-btn" id="btn-home" aria-label="메뉴로 이동">⌂</button>
+      </div>
+    </header>
+
+    <section class="stage-wrap">
+      <div class="stage-frame">
+        <canvas id="game-canvas" width="360" height="490" aria-label="배달 대참사 협동 보드"></canvas>
+        <div class="chaos-ticker" id="chaos-ticker"></div>
+        <div class="countdown-banner hidden" id="countdown-banner">3</div>
+        <div class="tap-guide hidden" id="tap-guide">👆 꾹 누르면 내 쪽 들기! 수평 맞춰 배달하세요!</div>
+      </div>
+    </section>
+
+    <footer class="shout-bar" id="shout-bar" aria-label="협동 외침 버튼">
+      <button type="button" class="shout-btn" data-shout="😱 어어어!">😱 어어어!</button>
+      <button type="button" class="shout-btn" data-shout="🙏 살살!">🙏 살살!</button>
+      <button type="button" class="shout-btn" data-shout="🤣 니탓이야">🤣 니탓이야</button>
+      <button type="button" class="shout-btn" data-shout="🔥 가즈아">🔥 가즈아</button>
+    </footer>
+  </main>
+
+  <!-- Start Menu Modal -->
+  <div class="modal-overlay" id="menu-modal">
+    <div class="modal-card">
+      <div class="title-head">
+        <img id="title-logo" class="title-logo" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="배달 대참사">
+        <div>
+          <h1>배달 대참사</h1>
+          <p>둘이 들었는데 왜 케이크가 날아가?! (협동)</p>
+        </div>
+      </div>
+
+      <div class="profile-box">
+        <div class="avatar-picker" id="avatar-picker"></div>
+        <input type="text" id="input-nick" class="text-input" maxlength="10" placeholder="배달원 닉네임">
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="btn-primary" id="btn-ai-2p">🤝 2인 AI 협동</button>
+        <button type="button" class="btn-primary" id="btn-ai-4p">💥 4인 대환장</button>
+      </div>
+
+      <div class="join-row">
+        <input type="text" id="input-room-code" class="text-input" maxlength="6" placeholder="방 코드 4자리">
+        <button type="button" class="btn-secondary" id="btn-join-room">참가</button>
+      </div>
+      <button type="button" class="btn-secondary" id="btn-create-room">🏠 친구와 협동 방 만들기 (2~4인)</button>
+      <div class="err-text" id="menu-error"></div>
+
+      <div class="stat-line">
+        <span>배달 성공: <strong id="menu-success">0회</strong></span>
+        <span>최고 점수: <strong id="menu-best-score">0점</strong></span>
+      </div>
+      <div class="net-bar">
+        <span id="net-mode-badge"></span>
+        <button type="button" class="link-btn" id="btn-open-fb">⚙️ DB 설정</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Co-op Waiting Room Modal -->
+  <div class="modal-overlay hidden" id="room-modal">
+    <div class="modal-card">
+      <h2>🏠 협동 배달 대기방</h2>
+      <div class="room-code-box" id="room-code-disp">----</div>
+      <div class="status-pill" id="room-status-pill">상태: WAITING</div>
+      <p class="sub-note" id="room-transport-note"></p>
+      <div class="lobby-list" id="room-players-list"></div>
+      <button type="button" class="btn-primary" id="btn-room-start">🚀 쟁반 들고 출발!</button>
+      <p class="sub-note hidden" id="room-wait-msg">방장이 출발 버튼을 누를 때까지 대기 중...</p>
+      <button type="button" class="btn-ghost" id="btn-room-leave">방 나가기</button>
+    </div>
+  </div>
+
+  <!-- Comedic Disaster Receipt Result Modal -->
+  <div class="modal-overlay hidden" id="result-modal">
+    <div class="modal-card">
+      <h2 id="result-title">💀 배달 대참사!</h2>
+      <p class="sub-note" id="result-sub"></p>
+      <div class="score-banner">팀 점수: <span id="result-score-val">0점</span></div>
+      <div class="award-row" id="award-row"></div>
+      <div class="receipt-box">
+        <div class="receipt-head">🧾 오늘의 배달 파손 영수증</div>
+        <div id="receipt-list"></div>
+        <div class="receipt-total-row">
+          <span>총 파손 배상금</span>
+          <span id="receipt-total">0원</span>
+        </div>
+      </div>
+      <button type="button" class="btn-primary" id="btn-rematch">🔄 다시 배달 도전!</button>
+      <button type="button" class="btn-ghost" id="btn-back-menu">메인으로</button>
+    </div>
+  </div>
+
+  <!-- Firebase RTDB Config Modal -->
+  <div class="modal-overlay hidden" id="fb-modal">
+    <div class="modal-card">
+      <h3>⚙️ Firebase 익명인증 · RTDB 설정</h3>
+      <p class="sub-note" style="margin:6px 0 8px;">Firebase 웹 앱 JSON(apiKey, databaseURL 포함)을 입력하면 익명 인증 + Realtime Database 멀티가 활성화됩니다.</p>
+      <textarea id="input-fb-json" class="json-input" placeholder='&#123;"apiKey":"...","databaseURL":"https://project-default-rtdb.firebaseio.com"&#125;'></textarea>
+      <div class="err-text" id="fb-msg"></div>
+      <div class="btn-row" style="margin-top:8px;margin-bottom:0;">
+        <button type="button" class="btn-primary" id="btn-fb-save">저장</button>
+        <button type="button" class="btn-ghost" id="btn-fb-close" style="margin-top:0;">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./js/firebase-config.js"></script>
+  <script src="./js/assets.js"></script>
+  <script src="./js/audio.js"></script>
+  <script src="./js/chaos-events.js"></script>
+  <script src="./js/physics.js"></script>
+  <script src="./js/renderer.js"></script>
+  <script src="./js/ai-crew.js"></script>
+  <script src="./js/fb-sdk.js"></script>
+  <script src="./js/net-firebase.js"></script>
+  <script src="./js/net-local.js"></script>
+  <script src="./js/net.js"></script>
+  <script src="./js/ui.js"></script>
+  <script src="./js/controls.js"></script>
+  <script src="./js/main.js"></script>
+</body>
+</html>

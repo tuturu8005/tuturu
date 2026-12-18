@@ -106,3 +106,12 @@ html, body {
 .game-card.is-soon .game-badge.soon::before {
   content: "🚧 ";
 }
+
+/* 🛵 GAME 05 전용: 배달 대참사 */
+.game-card.delivery-theme {
+  background: radial-gradient(circle at 78% 42%, rgba(125,211,252,.5) 0%, rgba(125,211,252,0) 52%), linear-gradient(122deg,#082f49 0%,#0369a1 48%,#0ea5e9 80%,#38bdf8 100%);
+  border:2px solid #7dd3fc; box-shadow:0 8px 24px rgba(14,165,233,.42), inset 0 1px 0 rgba(224,242,254,.65);
+}
+.game-card.delivery-theme::before { content:"🛵 📦 💥"; position:absolute; right:14px; top:50%; transform:translateY(-50%) rotate(-6deg); font-size:30px; letter-spacing:4px; pointer-events:none; z-index:1; filter:drop-shadow(0 4px 8px rgba(2,32,71,.5)); }
+.game-card.delivery-theme .game-info h2 { font-size:32px; font-weight:900; line-height:1; margin-bottom:4px; color:#f0f9ff; text-shadow:2px 2px 0 #082f49,0 0 16px rgba(125,211,252,.8); }
+.game-card.delivery-theme .game-info p { color:#bae6fd; }

@@ -1,0 +1,201 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: linear-gradient(180deg, #FFE8CC 0%, #FFD8A8 100%);
+  font-family: "Apple SD Gothic Neo", "Malgun Gothic", -apple-system, BlinkMacSystemFont, sans-serif;
+  color: #2B2D42;
+  touch-action: manipulation;
+}
+
+.app-shell {
+  width: 100%;
+  max-width: 430px;
+  height: 100dvh;
+  margin: 0 auto;
+  padding: 8px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.top-hud {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.progress-card {
+  flex: 1.25;
+  background: #FFFDF7;
+  border: 2.5px solid #2B2D42;
+  border-radius: 13px;
+  padding: 4px 7px;
+  box-shadow: 0 3px 0 rgba(43, 45, 66, 0.2);
+}
+
+.progress-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9px;
+  font-weight: 900;
+  margin-bottom: 3px;
+}
+
+.progress-track {
+  width: 100%;
+  height: 8px;
+  background: #E9ECEF;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1.5px solid #2B2D42;
+}
+
+.progress-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #51CF66 0%, #FCC419 100%);
+  transition: width 0.12s linear;
+}
+
+.mini-pill {
+  background: #FFFDF7;
+  border: 2.5px solid #2B2D42;
+  border-radius: 12px;
+  padding: 3px 6px;
+  text-align: center;
+  min-width: 46px;
+  box-shadow: 0 3px 0 rgba(43, 45, 66, 0.2);
+}
+
+.mini-k { display: block; font-size: 8px; font-weight: 800; color: #868E96; }
+.mini-v { display: block; font-size: 12px; font-weight: 900; color: #2B2D42; }
+.mini-v.bill { color: #E03131; }
+.mini-v.urgent { color: #E03131; animation: pulse 0.5s infinite; }
+
+.hud-btns { display: flex; gap: 3px; }
+
+.icon-btn {
+  width: 32px;
+  height: 34px;
+  border-radius: 10px;
+  border: 2.5px solid #2B2D42;
+  background: #FFFDF7;
+  font-size: 14px;
+  cursor: pointer;
+  box-shadow: 0 3px 0 rgba(43, 45, 66, 0.2);
+}
+
+.stage-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stage-frame {
+  position: relative;
+  height: 100%;
+  max-width: 100%;
+  aspect-ratio: 360 / 490;
+  border-radius: 20px;
+  border: 3.5px solid #2B2D42;
+  overflow: hidden;
+  background: #74C0FC;
+  box-shadow: 0 6px 0 #2B2D42, 0 12px 24px rgba(43, 45, 66, 0.22);
+}
+
+#game-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.chaos-ticker {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-10px);
+  max-width: 92%;
+  background: rgba(43, 45, 66, 0.92);
+  border: 2px solid #FFE066;
+  color: #FFF;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 900;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.chaos-ticker.danger { background: #E03131; border-color: #FFF3BF; }
+.chaos-ticker.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+.countdown-banner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 54px;
+  font-weight: 900;
+  color: #FFE066;
+  -webkit-text-stroke: 2.5px #2B2D42;
+  text-shadow: 0 6px 0 #2B2D42;
+  pointer-events: none;
+}
+
+.tap-guide {
+  position: absolute;
+  left: 50%;
+  top: 22%;
+  transform: translateX(-50%);
+  background: rgba(43, 45, 66, 0.9);
+  border: 2px solid #FFD43B;
+  color: #FFF9DB;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 900;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.shout-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.shout-btn {
+  height: 36px;
+  border-radius: 12px;
+  border: 2.5px solid #2B2D42;
+  background: #FFFDF7;
+  color: #2B2D42;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 3px 0 rgba(43, 45, 66, 0.2);
+}
+
+.shout-btn:active { transform: translateY(2px); box-shadow: none; }
+.hidden { display: none !important; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }

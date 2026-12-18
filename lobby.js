@@ -40,6 +40,15 @@ const GAMES = [
     theme: 'toast-theme',
     path: './game4/',
     active: true
+  },
+  {
+    id: 'game5',
+    title: '배달 대참사',
+    desc: '친구와 협동해서 배달하다 대참사',
+    badge: 'NEW',
+    theme: 'delivery-theme',
+    path: './game5/',
+    active: true
   }
 ];
 
