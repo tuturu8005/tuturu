@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#FBEAD2">
+  <title>토스트 머지 - game4</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="top-hud">
+      <div class="brand-pill">
+        <span class="brand-title">🍞 토스트 머지</span>
+        <span class="brand-sub">원탭 드롭 · 주문 완성</span>
+      </div>
+      <div class="hud-stats">
+        <div class="stat-box">
+          <span class="stat-label">점수</span>
+          <span class="stat-value" id="score-val">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">최고</span>
+          <span class="stat-value" id="best-val">0</span>
+        </div>
+      </div>
+      <div class="hud-actions">
+        <button type="button" class="icon-btn" id="btn-sound" aria-label="소리 켜기/끄기">🔊</button>
+        <button type="button" class="icon-btn" id="btn-restart" aria-label="다시 시작" title="다시 시작">↻</button>
+      </div>
+    </header>
+
+    <section class="order-row" aria-label="현재 주문 및 다음 재료">
+      <div class="order-board">
+        <div class="order-header">
+          <span>🛎️ 주문서 (합체 시 보너스!)</span>
+          <span>완료 <strong id="order-count-val">0</strong></span>
+        </div>
+        <div class="orders-wrap" id="orders-wrap"></div>
+      </div>
+      <div class="next-box">
+        <span class="next-label">NEXT</span>
+        <img class="next-icon" id="next-icon" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="다음 재료">
+        <span class="next-name" id="next-name">잼</span>
+      </div>
+    </section>
+
+    <section class="board-stage">
+      <div class="toaster-frame">
+        <canvas id="game-canvas" width="360" height="470" aria-label="토스트 머지 게임 보드"></canvas>
+        <div class="tap-hint" id="tap-hint">👆 탭해서 떨어뜨리고 같은 재료를 합치세요!</div>
+        <div class="combo-badge" id="combo-badge"></div>
+      </div>
+    </section>
+
+    <footer class="evo-strip" id="evo-strip" aria-label="재료 합체 순서"></footer>
+  </main>
+
+  <div class="modal-backdrop hidden" id="gameover-modal" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
+    <div class="modal-card">
+      <div class="new-best-pill hidden" id="modal-new-best">🏆 NEW BEST RECORD!</div>
+      <h2 class="modal-title" id="gameover-title">토스터가 넘쳤어요!</h2>
+      <p class="modal-sub">오늘의 토스트 영업 정산</p>
+
+      <div class="result-grid">
+        <div class="result-cell">
+          <span class="result-k">최종 점수</span>
+          <span class="result-v accent" id="final-score">0</span>
+        </div>
+        <div class="result-cell">
+          <span class="result-k">최고 기록</span>
+          <span class="result-v" id="final-best">0</span>
+        </div>
+        <div class="result-cell">
+          <span class="result-k">주문 완료</span>
+          <span class="result-v" id="final-orders">0건</span>
+        </div>
+        <div class="result-cell">
+          <span class="result-k">최고 토스트</span>
+          <span class="result-v" style="font-size:13px;margin-top:4px;" id="final-max-name">버터 조각</span>
+        </div>
+        <div class="result-cell wide">
+          <img class="max-toast-img" id="final-max-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="최고 달성 토스트">
+          <span class="result-k" style="color:#5C3A21;font-size:12px;">같은 재료를 합쳐 더 큰 주문을 완성하세요!</span>
+        </div>
+      </div>
+
+      <button type="button" class="restart-cta" id="btn-modal-restart">🍞 다시 시작하기</button>
+    </div>
+  </div>
+
+  <script src="./js/assets.js"></script>
+  <script src="./js/audio.js"></script>
+  <script src="./js/physics.js"></script>
+  <script src="./js/main.js"></script>
+</body>
+</html>

@@ -34,12 +34,12 @@ const GAMES = [
   },
   {
     id: 'game4',
-    title: '바우트',
-    desc: '',
-    badge: 'SOON',
+    title: '토스트 머지',
+    desc: '재료를 합쳐 주문 토스트를 완성하라',
+    badge: 'NEW',
     theme: 'bout-theme',
     path: './game4/',
-    active: false
+    active: true
   },
   {
     id: 'game5',
