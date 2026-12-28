@@ -1,145 +1,86 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>OPERATION NORN — 소공동 · 을지로30 실시간 KST 3D 워킹 시뮬레이터</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Ctext x='50%25' y='56%25' text-anchor='middle' dominant-baseline='middle' font-size='36'%3E%E2%8F%B3%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./style.css" />
+  <title>OPERATION NORN — 소공동 · 롯데호텔서울 실시간 KST 3D 시뮬레이터</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='38'%3E%E2%8F%B3%3C/text%3E%3C/svg%3E" />
+  <script type="module" crossorigin src="./assets/index-DDf_M2CR.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Cgys0pkq.css">
 </head>
 <body>
-  <div id="app">
-    <canvas id="norn-canvas"></canvas>
+  <canvas id="norn-canvas"></canvas>
 
-    <!-- 진입 스플래시 (현실 KST 시계 동기화 표시) -->
-    <div id="splash-overlay">
-      <div class="splash-card">
-        <div class="splash-kicker">OPERATION NORN · WORLDLINE SEOUL 37.5653°N</div>
-        <h1>오퍼레이션 노른</h1>
-        <p class="splash-sub">
-          소공동 롯데호텔 서울 · 을지로30 일대<br/>
-          현실 한국 날짜(월·일)와 시각(KST)에 100% 동기화된 도심 산책 시뮬레이터
-        </p>
-
-        <div class="nixie-box">
-          <div id="splash-kst-clock" class="nixie-clock">00:00:00 KST</div>
-          <div id="splash-kst-meta" class="nixie-meta">서울 소공동 천문·계절 데이터 동기화 중...</div>
-        </div>
-
-        <div class="load-bar-wrap"><div id="load-bar"></div></div>
-        <div id="load-status">초고퀄 PBR 아틀라스 &amp; 소공동 지형 구축 중...</div>
-
-        <button id="btn-enter" class="enter-btn hidden">▶ 소공동 현장 입장하기 (실시간 KST)</button>
-        <a href="../index.html" class="splash-back">← 게임3 메인으로 돌아가기</a>
+  <!-- Entry Splash -->
+  <div id="norn-splash">
+    <div class="splash-card">
+      <div class="splash-badge">OPERATION NORN · SOGONG-DONG 3D</div>
+      <h1 class="splash-title">⏳ 오퍼레이션 노른</h1>
+      <p class="splash-sub">
+        실측 OpenStreetMap 1,308동 · 지형 고도 · TOPIS 교통 통계로 재현한<br />
+        롯데호텔서울 · 을지로입구 <strong>실시간 KST</strong> 도심 산책 시뮬레이터
+      </p>
+      <div id="splash-kst-live">대한민국 표준시 동기화 중...</div>
+      <div id="load-wrap">
+        <div class="load-bar"><div id="load-bar-fill"></div></div>
+        <div id="load-status">데이터 파이프라인 초기화 중...</div>
       </div>
+      <button id="btn-enter" disabled>소공동 거리로 들어가기</button>
+      <div class="splash-meta">
+        PC: WASD 이동 · 마우스 드래그 시점 · Shift 조깅 · P 포토모드 · 1~5 시점<br />
+        모바일: 좌측 스틱 이동 · 우측 드래그 시점 · 자동 발열/절전 최적화<br />
+        Map data © OpenStreetMap contributors (ODbL) · Elevation: AWS Open Data · 상점 간판은 가상입니다.
+      </div>
+      <a class="splash-back" href="../index.html">← 게임 3 로비로 돌아가기</a>
     </div>
-
-    <!-- 상단 컴팩트 HUD -->
-    <header id="hud-top" class="hidden">
-      <div class="hud-left">
-        <a href="../index.html" class="hud-pill" title="게임3 메인으로">←</a>
-        <div class="kst-badge">
-          <div class="kst-top-line">
-            <span>⏳</span>
-            <span id="hud-kst-time">00:00:00</span>
-            <span class="hide-xs">KST</span>
-          </div>
-          <div id="hud-kst-sub" class="kst-sub-line">소공동 · 계절 동기화</div>
-        </div>
-      </div>
-
-      <div class="hud-right">
-        <button id="btn-thermal" class="hud-pill active-eco" title="모바일 배터리·발열 절전 모드 전환">🔋30fps</button>
-        <button id="btn-photo" class="hud-pill" title="시네마틱 포토모드 (P)">📷<span class="hide-xs">포토</span></button>
-        <button id="btn-vp" class="hud-pill" title="주요 스팟 이동">📍<span class="hide-xs">시점</span></button>
-        <button id="btn-mute" class="hud-pill" title="사운드 음소거 (M)">🔊</button>
-        <button id="btn-info" class="hud-pill" title="실시간 KST 천문·성능 정보">ⓘ</button>
-      </div>
-    </header>
-
-    <!-- 빠른 시점 이동 팝오버 -->
-    <div id="vp-popover" class="hidden">
-      <button class="vp-btn" data-vp="hotel">🏨 1. 롯데호텔 정문 광장</button>
-      <button class="vp-btn" data-vp="waterfall">⛲ 2. 야외 폭포 · 계절 광장</button>
-      <button class="vp-btn" data-vp="crosswalk">🚦 3. 을지로 횡단보도 (7번 출구)</button>
-      <button class="vp-btn" data-vp="douzone">🏢 4. 더존을지타워 북측 보도</button>
-    </div>
-
-    <!-- 실시간 천문·도시·성능 정보 모달 -->
-    <div id="info-modal" class="hidden">
-      <div class="info-card">
-        <div class="info-head">
-          <h3>⏳ OPERATION NORN · 실시간 관측</h3>
-          <button id="btn-info-close" class="close-x">✕</button>
-        </div>
-        <div class="stat-grid">
-          <div class="stat-cell"><small>한국 표준시 (KST)</small><strong id="st-kst">-</strong></div>
-          <div class="stat-cell"><small>계절 · 테마 (월·일 연동)</small><strong id="st-season">-</strong></div>
-          <div class="stat-cell"><small>서울 태양 고도 / 일출·일몰</small><strong id="st-solar">-</strong></div>
-          <div class="stat-cell"><small>실시간 을지로 차량 · 보행자</small><strong id="st-life">-</strong></div>
-          <div class="stat-cell"><small>렌더 성능 (FPS · 드로콜)</small><strong id="st-perf">-</strong></div>
-          <div class="stat-cell"><small>열관리 · 배터리 모드</small><strong id="st-thermal">-</strong></div>
-        </div>
-        <div class="help-note">
-          <b>📱 모바일</b>: 좌측 조이스틱 이동 · 화면 드래그 360° 시점 · <b>🔋30fps</b> 저발열 모드 권장<br/>
-          <b>💻 PC</b>: <b>WASD</b> 이동 · <b>Shift</b> 빠른 걸음 · 드래그(또는 더블클릭) 시점 · <b>1~4</b> 시점 이동 · <b>P</b> 포토모드<br/>
-          <b>🚦 상호작용</b>: 실제 52초 신호 주기 · 차도 진입 시 차량 급정거 &amp; 경적 · 보행자 횡단보도 대기 &amp; 회피
-        </div>
-      </div>
-    </div>
-
-    <!-- 하단 조작 & 신호/성능 배지 -->
-    <div id="controls-layer" class="hidden">
-      <div id="joy-zone" aria-label="이동 조이스틱">
-        <div id="joy-knob"></div>
-      </div>
-      <div class="bottom-right-meta">
-        <div id="signal-chip" class="signal-chip">🚦 보행신호 확인 중</div>
-        <div id="perf-chip" class="perf-chip">FPS -- · DC --</div>
-      </div>
-    </div>
-
-    <!-- 시네마틱 포토모드 뷰파인더 -->
-    <div id="photo-overlay" class="hidden">
-      <div id="photo-grid"></div>
-      <div class="photo-top-bar">
-        <div id="photo-kst-rec" class="photo-rec-pill">● PHOTO · 35mm · KST</div>
-        <div class="hud-right">
-          <button id="btn-grid-toggle" class="hud-pill active-amber">⊞ 그리드</button>
-          <button id="btn-photo-exit" class="hud-pill">✕ 나가기</button>
-        </div>
-      </div>
-
-      <div class="photo-dock">
-        <div class="photo-row">
-          <div class="chip-group" id="lens-group">
-            <button class="p-chip" data-lens="24">24mm</button>
-            <button class="p-chip active" data-lens="35">35mm</button>
-            <button class="p-chip" data-lens="50">50mm</button>
-            <button class="p-chip" data-lens="85">85mm</button>
-          </div>
-          <div class="chip-group" id="look-group">
-            <button class="p-chip active" data-look="natural">실사</button>
-            <button class="p-chip" data-look="cinema">시네마</button>
-            <button class="p-chip" data-look="blue">블루아워</button>
-            <button class="p-chip" data-look="noir">모노</button>
-          </div>
-        </div>
-        <div class="photo-row">
-          <label class="ev-wrap">
-            <span>EV</span>
-            <input id="ev-slider" type="range" min="-0.8" max="0.8" step="0.05" value="0" />
-            <span id="ev-val">+0.0</span>
-          </label>
-          <button id="btn-shutter" class="shutter-btn">📸 촬영 (PNG)</button>
-        </div>
-      </div>
-    </div>
-
-    <div id="photo-flash"></div>
-    <div id="toast-box" class="hidden"></div>
   </div>
 
-  <script type="module" src="./main.js"></script>
+  <!-- Live KST HUD -->
+  <header id="hud-top">
+    <div class="hud-panel">
+      <div class="hud-row">
+        <span id="hud-time">--:--:-- KST</span>
+        <span id="hud-date">----.--.--</span>
+      </div>
+      <div class="hud-sub"><span id="hud-phase">동기화</span> · <span id="hud-season">--</span></div>
+      <div class="hud-sub" id="hud-traffic">을지로 교통 데이터 계산 중...</div>
+      <div class="hud-sub" id="hud-signal">신호 대기</div>
+    </div>
+    <div class="hud-actions">
+      <button id="btn-quality" class="hud-btn" title="그래픽·배터리 품질 전환">밸런스</button>
+      <button id="btn-photo" class="hud-btn" title="DSLR 포토모드 (P)">📷</button>
+      <button id="btn-mute" class="hud-btn" title="도심 사운드 켜기/끄기">🔊</button>
+      <a class="hud-btn" href="../index.html" title="로비">로비</a>
+    </div>
+  </header>
+
+  <!-- Viewpoints -->
+  <nav id="hud-bottom" aria-label="관찰 지점">
+    <div class="vp-bar">
+      <button class="vp-chip active" data-vp="hotel">1 롯데호텔 폭포광장</button>
+      <button class="vp-chip" data-vp="euljiro">2 을지로입구 대로</button>
+      <button class="vp-chip" data-vp="crosswalk">3 을지로1가 사거리</button>
+      <button class="vp-chip" data-vp="hwangudan">4 환구단 전통정원</button>
+      <button class="vp-chip" data-vp="myeongdong">5 명동 네온거리</button>
+    </div>
+  </nav>
+
+  <!-- Mobile Virtual Thumbstick -->
+  <div id="stick-base" aria-hidden="true"><div id="stick-knob"></div></div>
+
+  <!-- DSLR Photo Mode Overlay -->
+  <div id="photo-overlay">
+    <div class="photo-grid"></div>
+    <div class="photo-controls">
+      <button class="focal-btn" data-focal="24">24mm</button>
+      <button class="focal-btn active" data-focal="35">35mm</button>
+      <button class="focal-btn" data-focal="50">50mm</button>
+      <button class="focal-btn" data-focal="85">85mm</button>
+      <button id="btn-shutter" title="촬영 (PNG 저장)"></button>
+      <button id="btn-exit-photo" class="focal-btn">닫기</button>
+    </div>
+  </div>
+
+  <div id="norn-toast"></div>
 </body>
 </html>

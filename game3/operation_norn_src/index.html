@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>OPERATION NORN — 소공동 · 롯데호텔서울 실시간 KST 3D 시뮬레이터</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='38'%3E%E2%8F%B3%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <canvas id="norn-canvas"></canvas>
+
+  <!-- Entry Splash -->
+  <div id="norn-splash">
+    <div class="splash-card">
+      <div class="splash-badge">OPERATION NORN · SOGONG-DONG 3D</div>
+      <h1 class="splash-title">⏳ 오퍼레이션 노른</h1>
+      <p class="splash-sub">
+        실측 OpenStreetMap 1,308동 · 지형 고도 · TOPIS 교통 통계로 재현한<br />
+        롯데호텔서울 · 을지로입구 <strong>실시간 KST</strong> 도심 산책 시뮬레이터
+      </p>
+      <div id="splash-kst-live">대한민국 표준시 동기화 중...</div>
+      <div id="load-wrap">
+        <div class="load-bar"><div id="load-bar-fill"></div></div>
+        <div id="load-status">데이터 파이프라인 초기화 중...</div>
+      </div>
+      <button id="btn-enter" disabled>소공동 거리로 들어가기</button>
+      <div class="splash-meta">
+        PC: WASD 이동 · 마우스 드래그 시점 · Shift 조깅 · P 포토모드 · 1~5 시점<br />
+        모바일: 좌측 스틱 이동 · 우측 드래그 시점 · 자동 발열/절전 최적화<br />
+        Map data © OpenStreetMap contributors (ODbL) · Elevation: AWS Open Data · 상점 간판은 가상입니다.
+      </div>
+      <a class="splash-back" href="../index.html">← 게임 3 로비로 돌아가기</a>
+    </div>
+  </div>
+
+  <!-- Live KST HUD -->
+  <header id="hud-top">
+    <div class="hud-panel">
+      <div class="hud-row">
+        <span id="hud-time">--:--:-- KST</span>
+        <span id="hud-date">----.--.--</span>
+      </div>
+      <div class="hud-sub"><span id="hud-phase">동기화</span> · <span id="hud-season">--</span></div>
+      <div class="hud-sub" id="hud-traffic">을지로 교통 데이터 계산 중...</div>
+      <div class="hud-sub" id="hud-signal">신호 대기</div>
+    </div>
+    <div class="hud-actions">
+      <button id="btn-quality" class="hud-btn" title="그래픽·배터리 품질 전환">밸런스</button>
+      <button id="btn-photo" class="hud-btn" title="DSLR 포토모드 (P)">📷</button>
+      <button id="btn-mute" class="hud-btn" title="도심 사운드 켜기/끄기">🔊</button>
+      <a class="hud-btn" href="../index.html" title="로비">로비</a>
+    </div>
+  </header>
+
+  <!-- Viewpoints -->
+  <nav id="hud-bottom" aria-label="관찰 지점">
+    <div class="vp-bar">
+      <button class="vp-chip active" data-vp="hotel">1 롯데호텔 폭포광장</button>
+      <button class="vp-chip" data-vp="euljiro">2 을지로입구 대로</button>
+      <button class="vp-chip" data-vp="crosswalk">3 을지로1가 사거리</button>
+      <button class="vp-chip" data-vp="hwangudan">4 환구단 전통정원</button>
+      <button class="vp-chip" data-vp="myeongdong">5 명동 네온거리</button>
+    </div>
+  </nav>
+
+  <!-- Mobile Virtual Thumbstick -->
+  <div id="stick-base" aria-hidden="true"><div id="stick-knob"></div></div>
+
+  <!-- DSLR Photo Mode Overlay -->
+  <div id="photo-overlay">
+    <div class="photo-grid"></div>
+    <div class="photo-controls">
+      <button class="focal-btn" data-focal="24">24mm</button>
+      <button class="focal-btn active" data-focal="35">35mm</button>
+      <button class="focal-btn" data-focal="50">50mm</button>
+      <button class="focal-btn" data-focal="85">85mm</button>
+      <button id="btn-shutter" title="촬영 (PNG 저장)"></button>
+      <button id="btn-exit-photo" class="focal-btn">닫기</button>
+    </div>
+  </div>
+
+  <div id="norn-toast"></div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

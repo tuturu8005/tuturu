@@ -454,13 +454,13 @@ export function computeAtmosphereColors(solar, season) {
   const hemiGroundHex = mix4(0x525864, 0x453b37, 0x2b2520, 0x261e17); // Warm streetlamp bounce at night
 
   // Directional light acts as Sun above -2°, transitions to Moon/urban skylight at night
-  const sunStrength = smoothstep(-2.0, 12.0, alt) * 2.55 + goldenW * 0.95;
-  const moonStrength = nightW * (0.28 + solar.moonIllum * 0.24) + blueW * 0.42;
+  const sunStrength = smoothstep(-2.0, 12.0, alt) * 3.05 + goldenW * 1.15;
+  const moonStrength = nightW * (0.34 + solar.moonIllum * 0.28) + blueW * 0.48;
   const useMoonDir = alt < -3.5;
 
-  const hemiIntensity = lerp(0.54, 1.02, wD) + wG * 0.16 + wB * 0.08;
-  const fogDensity = lerp(0.0029, 0.0044, wN + wB * 0.5) * (season.id === "summer" ? 1.15 : 1.0);
-  const exposure = lerp(1.06, 1.24, wN + wB * 0.65);
+  const hemiIntensity = lerp(0.58, 1.24, wD) + wG * 0.22 + wB * 0.12;
+  const fogDensity = lerp(0.0024, 0.0040, wN + wB * 0.5) * (season.id === "summer" ? 1.15 : 1.0);
+  const exposure = lerp(1.14, 1.28, wN + wB * 0.65);
 
   return {
     zenithHex,
