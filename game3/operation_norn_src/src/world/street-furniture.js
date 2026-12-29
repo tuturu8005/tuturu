@@ -150,13 +150,33 @@ export function buildStreetFurniture(scene, mapRt, texKit, initialSnap, { isMobi
 
   let fairyMat = null;
   if (fairyTrees.length > 0) {
-    fairyMat = new THREE.MeshBasicMaterial({ color: 0xffd27d });
+    // Delicate spiral micro-LED fairy wire wrap texture (no solid glowing tube trunks!)
+    const fc = document.createElement("canvas");
+    fc.width = 128; fc.height = 256;
+    const fctx = fc.getContext("2d");
+    fctx.clearRect(0, 0, 128, 256);
+    for (let row = 0; row < 14; row++) {
+      for (let col = 0; col < 10; col++) {
+        const u = (col / 10) * 128;
+        const v = ((row + col * 0.25) / 14) * 256;
+        if (v < 6 || v > 250) continue;
+        fctx.fillStyle = (row + col) % 3 === 0 ? "#fff4d2" : "#ffcb70";
+        fctx.beginPath();
+        fctx.arc(u, v, 2.2, 0, Math.PI * 2);
+        fctx.fill();
+      }
+    }
+    const fairyTex = new THREE.CanvasTexture(fc);
+    fairyTex.colorSpace = THREE.SRGBColorSpace;
+    fairyMat = new THREE.MeshBasicMaterial({
+      map: fairyTex, color: 0xffd27d, transparent: true, alphaTest: 0.15, side: THREE.DoubleSide,
+    });
     const fGeo = new THREE.CylinderGeometry(0.16, 0.24, 2.3, 6, 1, true);
     fGeo.translate(0, 1.35, 0);
     const fMesh = new THREE.InstancedMesh(fGeo, fairyMat, fairyTrees.length);
     fairyTrees.forEach((t, i) => {
       dummy.position.set(t.x, t.y, t.z);
-      dummy.rotation.set(0, 0, 0);
+      dummy.rotation.set(0, i * 0.9, 0);
       dummy.scale.set(t.sc, t.sc, t.sc);
       dummy.updateMatrix();
       fMesh.setMatrixAt(i, dummy.matrix);
@@ -282,8 +302,8 @@ export function buildStreetFurniture(scene, mapRt, texKit, initialSnap, { isMobi
       bitMat.emissiveIntensity = 0.25 + sp * 1.1;
       if (fairyMat) {
         fairyMat.visible = sp > 0.08;
-        const tw = 0.85 + 0.15 * Math.sin(nowMs * 0.004);
-        fairyMat.color.setRGB(1.4 * tw, 1.05 * tw, 0.52 * tw);
+        const tw = 0.88 + 0.12 * Math.sin(nowMs * 0.004);
+        fairyMat.color.setRGB(0.96 * tw, 0.76 * tw, 0.42 * tw);
       }
 
       if (sp > 0.04 && camPos) {

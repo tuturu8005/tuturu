@@ -84,6 +84,7 @@ export function createMapRuntime(map) {
   for (const b of map.buildings) {
     if (b.mh && b.mh > 2.4) continue; // elevated overhangs/bridges don't block pedestrians
     if (b.k === "canopy") continue;   // porte-cochere / canopies are walkable underneath
+    if (b.id === 400821755 || b.id === 117914845 || b.id === 768397081 || b.id === 1556516944) continue; // replaced by exact stepped Lotte podium collider / open subway shelters
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
     const o = b.o;
     for (let i = 0; i < o.length; i += 2) {
@@ -97,6 +98,20 @@ export function createMapRuntime(map) {
     const gz0 = Math.floor((minZ - 1) / GRID), gz1 = Math.floor((maxZ + 1) / GRID);
     for (let gx = gx0; gx <= gx1; gx++) {
       for (let gz = gz0; gz <= gz1; gz++) {
+        const key = `${gx},${gz}`;
+        let list = bGrid.get(key);
+        if (!list) { list = []; bGrid.set(key, list); }
+        list.push(idx);
+      }
+    }
+  }
+  // Exact Lotte Hotel stepped podium collider (leaves the Euljiro driveway & Porte-Cochère open to walk!)
+  {
+    const o = [-97, -27.5, 29, -27.5, 29, 21.5, -97, 21.5];
+    const idx = collidable.length;
+    collidable.push({ o, minX: -97, maxX: 29, minZ: -27.5, maxZ: 21.5, id: 117914845, n: "더그랜드롯데 서울" });
+    for (let gx = Math.floor(-98 / GRID); gx <= Math.floor(30 / GRID); gx++) {
+      for (let gz = Math.floor(-28.5 / GRID); gz <= Math.floor(22.5 / GRID); gz++) {
         const key = `${gx},${gz}`;
         let list = bGrid.get(key);
         if (!list) { list = []; bGrid.set(key, list); }

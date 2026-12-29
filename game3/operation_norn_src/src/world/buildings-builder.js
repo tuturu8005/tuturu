@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { FACADE_COLS, FACADE_ROWS, FACADE_ID, FACADE_WORLD_SPAN } from "../textures/facade-atlas.js";
 import { SIGN_COLS, SIGN_ROWS, SIGN_CATALOG } from "../textures/sign-atlas.js";
+import { HERO_OSM_IDS } from "./lotte-landmarks.js";
 
 const SPLAT_EXTENT = 512.0;
 
@@ -89,6 +90,7 @@ export function buildCityBuildings(scene, mapRt, texKit, skyAoTex, { isMobile = 
   const signPlacements = [];
 
   for (const b of map.buildings) {
+    if (HERO_OSM_IDS.has(b.id)) continue;
     const o = b.o;
     const nPts = o.length >> 1;
     if (nPts < 3) continue;
@@ -498,9 +500,6 @@ export function buildCityBuildings(scene, mapRt, texKit, skyAoTex, { isMobile = 
     scene.add(signMesh);
   }
 
-  // ---- Hero Architectural Accents (Lotte Porte-Cochère Canopy + Lotte Dept Media Facade) ----
-  const heroLights = buildHeroLandmarks(scene, mapRt, texKit, isHoliday);
-
   return {
     wallUniforms,
     signCount: signPlacements.length,
@@ -517,7 +516,6 @@ export function buildCityBuildings(scene, mapRt, texKit, skyAoTex, { isMobile = 
         const vis = 0.15 + snap.rhythm.darkness * 0.85;
         beaconMat.color.setRGB(1.8 * pulse * vis, 0.16 * pulse * vis, 0.12 * pulse * vis);
       }
-      heroLights.update(snap);
     },
   };
 }

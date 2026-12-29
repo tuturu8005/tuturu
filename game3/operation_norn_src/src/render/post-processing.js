@@ -78,9 +78,9 @@ export function createPostPipeline(renderer, scene, camera, { isMobile = false }
   const renderPass = new RenderPass(scene, camera);
   const bloomPass = new UnrealBloomPass(
     new THREE.Vector2(Math.max(1, size.x / 2), Math.max(1, size.y / 2)),
-    0.34, // strength (dynamically scaled day->night)
-    0.52, // radius
-    0.86  // threshold
+    0.26, // strength (dynamically scaled day->night)
+    0.42, // radius (crisp lens halation without milky washout)
+    0.90  // threshold
   );
   const atmoPass = new ShaderPass(NornAtmosphereShader);
   const outputPass = new OutputPass();
@@ -131,9 +131,9 @@ export function createPostPipeline(renderer, scene, camera, { isMobile = false }
     const night = snap.rhythm.darkness;
     const golden = snap.atmo.weights.golden;
     bloomPass.strength = tier === "ultra"
-      ? 0.14 + golden * 0.14 + night * 0.36
-      : 0.10 + night * 0.24;
-    bloomPass.threshold = THREE.MathUtils.lerp(0.96, 0.76, night);
+      ? 0.12 + golden * 0.11 + night * 0.25
+      : 0.08 + night * 0.18;
+    bloomPass.threshold = THREE.MathUtils.lerp(0.98, 0.86, night);
 
     if (atmoPass.enabled) {
       const sunDir = snap.solar.sunDir;

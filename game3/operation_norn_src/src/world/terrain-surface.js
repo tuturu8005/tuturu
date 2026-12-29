@@ -210,15 +210,11 @@ export async function buildTerrainAndRoads(scene, mapRt, texKit, { isMobile = fa
   const waterMesh = buildWaterMesh(map, mapRt, uniforms);
   if (waterMesh) scene.add(waterMesh);
 
-  // 4. Lotte Hotel Iconic Waterfall Plaza feature (positioned cleanly in the real Lotte forecourt)
-  const waterfall = buildLotteWaterfall(scene, mapRt);
-
   return {
     terrainMesh,
     splatTex,
     skyAoTex,
     uniforms,
-    waterfall,
     update(dt, snap, wetOverride) {
       uniforms.uTime.value += dt;
       const wet = wetOverride != null ? wetOverride : snap.season.roadWetBase + (snap.rhythm.darkness * 0.14);
@@ -230,8 +226,6 @@ export async function buildTerrainAndRoads(scene, mapRt, texKit, { isMobile = fa
       else if (sid === "autumn") uniforms.uGrassTint.value.setHex(0x8c8754);
       else if (sid === "spring") uniforms.uGrassTint.value.setHex(0x88b468);
       else uniforms.uGrassTint.value.setHex(0x6ea05a);
-
-      if (waterfall) waterfall.update(dt, snap);
     },
   };
 }

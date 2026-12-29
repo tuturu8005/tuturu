@@ -7,6 +7,7 @@ import { buildTextureKit } from "./textures/index.js";
 import { getFullKSTSnapshot } from "./world/kst-astronomy.js";
 import { buildTerrainAndRoads } from "./world/terrain-surface.js";
 import { buildCityBuildings } from "./world/buildings-builder.js";
+import { buildLotteHeroLandmarks } from "./world/lotte-landmarks.js";
 import { buildStreetFurniture, getSignalStateAtMs } from "./world/street-furniture.js";
 import { createSkyAndAtmosphere } from "./world/sky-atmosphere.js";
 import { createPostPipeline } from "./render/post-processing.js";
@@ -62,7 +63,7 @@ async function boot() {
   renderer.setSize(window.innerWidth, window.innerHeight, false);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.25, 1100);
+  const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.25, 1100);
 
   // 2. Stage 1 Data Load (real OSM + Mapzen DTM + TOPIS 24h profile, gzipped 278KB, zero external APIs)
   setLoadStatus(18, "소공동 · 을지로 실측 GIS 지형 데이터 로드 중...");
@@ -75,10 +76,14 @@ async function boot() {
     isHoliday: initialSnap.season.isHolidaySeason,
   });
 
-  // 4. Stage 3 World Build (Terrain + 1,308 Real Extruded Buildings + Street Furniture + Sky + Post FX)
-  setLoadStatus(68, "1,308동 실측 건물 · 하늘 AO · 셰이더 구성 중...");
+  // 4. Stage 3 World Build (Terrain + 1,308 Real Extruded Buildings + Hero Lotte Town Landmarks + Sky + Post FX)
+  setLoadStatus(68, "더그랜드롯데 서울 · 1,308동 실측 건물 · 하늘 AO 구성 중...");
   const terrainSys = await buildTerrainAndRoads(scene, mapRt, texKit, { isMobile });
   const buildingsSys = buildCityBuildings(scene, mapRt, texKit, terrainSys.skyAoTex, {
+    isMobile,
+    isHoliday: initialSnap.season.isHolidaySeason,
+  });
+  const lotteSys = buildLotteHeroLandmarks(scene, mapRt, texKit, {
     isMobile,
     isHoliday: initialSnap.season.isHolidaySeason,
   });
@@ -93,7 +98,7 @@ async function boot() {
   const trafficRend = createTrafficRenderer(scene, { maxVehicles, isMobile });
   const crowdRend = createCrowdRenderer(scene, { maxPeds, isMobile });
 
-  const audio = createAudioEngine(mapRt, { x: 8.0, z: -36.5 });
+  const audio = createAudioEngine(mapRt, { x: lotteSys.waterfallPos.x, z: lotteSys.waterfallPos.z });
 
   let latestSim = { vCount: 0, pCount: 0, vBuf: null, pBuf: null };
   let workerReady = false;
@@ -366,10 +371,11 @@ async function boot() {
       hornEvents.length = 0;
     }
 
-    // 5. Update World Systems (Terrain wet/night, Buildings night glow, Signals/Lamps, Sky/Shadows)
+    // 5. Update World Systems (Terrain wet/night, Buildings & Lotte Town night glow, Signals/Lamps, Sky/Shadows)
     const wetVal = rainBoost > 0 ? rainBoost : null;
     terrainSys.update(dt, latestSnap, wetVal);
     buildingsSys.update(perfNow * 0.001, latestSnap, wetVal);
+    lotteSys.update(dt, latestSnap);
     latestSig = furnitureSys.update(nowMs, latestSnap, camPos);
     skySys.update(dt, latestSnap, camPos);
     audio.updateSpatial(nowMs, latestSnap, latestSig, camPos, controls.getYaw());

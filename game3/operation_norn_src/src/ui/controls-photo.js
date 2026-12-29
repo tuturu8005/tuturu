@@ -2,42 +2,42 @@
 // Supports PC (WASD/Arrows + Mouse Drag / PointerLock) and Mobile (Left Virtual Stick + Right Touch Look).
 import * as THREE from "three";
 
-// All 5 viewpoints verified clear on real OSM sidewalks/plazas around Lotte Hotel Seoul
+// All 5 viewpoints verified clear on real OSM sidewalks/plazas matching iconic Lotte Hotel Seoul angles!
 export const VIEWPOINTS = {
   hotel: {
-    label: "롯데호텔 폭포광장",
-    x: 20.0,
-    z: -62.0,
-    yaw: 0.62,
-    pitch: 0.22,
+    label: "더그랜드롯데 정문",
+    x: 44.0,
+    z: -99.0,
+    yaw: 0,
+    pitch: 0.39,
   },
   euljiro: {
-    label: "을지로입구 대로",
-    x: 42.0,
-    z: -62.0,
-    yaw: 0.42,
-    pitch: 0.12,
+    label: "포르테코셰 · 을지로",
+    x: -26.5,
+    z: -37.6,
+    yaw: 0,
+    pitch: 0.21,
   },
   crosswalk: {
     label: "을지로1가 사거리",
-    x: 112.0,
-    z: -74.0,
-    yaw: 0.92,
-    pitch: 0.12,
+    x: 121.5,
+    z: -94.5,
+    yaw: 0,
+    pitch: 0.24,
   },
   hwangudan: {
     label: "환구단 전통정원",
     x: -136.0,
     z: 48.0,
-    yaw: -2.28,
-    pitch: 0.14,
+    yaw: 0,
+    pitch: 0.15,
   },
   myeongdong: {
     label: "명동 네온거리",
     x: 142.0,
     z: 40.0,
-    yaw: 0.35,
-    pitch: 0.08,
+    yaw: 0,
+    pitch: 0.09,
   },
 };
 
@@ -48,12 +48,17 @@ function yawPitchToward(fromX, fromZ, toX, toZ, pitch = 0.10) {
   return { yaw, pitch };
 }
 
-// Compute exact landmark-locked yaw/pitch from real OSM landmark centers
-Object.assign(VIEWPOINTS.hotel, yawPitchToward(20, -62, -22, -16, 0.21));
-Object.assign(VIEWPOINTS.euljiro, yawPitchToward(42, -62, 12, -120, 0.11));
-Object.assign(VIEWPOINTS.crosswalk, yawPitchToward(112, -74, 48, -14, 0.12));
-Object.assign(VIEWPOINTS.hwangudan, yawPitchToward(-136, 48, -114, 30, 0.14));
-Object.assign(VIEWPOINTS.myeongdong, yawPitchToward(142, 40, 122, -45, 0.09));
+// Landmark-locked real Seoul sightlines (all clear of traffic lanes & columns):
+// 1. hotel: north sidewalk plaza across Euljiro looking SW at BOTH full Lotte Hotel pinstriped towers + LOTTE HOTEL crown + sandstone podium + golden trees!
+Object.assign(VIEWPOINTS.hotel, yawPitchToward(44.0, -99.0, -16.0, 4.0, 0.39));
+// 2. euljiro: standing on Lotte Hotel driveway outside Porte-Cochère overhang looking ENE down Euljiro at Hana Bank HQ + DOUZONE + Euljiro skyline (wiki_1 angle!)
+Object.assign(VIEWPOINTS.euljiro, yawPitchToward(-26.5, -37.6, 95.0, -92.0, 0.21));
+// 3. crosswalk: Euljiro 1-ga NE sidewalk corner (clear of ped signal pole) looking SW at Lotte Dept Store + Lotte Hotel twin towers + President Hotel + DOUZONE (wiki_0 angle!)
+Object.assign(VIEWPOINTS.crosswalk, yawPitchToward(121.5, -94.5, -12.0, 4.0, 0.24));
+// 4. hwangudan: Hwangudan Altar framed by pinstriped Lotte Hotel & Westin Josun
+Object.assign(VIEWPOINTS.hwangudan, yawPitchToward(-136.0, 48.0, -114.0, 30.0, 0.15));
+// 5. myeongdong: Namdaemun-ro / Myeongdong neon street corridor
+Object.assign(VIEWPOINTS.myeongdong, yawPitchToward(142.0, 40.0, 122.0, -45.0, 0.09));
 
 export function createControlsAndPhoto(
   camera,
@@ -114,7 +119,7 @@ export function createControlsAndPhoto(
   function setPhotoMode(flag) {
     photoMode = !!flag;
     if (!photoMode) {
-      camera.fov = 58;
+      camera.fov = 64;
       camera.updateProjectionMatrix();
     } else {
       setFocalLength(focalMm);
